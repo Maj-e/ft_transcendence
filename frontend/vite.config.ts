@@ -9,6 +9,12 @@ export default defineConfig({
     port: 5173,
     watch: {
       usePolling: true
+    },
+    proxy: {
+      '/health': {
+        target: 'http://backend:3000',
+        changeOrigin: true
+      }
     }
   }
 })
