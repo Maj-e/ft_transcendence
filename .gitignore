@@ -1,0 +1,80 @@
+# =========================================
+# Node.js general
+# =========================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+package-lock.json
+yarn.lock
+.pnpm-debug.log
+
+# =========================================
+# Environment files
+# =========================================
+.env
+.env.local
+.env.development
+.env.production
+.env.test
+.env.*.local
+
+# =========================================
+# Logs
+# =========================================
+logs/
+*.log
+*.log.*
+pids/
+*.pid
+*.seed
+
+# =========================================
+# OS files
+# =========================================
+.DS_Store
+Thumbs.db
+
+# =========================================
+# IDE / Editor
+# =========================================
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# =========================================
+# TypeScript / Build output
+# =========================================
+dist/
+build/
+lib/
+out/
+*.tsbuildinfo
+
+# =========================================
+# React / Frontend specific
+# =========================================
+.cache/
+public/build/
+coverage/
+.next/
+.vite/
+*.local
+
+# =========================================
+# NestJS / Backend specific
+# =========================================
+/dist/
+*.tsbuildinfo
+
+# =========================================
+# Misc
+# =========================================
+*.tgz
+*.bak
+*.tmp
