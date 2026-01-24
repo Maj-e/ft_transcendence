@@ -1,27 +1,41 @@
-import React, { useState } from 'react';
-import { testConnection } from '../services/api';
+import React, { useState, useEffect } from 'react';
+import { socket } from '../services/socket';
 import '../styles/ConnectButton.css';
 
 const ConnectButton: React.FC = () => {
   const [loading, setLoading] = useState(false);
+  const [messages, setMessages] = useState<string[]>([]);
 
-  const handleClick = async () => {
+  const handleClick = () => {
     setLoading(true);
-    try {
-      const data = await testConnection();
-      alert(`Backend dice: ${data.message}`);
-    } catch (err) {
-      alert('Error conectando con backend');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+    // Emitimos al servidor que alguien pinchó el botón
+    socket.emit('button_click', { user: 'Cliente' });
+    setLoading(false);
   };
 
+  useEffect(() => {
+    // Escuchamos a todos los clicks
+    socket.on('button_clicked', (data) => {
+      setMessages((prev) => [...prev, 'Alguien pulsó el botón']);
+    });
+
+    // Limpiar al desmontar
+    return () => {
+      socket.off('button_clicked');
+    };
+  }, []);
+
   return (
-    <button className="btn" onClick={handleClick} disabled={loading}>
-      {loading ? 'Conectando...' : 'Conectar Backend'}
-    </button>
+    <div>
+      <button className="btn" onClick={handleClick} disabled={loading}>
+        {loading ? 'Conectando...' : 'Conectar Backend'}
+      </button>
+      <ul>
+        {messages.map((msg, i) => (
+          <li key={i}>{msg}</li>
+        ))}
+      </ul>
+    </div>
   );
 };
 

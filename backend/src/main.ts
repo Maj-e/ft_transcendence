@@ -16,6 +16,8 @@ async function bootstrap() {
   });
   */
 
-  await app.listen(3000);
+  /*✅ Esto permitirá que cualquier ordenador en tu red local pueda conectarse a tu backend usando la IP de tu máquina.*/
+  await app.listen(3000, '0.0.0.0');
+  console.log('Servidor corriendo en http://localhost:3000');
 }
 bootstrap();
