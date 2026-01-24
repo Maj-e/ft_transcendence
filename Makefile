@@ -5,6 +5,9 @@ COMPOSE_FILE=docker-compose.yml
 all:
 	docker compose -f $(COMPOSE_FILE) up --build -d
 
+restart: clean
+	docker compose -f $(COMPOSE_FILE) up -d
+
 fclean:
 	# Detener y eliminar contenedores si existen
 	@if [ -n "$$(docker ps -aq)" ]; then \
@@ -46,3 +49,4 @@ fclean:
 
 clean:
 	docker compose -f $(COMPOSE_FILE) down
+

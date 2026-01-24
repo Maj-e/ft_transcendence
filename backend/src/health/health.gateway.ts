@@ -18,7 +18,7 @@ export class HealthGateway {
   // Escucha evento 'button_click' desde cualquier cliente
   @SubscribeMessage('button_click')
   handleButtonClick(@MessageBody() data: any) {
-    console.log('Botón pulsado por un cliente:', data);
+    console.log('Para putito:', data);
     // Reenvía el evento a todos los clientes conectados
     this.server.emit('button_clicked', data);
   }
