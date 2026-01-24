@@ -2,17 +2,27 @@ services:
   backend:
     build: ./backend
     ports:
-      - "3000:3000" # backend accesible desde la IP de tu host
+      - "3000:3000"  # backend accesible en host
     networks:
       - transcendance
 
   frontend:
     build: ./frontend
     ports:
-      - "5173:80" # frontend accesible desde la IP de tu host
+      - "8080:80"    # frontend accesible en host
     networks:
       - transcendance
     depends_on:
+      - backend
+
+  proxy:
+    build: ./proxy
+    ports:
+      - "8443:443"   # HTTPS externo
+    networks:
+      - transcendance
+    depends_on:
+      - frontend
       - backend
 
 networks:

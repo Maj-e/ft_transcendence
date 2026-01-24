@@ -1,4 +1,6 @@
-import { io, Socket } from 'socket.io-client';
+import { io } from 'socket.io-client';
 
-const SOCKET_URL = 'http://10.12.9.3:3000'; // tu IP
-export const socket: Socket = io(SOCKET_URL);
+export const socket = io(window.location.host, {
+  transports: ['websocket'],
+  secure: true, // necesario porque tu proxy va por HTTPS
+});
