@@ -15,9 +15,10 @@ const ConnectButton: React.FC = () => {
 
   useEffect(() => {
     // Escuchamos a todos los clicks
-    socket.on('button_clicked', (data) => {
-      setMessages((prev) => [...prev, 'Alguien pulsó el botón']);
+    socket.on('button_clicked', (data: { user: string }) => {
+      setMessages((prev) => [...prev, `${data.user} pulsó el botón`]);
     });
+
 
     // Limpiar al desmontar
     return () => {
