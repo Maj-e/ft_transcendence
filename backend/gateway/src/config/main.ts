@@ -1,23 +1,34 @@
 import http from "http";
 import { routes } from "./app.module";
 
+/*Obtener el puerto del entorno o usar 3000 por defecto*/
 const port = Number(process.env.PORT ?? 3000);
 
-const server = http.createServer((req, res) => {
+/*Crear el servidor HTTP*/
+const server = http.createServer((req, res) =>
+{
+	/*Procesar la URL*/
 	const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+
+	/*Buscar la ruta que coincide con el método y el path*/
 	const match = routes.find(
 		(r) => r.method === (req.method ?? "GET") && r.path === url.pathname,
 	);
 
-	if (!match) {
+	/*Si no se encuentra la ruta*/
+	if (!match)
+	{
 		res.writeHead(404, { "Content-Type": "application/json" });
 		res.end(JSON.stringify({ status: "not_found" }));
 		return;
 	}
 
+	/*Si la ruta existe, ejecutamos su handler*/
 	match.handler(req as Request, res as Response);
 });
 
-server.listen(port, () => {
+/*Iniciar el servidor en el puerto especificado*/
+server.listen(port, () =>
+{
 	console.log(`[gateway] listening on :${port}`);
 });

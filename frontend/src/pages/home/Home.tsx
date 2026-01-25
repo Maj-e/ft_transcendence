@@ -1,16 +1,37 @@
 import "./Home.css";
+import HealthButton from "../../components/HealthButton/HealthButton";
+import { getHealth } from "../../lib/api";
 
-export default function Home() {
-	return (
-		<main className="home">
-			<section className="home__hero">
-				<h1>ft_transcendence</h1>
-				<p>Multiplayer isometric RPG — frontend scaffold ready.</p>
-				<div className="home__actions">
-					<button className="btn">Play</button>
-					<button className="btn btn--ghost">Docs</button>
-				</div>
-			</section>
-		</main>
+export default function Home()
+{
+	/*Función para manejar el clic del botón*/
+	const handleHealthClick = async () =>
+	{
+		// Llamamos a la función getHealth para consultar el estado de la API
+		const result = await getHealth();
+
+		// Normalizamos el timestamp: si es un número lo convertimos a string ISO
+		const timestamp = typeof result.timestamp === "number"
+			? new Date(result.timestamp).toISOString()
+			: result.timestamp;
+
+		// Mostramos un mensaje con el estado y la fecha/hora
+		alert(`Status: ${result.status}\nTimestamp: ${timestamp}`);
+	};
+
+	/*Renderizamos el componente Home*/
+	  return (
+		<div className="home-container">
+			
+			<h1>Welcome to the Home Page</h1>
+
+			{/* Botón que usa nuestra función handleHealthClick al hacer clic */}
+			<HealthButton 
+				text="Check API Health" 
+				variant="default" 
+				onClick={handleHealthClick} 
+			/>
+
+		</div>
 	);
 }
