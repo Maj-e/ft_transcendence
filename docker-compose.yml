@@ -1,16 +1,4 @@
 services:
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile.dev
-    volumes:
-      - ./backend:/app
-      - /app/node_modules
-    ports:
-      - "3000:3000"  # backend accesible en host
-    networks:
-      - transcendance
-
   frontend:
     build:
       context: ./frontend
@@ -18,23 +6,45 @@ services:
     volumes:
       - ./frontend:/app
       - /app/node_modules
-    ports:
-      - "8080:80"    # frontend accesible en host
+    environment:
+      - CHOKIDAR_USEPOLLING=true
     networks:
-      - transcendance
-    depends_on:
-      - backend
-
+      - frontend-net
+  gateway:
+    build:
+      context: ./backend/gateway
+      dockerfile: Dockerfile.dev
+    volumes:
+      - ./backend/gateway:/app
+      - /app/node_modules
+    networks:
+      - backend-net
+      - service-net
+  health:
+    build:
+      context: ./backend/services/health
+      dockerfile: Dockerfile.dev
+    volumes:
+      - ./backend/services/health:/app
+      - /app/node_modules
+    networks:
+      - backend-net
   proxy:
-    build: ./proxy
+    build:
+      context: ./backend/proxy
     ports:
-      - "8443:443"   # HTTPS externo
+      - "8443:8443"
     networks:
-      - transcendance
-    depends_on:
-      - frontend
-      - backend
+      - frontend-net
+      - backend-net
 
 networks:
-  transcendance:
+  frontend-net:
+    name: frontend-net
+    driver: bridge
+  backend-net:
+    name: backend-net
+    driver: bridge
+  service-net:
+    name: service-net
     driver: bridge

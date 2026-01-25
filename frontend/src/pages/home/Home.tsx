@@ -1,13 +1,16 @@
-import React from 'react';
-import ConnectButton from '../../components/ConnectButton';
-import '../../styles/Home.css';
+import "./Home.css";
 
-const Home: React.FC = () => {
-  return (
-    <div className="home-container">
-      <ConnectButton />
-    </div>
-  );
-};
-
-export default Home;
+export default function Home() {
+	return (
+		<main className="home">
+			<section className="home__hero">
+				<h1>ft_transcendence</h1>
+				<p>Multiplayer isometric RPG — frontend scaffold ready.</p>
+				<div className="home__actions">
+					<button className="btn">Play</button>
+					<button className="btn btn--ghost">Docs</button>
+				</div>
+			</section>
+		</main>
+	);
+}
