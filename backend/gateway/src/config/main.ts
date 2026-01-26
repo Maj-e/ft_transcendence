@@ -3,8 +3,10 @@ import { routes } from "./app.module";
 import { matchService } from "./services/registry";
 import { proxyRequest } from "../routes/proxy.route";
 
+const env = process.env;
+
 /*Obtener el puerto del entorno o usar 3000 por defecto*/
-const port = Number(process.env.PORT ?? 3000);
+const port = Number(env.PORT ?? 3000);
 
 /*Crear el servidor HTTP*/
 const server = http.createServer((req, res) =>
