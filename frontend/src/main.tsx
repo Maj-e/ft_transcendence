@@ -1,10 +1,16 @@
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import App from './App.tsx'
-import './index.css'
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import App from "./App";
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-)
+// Buscamos en el HTML el elemento con id "root"
+const container = document.getElementById("root");
+
+if (container)
+{
+	// Creamos la raíz de React y renderizamos el componente App dentro de ella
+	createRoot(container).render(
+		<StrictMode>
+			<App />
+		</StrictMode>,
+	);
+}

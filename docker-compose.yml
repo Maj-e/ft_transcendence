@@ -1,61 +1,55 @@
-version: '3.8'
-
 services:
-  db:
-    image: postgres:15
-    container_name: transcendence_db
-    environment:
-      POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASS:-postgres}
-      POSTGRES_DB: ${DB_NAME:-transcendence}
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    networks:
-      - transcendence_net
-
-  backend:
-    build:
-      context: ./backend
-      dockerfile: Dockerfile
-    container_name: transcendence_backend
-    environment:
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_USER: ${DB_USER:-postgres}
-      DB_PASS: ${DB_PASS:-postgres}
-      DB_NAME: ${DB_NAME:-transcendence}
-      # Enable socket.io cors or similar if needed via env
-    ports:
-      - "3000:3000"
-    volumes:
-      - ./backend:/usr/src/app
-      - /usr/src/app/node_modules
-    depends_on:
-      - db
-    networks:
-      - transcendence_net
-
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
-    container_name: transcendence_frontend
-    environment:
-      # Pass backend URL if needed for server-side fetches or config
-      VITE_API_URL: http://backend:3000
-    ports:
-      - "5173:5173"
+      dockerfile: Dockerfile.dev
+    container_name: frontend
     volumes:
-      - ./frontend:/usr/src/app
-      - /usr/src/app/node_modules
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - CHOKIDAR_USEPOLLING=true
     networks:
-      - transcendence_net
-
-volumes:
-  postgres_data:
+      - frontend-net
+  gateway:
+    build:
+      context: ./backend/gateway
+      dockerfile: Dockerfile.dev
+    container_name: gateway
+    volumes:
+      - ./backend/gateway:/app
+      - /app/node_modules
+    networks:
+      - backend-net
+      - service-net
+  health:
+    build:
+      context: ./backend/services/health
+      dockerfile: Dockerfile.dev
+    container_name: health
+    volumes:
+      - ./backend/services/health:/app
+      - /app/node_modules
+    networks:
+      - backend-net
+  proxy:
+    build:
+      context: ./backend/proxy
+      dockerfile: Dockerfile
+    container_name: proxy
+    ports:
+      - "8443:8443"
+    networks:
+      - frontend-net
+      - backend-net
 
 networks:
-  transcendence_net:
+  frontend-net:
+    name: frontend-net
+    driver: bridge
+  backend-net:
+    name: backend-net
+    driver: bridge
+  service-net:
+    name: service-net
     driver: bridge
