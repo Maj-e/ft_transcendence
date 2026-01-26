@@ -1,4 +1,4 @@
-imrport { NestFactory } from '@nestjs/core';
+import { NestFactory } from '@nestjs/core';
 import { HealthModule } from './health.module';
 
 async function bootstrap()

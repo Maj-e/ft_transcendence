@@ -9,5 +9,5 @@ export type Route =
 
 /*Crear la lista de rutas*/
 export const routes: Route[] = [
-	{ method: "GET", path: "/health", handler: handleHealth },
+  { method: "GET", path: "/api/health", handler: handleHealth },
 ];
