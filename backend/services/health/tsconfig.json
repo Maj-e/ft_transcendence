@@ -5,6 +5,11 @@
 		"outDir": "dist",
 		"rootDir": "src",
 		"strict": true,
+<<<<<<< HEAD
+=======
+		"experimentalDecorators": true,
+		"emitDecoratorMetadata": true,
+>>>>>>> feature/gateway-service
 		"esModuleInterop": true,
 		"skipLibCheck": true
 	},

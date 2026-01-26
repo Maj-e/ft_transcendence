@@ -10,5 +10,9 @@ WORKDIR /app
 COPY --from=build /app/dist /app/dist
 COPY package*.json ./
 RUN npm install --omit=dev
+<<<<<<< HEAD
 EXPOSE 3001
+=======
+EXPOSE 3000
+>>>>>>> feature/gateway-service
 CMD ["node", "dist/main.js"]

@@ -43,6 +43,17 @@ services:
       - frontend-net
       - backend-net
 
+  monitor:
+    build:
+      context: ./backend/services/monitor
+      dockerfile: Dockerfile.dev
+    container_name: monitor
+    volumes:
+      - ./backend/services/monitor:/app
+      - /app/node_modules
+    networks:
+      - service-net
+
 networks:
   frontend-net:
     name: frontend-net

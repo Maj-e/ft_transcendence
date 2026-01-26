@@ -3,5 +3,9 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install
 COPY . .
+<<<<<<< HEAD
 EXPOSE 3001
+=======
+EXPOSE 3000
+>>>>>>> feature/gateway-service
 CMD ["npm", "run", "dev"]

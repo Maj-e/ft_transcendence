@@ -1,3 +1,8 @@
+<<<<<<< HEAD
+=======
+// backend/gateway/src/config/services/registry.ts
+
+>>>>>>> feature/gateway-service
 export type ServiceConfig = {
 	key: string;
 	basePath: string;

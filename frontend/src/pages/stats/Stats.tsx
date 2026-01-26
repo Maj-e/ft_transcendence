@@ -1,3 +1,5 @@
+// frontend/src/pages/stats/Stats.tsx
+
 import "./Stats.css";
 import { getHealth } from "../../lib/api";
 import { useState } from "react";
@@ -8,7 +10,7 @@ export default function Stats()
 
     const checkServices = async () =>
     {
-        const serviceList = ["gateway", "health"];
+        const serviceList = ["gateway", "health", "users", "auth", "chat", "game", "dashboard", "notification", "monitor"];
         const results: typeof services= [];
 
         for (const service of serviceList)

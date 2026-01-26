@@ -1,3 +1,8 @@
+<<<<<<< HEAD
+=======
+// backend/gateway/src/config/app.module.ts
+
+>>>>>>> feature/gateway-service
 import { handleHealth } from "../routes/health.route";
 
 export type Route =
