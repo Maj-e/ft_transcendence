@@ -3,6 +3,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile.dev
+    container_name: frontend
     volumes:
       - ./frontend:/app
       - /app/node_modules
@@ -14,6 +15,7 @@ services:
     build:
       context: ./backend/gateway
       dockerfile: Dockerfile.dev
+    container_name: gateway
     volumes:
       - ./backend/gateway:/app
       - /app/node_modules
@@ -24,6 +26,7 @@ services:
     build:
       context: ./backend/services/health
       dockerfile: Dockerfile.dev
+    container_name: health
     volumes:
       - ./backend/services/health:/app
       - /app/node_modules
@@ -32,6 +35,8 @@ services:
   proxy:
     build:
       context: ./backend/proxy
+      dockerfile: Dockerfile
+    container_name: proxy
     ports:
       - "8443:8443"
     networks:
