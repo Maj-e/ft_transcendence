@@ -1,7 +1,10 @@
+// backend/gateway/src/config/main.ts
+
 import http from "http";
 import { routes } from "./app.module";
 import { matchService } from "./services/registry";
 import { proxyRequest } from "../routes/proxy.route";
+import { sendMonitorEvent } from "./services/monitor.client";
 
 const env = process.env;
 
@@ -14,17 +17,33 @@ const server = http.createServer((req, res) =>
 	/*Procesar la URL*/
 	const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
 
+	const pathname = url.pathname;
+	const method = req.method ?? "GET";
+
 	/*Proxy a microservicios si coincide con un prefijo /api/<service>*/
-	const service = matchService(url.pathname);
+	const service = matchService(pathname);
 	if (service)
 	{
+		if (!pathname.startsWith("/api/monitor"))
+		{
+			void sendMonitorEvent({
+				type: "audit",
+				source: "gateway",
+				message: "Proxy request",
+				payload: {
+					method,
+					path: pathname,
+					service: service.key,
+				},
+			});
+		}
 		proxyRequest(req, res, service.target, service.basePath);
 		return;
 	}
 
 	/*Buscar la ruta que coincide con el método y el path*/
 	const match = routes.find(
-		(r) => r.method === (req.method ?? "GET") && r.path === url.pathname,
+		(r) => r.method === method && r.path === pathname,
 	);
 
 	/*Si no se encuentra la ruta*/
@@ -33,6 +52,16 @@ const server = http.createServer((req, res) =>
 		res.writeHead(404, { "Content-Type": "application/json" });
 		res.end(JSON.stringify({ status: "not_found" }));
 		return;
+	}
+
+	if (!pathname.startsWith("/api/monitor"))
+	{
+		void sendMonitorEvent({
+			type: "info",
+			source: "gateway",
+			message: "Route request",
+			payload: { method, path: pathname },
+		});
 	}
 
 	/*Si la ruta existe, ejecutamos su handler*/

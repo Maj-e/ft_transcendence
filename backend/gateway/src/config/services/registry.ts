@@ -1,3 +1,5 @@
+// backend/gateway/src/config/services/registry.ts
+
 export type ServiceConfig = {
 	key: string;
 	basePath: string;

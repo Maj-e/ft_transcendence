@@ -1,3 +1,5 @@
+// backend/gateway/src/routes/health.route.ts
+
 import { buildHealthPayload } from "../config/services/health.config";
 
 /*Manejador de la ruta de salud del sistema*/

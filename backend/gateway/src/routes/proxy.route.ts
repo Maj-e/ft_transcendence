@@ -1,3 +1,5 @@
+// backend/gateway/src/routes/proxy.route.ts
+
 import http from "http"; // para realizar solicitudes HTTP
 import https from "https"; // para realizar solicitudes HTTPS
 import type { IncomingMessage, ServerResponse } from "http"; // tipos de Node.js
@@ -72,7 +74,7 @@ export function proxyRequest(
 
 	const incoming = new URL(path, base);
 
-	const target = buildTargetUrl(base, incoming.pathname, incoming.search, basePath);
+	const target = buildTargetUrl(baseUrl, incoming.pathname, incoming.search, basePath);
 
 	// 4. Realizamos la solicitud proxy
 	let client: typeof http | typeof https;

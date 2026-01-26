@@ -1,6 +1,8 @@
+// frontend/src/pages/home/Home.tsx
+
 import "./Home.css";
 import HealthButton from "../../components/HealthButton/HealthButton";
-import { getHealth } from "../../lib/api";
+import { createMonitorEvent, getHealth } from "../../lib/api";
 
 export default function Home()
 {
@@ -14,6 +16,14 @@ export default function Home()
 		const timestamp = typeof result.timestamp === "number"
 			? new Date(result.timestamp).toISOString()
 			: result.timestamp;
+
+		// Enviamos un evento al monitor para registrar la acción
+		await createMonitorEvent({
+			type: "info",
+			source: "frontend",
+			message: "Health check solicitado desde Home",
+			payload: { status: result.status, timestamp },
+		});
 
 		// Mostramos un mensaje con el estado y la fecha/hora
 		alert(`Status: ${result.status}\nTimestamp: ${timestamp}`);
