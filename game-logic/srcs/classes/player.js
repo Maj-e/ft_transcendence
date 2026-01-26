@@ -1,3 +1,10 @@
+/*
+**	Player class, keeps track of the state of the player, Stats,
+**	inventory and position in the map.
+**	NO game mechanics allowed here, everything related to game rules,
+**	and logic must be inside the corresponding System or Game class.
+*/
+
 export class Player {
 	constructor(id, name, initialPosition) {
 		this.id = id;
