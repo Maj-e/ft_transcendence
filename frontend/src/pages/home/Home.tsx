@@ -1,14 +1,8 @@
-<<<<<<< HEAD
-import "./Home.css";
-import HealthButton from "../../components/HealthButton/HealthButton";
-import { getHealth } from "../../lib/api";
-=======
 // frontend/src/pages/home/Home.tsx
 
 import "./Home.css";
 import HealthButton from "../../components/HealthButton/HealthButton";
 import { createMonitorEvent, getHealth } from "../../lib/api";
->>>>>>> feature/gateway-service
 
 export default function Home()
 {
@@ -23,8 +17,6 @@ export default function Home()
 			? new Date(result.timestamp).toISOString()
 			: result.timestamp;
 
-<<<<<<< HEAD
-=======
 		// Enviamos un evento al monitor para registrar la acción
 		await createMonitorEvent({
 			type: "info",
@@ -33,7 +25,6 @@ export default function Home()
 			payload: { status: result.status, timestamp },
 		});
 
->>>>>>> feature/gateway-service
 		// Mostramos un mensaje con el estado y la fecha/hora
 		alert(`Status: ${result.status}\nTimestamp: ${timestamp}`);
 	};

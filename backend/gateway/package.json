@@ -7,10 +7,13 @@
 		"build": "tsc -p tsconfig.json",
 		"start": "node dist/config/main.js"
 	},
-	"dependencies": {},
 	"devDependencies": {
-		"@types/node": "^20.14.9",
+		"@types/express": "^5.0.6",
+		"@types/node": "^20.19.30",
 		"tsx": "^4.19.0",
 		"typescript": "^5.6.2"
+	},
+	"dependencies": {
+		"express": "^5.2.1"
 	}
 }
