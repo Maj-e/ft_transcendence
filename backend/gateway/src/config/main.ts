@@ -1,5 +1,7 @@
 import http from "http";
 import { routes } from "./app.module";
+import { matchService } from "./services/registry";
+import { proxyRequest } from "../routes/proxy.route";
 
 /*Obtener el puerto del entorno o usar 3000 por defecto*/
 const port = Number(process.env.PORT ?? 3000);
@@ -9,6 +11,14 @@ const server = http.createServer((req, res) =>
 {
 	/*Procesar la URL*/
 	const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+
+	/*Proxy a microservicios si coincide con un prefijo /api/<service>*/
+	const service = matchService(url.pathname);
+	if (service)
+	{
+		proxyRequest(req, res, service.target, service.basePath);
+		return;
+	}
 
 	/*Buscar la ruta que coincide con el método y el path*/
 	const match = routes.find(
