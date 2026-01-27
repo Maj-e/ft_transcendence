@@ -1,25 +1,25 @@
 // backend/gateway/src/config/main.ts
 
-import express, { Request, Response } from "express";
+import http from "http";
 import { routes } from "./app.module";
-import { matchService } from "./services/registry";
-import { proxyRequest } from "../routes/proxy.route";
+import { matchService, services } from "./services/registry";
+import { proxyRequest, proxyWebSocket } from "../routes/proxy.route";
 import { sendMonitorEvent } from "./services/monitor.client";
 
 const env = process.env;
+
+/* Obtener el puerto del entorno o usar 3000 por defecto */
 const port = Number(env.PORT ?? 3000);
 
-const app = express();
+/* Crear el servidor HTTP */
+const server = http.createServer((req, res) => {
+  /* Procesar la URL */
+  const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+  const pathname = url.pathname;
+  const method = req.method ?? "GET";
 
-// Middleware para parsear JSON si lo necesitas
-app.use(express.json());
-
-// Middleware para proxy a microservicios
-app.use((req: Request, res: Response, next) => {
-  const pathname = req.path;
-  const method = req.method;
+  /* Proxy a microservicios si coincide con un prefijo /api/<service> */
   const service = matchService(pathname);
-
   if (service) {
     if (!pathname.startsWith("/api/monitor")) {
       void sendMonitorEvent({
@@ -35,37 +35,45 @@ app.use((req: Request, res: Response, next) => {
     }
 
     proxyRequest(req, res, service.target, service.basePath);
-    return; // important, do not continue with next()
+    return;
   }
 
-  next(); // continue if not a microservice
+  /* Buscar la ruta que coincide con el método y el path */
+  const match = routes.find((r) => r.method === method && r.path === pathname);
+
+  /* Si no se encuentra la ruta */
+  if (!match) {
+    res.writeHead(404, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ status: "not_found" }));
+    return;
+  }
+
+  if (!pathname.startsWith("/api/monitor")) {
+    void sendMonitorEvent({
+      type: "info",
+      source: "gateway",
+      message: "Route request",
+      payload: { method, path: pathname },
+    });
+  }
+
+  /* Si la ruta existe, ejecutamos su handler */
+  match.handler(req as Request, res as Response);
 });
 
-// Routes defined in routes
-routes.forEach((route) => {
-  app[route.method.toLowerCase() as keyof typeof app](
-    route.path,
-    async (req: Request, res: Response) => {
-      if (!route.path.startsWith("/api/monitor")) {
-        void sendMonitorEvent({
-          type: "info",
-          source: "gateway",
-          message: "Route request",
-          payload: { method: req.method, path: req.path },
-        });
-      }
+/* ========================
+   Escuchar upgrade para WebSockets
+   ======================== */
+server.on("upgrade", (req, socket, head) => {
+  const wsServices = services.reduce<Record<string, string>>((acc, service) => {
+    acc[service.basePath] = service.target;
+    return acc;
+  }, {});
 
-      await route.handler(req, res);
-    },
-  );
+  proxyWebSocket(req, socket, head, wsServices);
 });
 
-// Ruta fallback 404
-app.use((req: Request, res: Response) => {
-  res.status(404).json({ status: "not_found" });
-});
-
-// Iniciar servidor
-app.listen(port, () => {
+/* Iniciar el servidor en el puerto especificado */
+server.listen(port, () => {
   console.log(`[gateway] listening on :${port}`);
 });

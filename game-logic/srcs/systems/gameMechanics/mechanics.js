@@ -1,0 +1,45 @@
+/*
+**	Game mechanics functions: die rolls and attack function
+*/
+
+/*
+**	Returns a random value between 1 and 20
+*/
+export function rolld20() {
+	return (Math.floor(Math.random() * 20 + 1));
+}
+
+/*
+**	Recieves a number (6 by default) and returns a random value
+**	between 1 and the received number
+*/
+export function rollDamage(dice = 6) {
+	return (Math.floor(Math.random() * dice + 1));
+}
+
+
+/*
+**	Attack mechanics, receives attacker, defender and type.
+**	Gets the attack modifier of the type received, rolls a die
+**	and checks if the attack hits comparing to the defender's Armor Class
+*/
+export function attack(attacker, defender, type = 'melee') {
+	let	attackValue;
+	switch(type) {
+		case 'melee' :
+			attackValue = attacker.meleeAttack;
+			break ;
+		case 'ranged' :
+			attackValue = attacker.rangedAttack;
+			break ;
+		case 'magic' :
+			attackValue = attacker.magicAttack;
+			break ;
+		default:
+			attackValue = 0;
+	}
+	const roll = rolld20();
+	if (roll == 1) return false;
+	if (roll == 20) return true;
+	return (roll + attackValue >= defender.armorClass);
+}
