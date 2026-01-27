@@ -12,7 +12,7 @@ Estás limpiando bien las barras / para evitar duplicados, lo que es un buen det
 
 🔹 Pequeña mejora: Podrías usar URL.pathname y URL.search de manera más limpia usando new URL(path, baseUrl) directamente, pero tu implementación funciona perfectamente.*/
 
-// Construir la URL de destino para la solicitud proxy
+// Build the target URL for the proxy request
 function buildTargetUrl(
   baseUrl: string,
   pathname: string,

@@ -1,30 +1,30 @@
 import "./HealthButton.css";
 
-/*Definir las propiedades del componente*/
+/*Define component properties*/
 interface HealthButtonProps
 {
-	text: string;                 // Texto que se mostrará en el botón
-	variant?: "default" | "ghost"; // Tipo de botón, puede ser "default" o "ghost" (opcional)
-	onClick?: () => void;         // Función que se ejecuta al hacer clic en el botón (opcional)
+	text: string;                 // Text to display on the button
+	variant?: "default" | "ghost"; // Button type, can be "default" or "ghost" (optional)
+	onClick?: () => void;         // Function to execute on button click (optional)
 }
 
-/*Definir el componente*/
+/*Define the component*/
 export default function HealthButton({ text, variant = "default", onClick }: HealthButtonProps)
 {
 
-	// Creamos una variable que guardará la clase CSS del botón
+	// Create a variable to store the button CSS class
 	let className;
 
-	// Decidimos la clase según el valor de 'variant'
+	// Decide the class based on the 'variant' value
 	if (variant === "ghost") {
-		className = "btn btn--ghost"; // Botón estilo ghost
+		className = "btn btn--ghost"; // Ghost style button
 	}
 	else {
-		className = "btn";            // Botón normal
+		className = "btn";            // Normal button
 	}
 
-	// Devolvemos el botón con la clase y el texto correspondiente
-	// También asignamos la función 'onClick' si la recibimos
+	// Return the button with the corresponding class and text
+	// Also assign the 'onClick' function if received
 	return (
 		<button className={className} onClick={onClick}>
 			{text}

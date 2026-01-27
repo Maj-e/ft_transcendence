@@ -6,18 +6,15 @@ import { createMonitorEvent, getHealth } from "../../lib/api";
 
 export default function Home()
 {
-	/*Función para manejar el clic del botón*/
 	const handleHealthClick = async () =>
 	{
-		// Llamamos a la función getHealth para consultar el estado de la API
 		const result = await getHealth();
 
-		// Normalizamos el timestamp: si es un número lo convertimos a string ISO
 		const timestamp = typeof result.timestamp === "number"
 			? new Date(result.timestamp).toISOString()
 			: result.timestamp;
 
-		// Enviamos un evento al monitor para registrar la acción
+		// Send an event to the monitor to log the action
 		await createMonitorEvent({
 			type: "info",
 			source: "frontend",
@@ -25,11 +22,11 @@ export default function Home()
 			payload: { status: result.status, timestamp },
 		});
 
-		// Mostramos un mensaje con el estado y la fecha/hora
+		// Show a message with status and timestamp
 		alert(`Status: ${result.status}\nTimestamp: ${timestamp}`);
 	};
 
-	/*Renderizamos el componente Home*/
+	/*Render the Home component*/
 	  return (
 		<div className="home-container">
 			
