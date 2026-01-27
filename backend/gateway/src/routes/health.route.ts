@@ -3,8 +3,8 @@
 import { Request, Response } from "express";
 import { buildHealthPayload } from "../config/services/health.config";
 
-/*Manejador de la ruta de salud del sistema*/
+/*System health route handler*/
 export function handleHealth(req: Request, res: Response) {
   const payload = buildHealthPayload();
-  res.status(200).json(payload); // Express se encarga de headers y stringify
+  res.status(200).json(payload); // Express handles headers and stringify
 }

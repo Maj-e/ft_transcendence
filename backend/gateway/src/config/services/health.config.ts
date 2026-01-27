@@ -1,6 +1,6 @@
 // backend/gateway/src/config/services/health.config.ts
 
-/*crear un objeto que describe el estado de un servicio de salud*/
+/*create an object describing the state of a health service*/
 export function buildHealthPayload()
 {
 	return {

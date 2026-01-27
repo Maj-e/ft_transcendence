@@ -1,0 +1,17 @@
+.btn-enter {
+    padding: 1rem 3rem;
+    font-size: 1.5rem;
+    background: transparent;
+    border: 2px solid white;
+    color: white;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-transform: uppercase;
+    font-family: 'Courier New', Courier, monospace; /* Ensure consistency */
+}
+
+.btn-enter:hover {
+    background: white;
+    color: black;
+    box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+}
