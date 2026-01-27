@@ -35,13 +35,13 @@ app.use((req: Request, res: Response, next) => {
     }
 
     proxyRequest(req, res, service.target, service.basePath);
-    return; // importante, no continuar con next()
+    return; // important, do not continue with next()
   }
 
-  next(); // continuar si no es un microservicio
+  next(); // continue if not a microservice
 });
 
-// Rutas definidas en routes
+// Routes defined in routes
 routes.forEach((route) => {
   app[route.method.toLowerCase() as keyof typeof app](
     route.path,

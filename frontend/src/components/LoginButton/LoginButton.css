@@ -7,7 +7,7 @@
     cursor: pointer;
     transition: all 0.3s ease;
     text-transform: uppercase;
-    font-family: 'Courier New', Courier, monospace; /* Assure la cohérence */
+    font-family: 'Courier New', Courier, monospace; /* Ensure consistency */
 }
 
 .btn-enter:hover {

@@ -1,10 +1,10 @@
 // backend/gateway/src/routes/proxy.route.ts
 
-import http from "http"; // para realizar solicitudes HTTP
-import https from "https"; // para realizar solicitudes HTTPS
-import type { IncomingMessage, ServerResponse } from "http"; // tipos de Node.js
+import http from "http"; // to make HTTP requests
+import https from "https"; // to make HTTPS requests
+import type { IncomingMessage, ServerResponse } from "http"; // Node.js types
 
-// Construir la URL de destino para la solicitud proxy
+// Build the target URL for the proxy request
 function buildTargetUrl(
 					baseUrl: string,
 					pathname: string,
@@ -12,24 +12,24 @@ function buildTargetUrl(
 					basePath: string,
 				): URL
 {
-	// Crear una nueva URL basada en la URL base proporcionada
+	// Create a new URL based on the provided base URL
 	const target = new URL(baseUrl);
 	
 	let suffix: string;
 
-	// comprobamos si pathname empieza con basePath
+	// check if pathname starts with basePath
 	if (pathname.startsWith(basePath))
 	{
-		// cortamos la parte del basePath del pathname
+		// cut the basePath part from the pathname
 		const slice = pathname.slice(basePath.length);
 
-		// si después de cortar queda vacío, usamos "/"
+		// if empty after cutting, use "/"
 		if (slice === "")
 			suffix = "/";
 		else
 			suffix = slice;	
 	}
-	else // si pathname no empieza con basePath, lo dejamos tal cual
+	else // if pathname does not start with basePath, leave it as is
 		suffix = pathname;
 	
 	const cleanBasePath = target.pathname.replace(/\/$/, "");
@@ -53,7 +53,7 @@ export function proxyRequest(
 						basePath: string,
 					): void
 {
-	// 1. Obtenemos la ruta de la petición
+	// 1. Get the request path
 	let	path: string;
 
 	if (req.url === null || req.url === undefined)
@@ -61,7 +61,7 @@ export function proxyRequest(
 	else
 		path = req.url;
 
-	// 2. Obtenemos el host de las cabeceras
+	// 2. Get the host from headers
 	let host: string;
 
 	if (req.headers.host === null || req.headers.host === undefined)
@@ -69,14 +69,14 @@ export function proxyRequest(
 	else
 		host = req.headers.host;
 
-	// 3. Construimos la URL de destino
+	// 3. Build the target URL
 	const base = "http://" + host;
 
 	const incoming = new URL(path, base);
 
 	const target = buildTargetUrl(baseUrl, incoming.pathname, incoming.search, basePath);
 
-	// 4. Realizamos la solicitud proxy
+	// 4. Make the proxy request
 	let client: typeof http | typeof https;
 
 	if (target.protocol === "https:")
@@ -84,7 +84,7 @@ export function proxyRequest(
 	else
 		client = http;
 
-	// 5. Configuramos la solicitud proxy
+	// 5. Configure the proxy request
 	const proxy = client.request(
 		{
 			protocol: target.protocol,
@@ -104,13 +104,13 @@ export function proxyRequest(
 		},
 	);
 
-	// 6. Manejo de errores en la solicitud proxy
+	// 6. Handle proxy request errors
 	proxy.on("error", () =>
 	{
 		res.writeHead(502, { "Content-Type": "application/json" });
 		res.end(JSON.stringify({ status: "bad_gateway" }));
 	});
 
-	// 7. Enviar la solicitud original al proxy
+	// 7. Send the original request to the proxy
 	req.pipe(proxy, { end: true });
 }
