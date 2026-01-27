@@ -41,8 +41,5 @@ export function attack(attacker, defender, type = 'melee') {
 	const roll = rolld20();
 	if (roll == 1) return false;
 	if (roll == 20) return true;
-	console.log("Roll: ", roll, " + ", attackValue);
-	console.log("Armor Class: ", defender.armorClass);
-	console.log("Result: ", roll + attackValue >= defender.armorClass);
 	return (roll + attackValue >= defender.armorClass);
 }
