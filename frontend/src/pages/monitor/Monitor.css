@@ -1,0 +1,232 @@
+
+.monitor-page {
+	min-height: 100vh;
+	background: radial-gradient(circle at top, #1b2336 0%, #0b0f1a 45%, #07090f 100%);
+	color: #f3f6ff;
+	padding: 2.5rem clamp(1.5rem, 4vw, 4rem) 4rem;
+	font-family: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+.monitor-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1.5rem;
+	margin-bottom: 2.5rem;
+}
+
+.monitor-eyebrow {
+	font-size: 0.85rem;
+	letter-spacing: 0.2rem;
+	text-transform: uppercase;
+	color: rgba(138, 160, 255, 0.7);
+	margin: 0;
+}
+
+.monitor-header h1 {
+	font-size: clamp(2rem, 3vw, 3rem);
+	margin: 0.25rem 0;
+}
+
+.monitor-subtitle {
+	max-width: 40rem;
+	color: rgba(214, 222, 255, 0.7);
+	margin: 0;
+}
+
+.monitor-status {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.45rem 1rem;
+	border-radius: 999px;
+	font-size: 0.85rem;
+	background: rgba(255, 255, 255, 0.08);
+}
+
+.monitor-status--open {
+	color: #7cffb2;
+}
+
+.monitor-status--error {
+	color: #ff7b7b;
+}
+
+.monitor-status--connecting {
+	color: #f6d365;
+}
+
+.monitor-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: currentColor;
+	box-shadow: 0 0 10px currentColor;
+}
+
+.monitor-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+	gap: 1.5rem;
+	margin-bottom: 2rem;
+}
+
+.monitor-card {
+	background: rgba(15, 21, 38, 0.78);
+	border: 1px solid rgba(88, 107, 180, 0.25);
+	border-radius: 20px;
+	padding: 1.5rem;
+	box-shadow: 0 16px 40px rgba(5, 8, 15, 0.45);
+	backdrop-filter: blur(12px);
+}
+
+.monitor-card h2 {
+	margin: 0 0 1rem;
+	font-size: 1.2rem;
+}
+
+.monitor-metrics {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+	gap: 1rem;
+}
+
+.monitor-metric-label {
+	font-size: 0.8rem;
+	color: rgba(194, 205, 255, 0.6);
+	margin: 0;
+}
+
+.monitor-metric-value {
+	font-size: 1.6rem;
+	font-weight: 600;
+	margin: 0.25rem 0 0;
+}
+
+.monitor-tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.monitor-tag {
+	padding: 0.25rem 0.6rem;
+	border-radius: 999px;
+	background: rgba(88, 107, 180, 0.2);
+	color: #d2dbff;
+	font-size: 0.75rem;
+}
+
+.monitor-form {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+	gap: 1rem;
+}
+
+.monitor-field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+}
+
+.monitor-field--full {
+	grid-column: 1 / -1;
+}
+
+.monitor-field label {
+	font-size: 0.8rem;
+	color: rgba(194, 205, 255, 0.7);
+}
+
+.monitor-field input,
+.monitor-field select,
+.monitor-field textarea {
+	background: rgba(7, 10, 18, 0.6);
+	border: 1px solid rgba(88, 107, 180, 0.35);
+	border-radius: 12px;
+	color: #f3f6ff;
+	padding: 0.6rem 0.75rem;
+	font-size: 0.9rem;
+}
+
+.monitor-button {
+	grid-column: 1 / -1;
+	border: none;
+	border-radius: 12px;
+	padding: 0.7rem 1rem;
+	font-weight: 600;
+	background: linear-gradient(135deg, #4f5cff, #19d1ff);
+	color: #0a1020;
+	cursor: pointer;
+}
+
+.monitor-button:hover {
+	filter: brightness(1.05);
+}
+
+.monitor-error {
+	grid-column: 1 / -1;
+	color: #ff9b9b;
+	margin: 0;
+}
+
+.monitor-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	max-height: 480px;
+	overflow-y: auto;
+}
+
+.monitor-item {
+	border-radius: 14px;
+	padding: 0.75rem 1rem;
+	background: rgba(10, 15, 26, 0.7);
+	border: 1px solid rgba(88, 107, 180, 0.2);
+}
+
+.monitor-item--info {
+	border-left: 3px solid #6aa9ff;
+}
+
+.monitor-item--warning {
+	border-left: 3px solid #f6d365;
+}
+
+.monitor-item--error {
+	border-left: 3px solid #ff7b7b;
+}
+
+.monitor-item--audit {
+	border-left: 3px solid #7cffb2;
+}
+
+.monitor-item-title {
+	margin: 0;
+	font-weight: 600;
+}
+
+.monitor-item-meta {
+	margin: 0.35rem 0 0;
+	font-size: 0.75rem;
+	color: rgba(194, 205, 255, 0.7);
+}
+
+.monitor-payload {
+	margin: 0.6rem 0 0;
+	padding: 0.6rem;
+	background: rgba(4, 7, 13, 0.8);
+	border-radius: 10px;
+	font-size: 0.75rem;
+	color: #9bd2ff;
+	white-space: pre-wrap;
+}
+
+.monitor-empty {
+	color: rgba(194, 205, 255, 0.6);
+	font-style: italic;
+}

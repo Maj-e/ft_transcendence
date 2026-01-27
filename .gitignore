@@ -1,31 +1,78 @@
-# Node modules
+# =========================================
+# Node.js general
+# =========================================
 node_modules/
-
-# Logs
-*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
+package-lock.json
+yarn.lock
+.pnpm-debug.log
 
-# Runtime data
-dist/
-build/
-tmp/
-temp/
+# =========================================
+# Environment files (todos los .env en cualquier carpeta)
+# =========================================
+**/.env*
 
+# =========================================
+# Logs
+# =========================================
+logs/
+*.log
+*.log.*
+pids/
+*.pid
+*.seed
+
+# =========================================
 # OS files
+# =========================================
 .DS_Store
 Thumbs.db
 
-# Env files
-.env
-
-# IDE/editor files
+# =========================================
+# IDE / Editor
+# =========================================
 .vscode/
 .idea/
-*.swp
-*.sublime-workspace
-*.sublime-project
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
 
-# TypeScript cache
+# =========================================
+# TypeScript / Build output
+# =========================================
+dist/
+build/
+lib/
+out/
 *.tsbuildinfo
+
+# =========================================
+# React / Frontend specific
+# =========================================
+.cache/
+public/build/
+coverage/
+.next/
+.vite/
+*.local
+
+# =========================================
+# Misc
+# =========================================
+*.tgz
+*.bak
+*.tmp
+
+# =========================================
+# Docker
+# =========================================
+docker-compose.override.yml
+.Dockerfile.swp
+proxy/certs/*
+proxy/data/*
+proxy/letsencrypt/* 
