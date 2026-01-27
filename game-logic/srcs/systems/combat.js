@@ -16,11 +16,11 @@ export class Combat {
 	**	attackPlayer, attacker attempts to hit a target player, if succesful, deals damage
 	**	TO DO: incorporate hit or miss mechanics.
 	*/
-	attackPlayer(attackerId, targetId) {
+	attackPlayer(attackerId, targetId, type = 'melee') {
 		const attacker = this.game.players.find(p => p.id === attackerId);
 		const target = this.game.players.find(p => p.id === targetId);
 		if (!attacker || !target || attacker.actionPoints <= 0) return false;
-		if (this.isTargetWithinRange(attacker, target))
+		if (this.isTargetWithinRange(attacker, target, type))
 		{
 			attacker.actionPoints--;
 			target.hitPoints -= attacker.damagePoints;
@@ -31,7 +31,8 @@ export class Combat {
 	/*
 	**	Checks if target is in an adjacent cell (including diagonals) to the attacker's cell
 	*/
-	isTargetWithinRange(attacker, target) {
+	isTargetWithinRange(attacker, target, type = melee) {
+		switch (type) 
 		return ((Math.abs(attacker.position.x - target.position.x) <= 1)
 				&& (Math.abs(attacker.position.y - target.position.y) <= 1));
 	}
