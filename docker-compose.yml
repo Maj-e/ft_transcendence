@@ -54,6 +54,28 @@ services:
     networks:
       - service-net
 
+  auth:
+    build:
+      context: ./backend/services/auth
+      dockerfile: Dockerfile.dev
+    container_name: auth
+    volumes:
+      - ./backend/services/auth:/app
+      - /app/node_modules
+    environment:
+      - PORT=3000
+      - FT_CLIENT_ID=${FT_CLIENT_ID}
+      - FT_CLIENT_SECRET=${FT_CLIENT_SECRET}
+      - FT_REDIRECT_URI=${FT_REDIRECT_URI}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRATION=7d
+      - FRONTEND_URL=${FRONTEND_URL:-https://localhost:8443}
+      - USERS_SERVICE_URL=http://users:3000
+    networks:
+      - backend-net
+    depends_on:
+      - gateway
+
 networks:
   frontend-net:
     name: frontend-net
