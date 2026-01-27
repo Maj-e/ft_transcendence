@@ -1,3 +1,14 @@
+/*
+**	Main class for the game.
+**	
+**	This class acts as the central hub of the game, coordinating all elements
+**	and systems. It serves as the guardian of the game state, maintaining control
+**	over active players, the map, and unique identifiers. Additionally, it acts as
+**	the enforcer of the rules, validating every action (movements, names, positions)
+**	before allowing modifications to the state, ensuring the integrity and consistency
+**	of the game at all times.
+*/
+
 import { Player } from './player.js';
 
 export class Game {
