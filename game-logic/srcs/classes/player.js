@@ -6,9 +6,10 @@
 */
 
 export class Player {
-	constructor(id, name, initialPosition) {
+	constructor(id, name, initialPosition, gameClass) {
 		this.id = id;
 		this.name = name;
+		this.gameClass = gameClass;
 		this.position = initialPosition;
 		this.hitPoints = 100;
 		this.damagePoints = 150;
