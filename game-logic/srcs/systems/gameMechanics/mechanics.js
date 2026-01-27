@@ -43,3 +43,15 @@ export function attack(attacker, defender, type = 'melee') {
 	if (roll == 20) return true;
 	return (roll + attackValue >= defender.armorClass);
 }
+
+/*
+**	Checks if the attacker can reach the defender with their
+**	ranged attack. Euclidean distance, no obstacles.
+*/
+export function isTargetWithinRangedDistance(attacker, defender) {
+	let x_gap = (defender.position.x - attacker.position.x) ** 2;
+	let y_gap = (defender.position.y - attacker.position.y) ** 2;
+	let distance_squared = x_gap + y_gap;
+	let range_squared = 30 ** 2;//attacker.class.weaponUsed.range ** 2;
+	return (distance_squared <= range_squared);
+}

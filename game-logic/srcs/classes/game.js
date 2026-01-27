@@ -22,7 +22,7 @@ export class Game {
 	// Creates a new player and adds it to the players array, increments maxId
 	addPlayer(name, type) {
 		if (this.isValidName(name)) {
-			this.players.push(new Player(this.maxId, name, this.generateRandomPosition()), type);
+			this.players.push(new Player(this.maxId, name, this.generateRandomPosition(), type));
 			this.maxId++;
 		}
 	}

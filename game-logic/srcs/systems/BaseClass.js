@@ -15,9 +15,6 @@ export class BaseClass {
 		this.melee = 0;	// Melee combat modifer
 		this.ranged = 0;	// Ranged combat modifier
 		this.magic = 0;	//	Magic use modifier
-
-		//	Runtime
-		this.currentHP = this.maxHP;
 		
 		//	Mechanics stats
 		// this.actionPoints = 0;	// Action Points
@@ -45,6 +42,14 @@ export class BaseClass {
 
 	get	maxHP() {
 		return 15 + (this.con * 2);
+	}
+
+	get currentHP() {
+		return this._currentHP ?? this.maxHP;
+	}
+
+	set currentHP(value) {
+		this._currentHP = value;
 	}
 
 	get	meleeAttack() {
