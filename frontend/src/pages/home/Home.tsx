@@ -3,7 +3,6 @@
 import "./Home.css";
 import HealthButton from "../../components/HealthButton/HealthButton";
 import { createMonitorEvent, getHealth } from "../../lib/api";
-import Prueba from "../prueba/prueba";
 
 export default function Home()
 {
@@ -42,10 +41,6 @@ export default function Home()
 				variant="default" 
 				onClick={handleHealthClick} 
 			/>
-
-			{/* Botón hello world de prueba */}
-			<Prueba />
-			
 
 		</div>
 	);
