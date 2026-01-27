@@ -44,10 +44,15 @@ export const services: ServiceConfig[] = [
 		basePath: "/api/monitor",
 		target: env.MONITOR_SERVICE_URL ?? "http://monitor:3000",
 	},
+	{
+		key: "prueba",
+		basePath: "/api/prueba",
+		target: env.PRUEBA_SERVICE_URL ?? "http://prueba:3000",
+	},
+
 ];
 
-export function matchService(pathname: string): ServiceConfig | undefined
-{
+export function matchService(pathname: string): ServiceConfig | undefined {
 	return services.find(
 		(service) =>
 			pathname === service.basePath || pathname.startsWith(`${service.basePath}/`),

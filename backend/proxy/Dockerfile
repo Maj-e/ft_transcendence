@@ -4,8 +4,13 @@ FROM nginx:alpine
 RUN mkdir -p /etc/ssl
 
 # Generar certificado auto-firmado para desarrollo
-RUN apk add --no-cache openssl \
-    && openssl req -x509 -nodes -days 365 \
+RUN set -eux; \
+    for i in 1 2 3; do \
+        apk update && apk add --no-cache openssl && break; \
+        echo "Retrying apk..."; \
+        sleep 2; \
+    done; \
+    openssl req -x509 -nodes -days 365 \
         -subj "/CN=localhost" \
         -newkey rsa:2048 \
         -keyout /etc/ssl/privkey.pem \

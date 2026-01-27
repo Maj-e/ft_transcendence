@@ -1,12 +1,12 @@
 {
 	"compilerOptions": {
 		"target": "ES2020",
-		"module": "CommonJS",
-		"outDir": "dist",
-		"rootDir": "src",
-		"strict": true,
+		"module": "commonjs",
+		"lib": ["ES2020"],
+		"types": ["node"],        // <- esto es clave
+		"moduleResolution": "node",
 		"esModuleInterop": true,
-		"skipLibCheck": true
+		"strict": true
 	},
 	"include": ["src"]
 }
