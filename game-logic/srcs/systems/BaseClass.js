@@ -3,7 +3,7 @@
 ** Shared atributes and skills across all game classes
 */
 
-export class baseClass {
+export class BaseClass {
 	constructor() {
 		//	Stats
 		this.str = 5;	// Strength

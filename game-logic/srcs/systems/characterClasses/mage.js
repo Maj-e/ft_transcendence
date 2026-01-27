@@ -1,6 +1,6 @@
-import { baseClass } from "../baseClass.js";
+import { BaseClass } from "../BaseClass.js";
 
-export	class Mage extends baseClass {
+export class Mage extends BaseClass {
 	constructor() {
 		super(); // Calls baseClass constructor
 

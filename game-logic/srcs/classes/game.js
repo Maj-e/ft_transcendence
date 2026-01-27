@@ -20,9 +20,9 @@ export class Game {
 	}
 
 	// Creates a new player and adds it to the players array, increments maxId
-	addPlayer(name) {
+	addPlayer(name, type) {
 		if (this.isValidName(name)) {
-			this.players.push(new Player(this.maxId, name, this.generateRandomPosition()));
+			this.players.push(new Player(this.maxId, name, this.generateRandomPosition()), type);
 			this.maxId++;
 		}
 	}
@@ -65,7 +65,6 @@ export class Game {
 	isEmptyCell(position) {
 		return !this.players.some(player =>
 			player.position.x == position.x && player.position.y == position.y
-
 		);
 	}
 

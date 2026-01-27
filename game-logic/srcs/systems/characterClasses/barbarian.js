@@ -1,6 +1,6 @@
-import { baseClass } from "../baseClass.js";
+import { BaseClass } from "../BaseClass.js";
 
-export	class Barbarian extends baseClass {
+export class Barbarian extends BaseClass {
 	constructor() {
 		super(); // Calls baseClass constructor
 
