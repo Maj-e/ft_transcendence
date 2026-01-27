@@ -6,13 +6,10 @@ import { createMonitorEvent, getHealth } from "../../lib/api";
 
 export default function Home()
 {
-	/*Función para manejar el clic del botón*/
 	const handleHealthClick = async () =>
 	{
-		// Llamamos a la función getHealth para consultar el estado de la API
 		const result = await getHealth();
 
-		// Normalizamos el timestamp: si es un número lo convertimos a string ISO
 		const timestamp = typeof result.timestamp === "number"
 			? new Date(result.timestamp).toISOString()
 			: result.timestamp;
