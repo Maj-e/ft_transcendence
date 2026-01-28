@@ -85,8 +85,6 @@ export class Combat {
 			if (target) {
 				target.class.currentHP -= damage;
 				console.log(`${target.name} receives ${damage} points of damage, HP: ${target.class.currentHP}`);
-				target.class.currentHP -= damage;
-				console.log(`${target.name} receives ${damage} points of damage, HP: ${target.class.currentHP}`);
 			}
 		});
 	}

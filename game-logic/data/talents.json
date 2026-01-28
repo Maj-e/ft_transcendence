@@ -1,0 +1,46 @@
+{
+  "fighter_power_strike": {
+    "name": "Power Strike",
+    "class": "fighter",
+    "type": "passive",
+    "effects": {
+      "melee": 2
+    }
+  },
+
+  "ranger_marksman": {
+    "name": "Marksman",
+    "class": "ranger",
+    "type": "passive",
+    "effects": {
+      "ranged": 2
+    }
+  },
+
+  "rogue_backstab": {
+    "name": "Backstab",
+    "class": "rogue",
+    "type": "passive",
+    "effects": {
+      "melee": 2
+    }
+  },
+
+  "mage_spell_focus": {
+    "name": "Spell Focus",
+    "class": "mage",
+    "type": "passive",
+    "effects": {
+      "magic": 2
+    }
+  },
+
+  "barbarian_rage": {
+    "name": "Rage",
+    "class": "barbarian",
+    "type": "passive",
+    "effects": {
+      "str": 2
+    }
+  }
+}
