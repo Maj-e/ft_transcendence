@@ -2,8 +2,8 @@
 **	Combat mechanics class. Methods related to combat rules.
 */
 
-import { Game } from '../classes/game.js';
-import { attack, rollDamage, isTargetWithinRangedDistance } from './gameMechanics/mechanics.js'
+import { Game } from '../../classes/game.js';
+import { attack, rollDamage, isTargetWithinRangedDistance } from './mechanics.js'
 
 /*	Combat Class. To be instantiated by Game. The constructor receives
 **	Game to be able to access the Game parameters and methods.
