@@ -13,6 +13,9 @@ export async function loadWeapons() {
 **	and returns it
 */
 export function getWeapon(id) {
+    if (!Object.prototype.hasOwnProperty.call(weapons, id)) {
+        throw new Error(`Weapon with id "${id}" does not exist in weapons registry.`);
+    }
     return weapons[id];
 }
 
