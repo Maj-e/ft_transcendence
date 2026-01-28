@@ -19,6 +19,9 @@ export class BaseClass {
 		//	Mechanics stats
 		// this.actionPoints = 0;	// Action Points
 		// this.magicPoints = 0;	// Magic Points
+
+		//	Weapons
+		this.weapon = null;
 	}
 
 	//	Modifiers

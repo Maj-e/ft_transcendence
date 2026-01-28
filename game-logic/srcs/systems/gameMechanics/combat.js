@@ -3,7 +3,7 @@
 */
 
 import { Game } from '../../classes/game.js';
-import { attack, rollDamage, isTargetWithinRangedDistance } from './mechanics.js'
+import { attack, rollDamage, getDistance} from './mechanics.js'
 
 /*	Combat Class. To be instantiated by Game. The constructor receives
 **	Game to be able to access the Game parameters and methods.
@@ -17,33 +17,45 @@ export class Combat {
 	**	attackPlayer, attacker attempts to hit a target player, if succesful, deals damage
 	**	Returns true or false to use in animation rendering.
 	*/
-	attackPlayer(attackerId, targetId, type = 'melee') {
+	attackPlayer(attackerId, targetId) {
 		const attacker = this.game.players.find(p => p.id === attackerId);
 		const target = this.game.players.find(p => p.id === targetId);
 
-		if (!attacker || !target || attacker.actionPoints <= 0
-			|| !this.isTargetWithinRange(attacker, target, type))
+		if (!attacker || !target)
+			return false;
+		
+		const attackerChar = attacker.class;
+		const defenderChar = target.class;
+		
+		const weapon = attackerChar.weapon;
+		
+		if (!weapon)
+			return false;
+		
+		if (attacker.actionPoints <= 0)
+			return false;
+
+		if (!this.isTargetWithinWeaponRange(attacker, target, weapon))
 				return false;
+		
+		if (attack(attackerChar, defenderChar, weapon.attack_skill)) {
 
-		const attacking_character = attacker.class;
-		const defending_character = target.class;
-
-		if (attack(attacking_character, defending_character, type)) {
 			let damage = rollDamage();
-			switch (type) {
+			
+			switch (weapon.attack_skill) {
 				case 'melee':
-					damage += attacking_character.str_mod;
+					damage += attackerChar.str_mod;
 					break;
 				case 'ranged':
-					damage += attacking_character.dex_mod;
+					damage += attackerChar.dex_mod;
 					break;
 				case 'magic':
-					damage += attacking_character.int_mod;
+					damage += attackerChar.int_mod;
 					break;
-				default:
-					;
 			}
+
 			this.damagePlayers(targetId, damage);
+
 		}
 
 		return true;
@@ -52,14 +64,9 @@ export class Combat {
 	/*
 	**	Checks if target is in an adjacent cell (including diagonals) to the attacker's cell
 	*/
-	isTargetWithinRange(attacker, target, type = 'melee') {
-		switch (type) {
-			case 'melee':
-				return ((Math.abs(attacker.position.x - target.position.x) <= 1)
-						&& (Math.abs(attacker.position.y - target.position.y) <= 1));
-			default:
-				return (isTargetWithinRangedDistance(attacker, target));
-		}
+	isTargetWithinWeaponRange(attacker, target, weapon) {
+		const distance = getDistance(attacker, target);
+		return distance <= weapon.range;
 	}
 
 	/*
