@@ -17,7 +17,7 @@ export class Combat {
 	**	attackPlayer, attacker attempts to hit a target player, if succesful, deals damage
 	**	Returns true or false to use in animation rendering.
 	*/
-	attackPlayer(attackerId, targetId) {
+	attackPlayer(attackerId, targetId, type = 'melee') {
 		const attacker = this.game.players.find(p => p.id === attackerId);
 		const target = this.game.players.find(p => p.id === targetId);
 
