@@ -2,12 +2,12 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 
-// Buscamos en el HTML el elemento con id "root"
+// Find the element with id "root" in the HTML
 const container = document.getElementById("root");
 
 if (container)
 {
-	// Creamos la raíz de React y renderizamos el componente App dentro de ella
+	// Create the React root and render the App component inside it
 	createRoot(container).render(
 		<StrictMode>
 			<App />

@@ -1,3 +1,14 @@
+/*
+**	Main class for the game.
+**	
+**	This class acts as the central hub of the game, coordinating all elements
+**	and systems. It serves as the guardian of the game state, maintaining control
+**	over active players, the map, and unique identifiers. Additionally, it acts as
+**	the enforcer of the rules, validating every action (movements, names, positions)
+**	before allowing modifications to the state, ensuring the integrity and consistency
+**	of the game at all times.
+*/
+
 import { Player } from './player.js';
 
 export class Game {
@@ -9,9 +20,9 @@ export class Game {
 	}
 
 	// Creates a new player and adds it to the players array, increments maxId
-	addPlayer(name) {
+	addPlayer(name, type) {
 		if (this.isValidName(name)) {
-			this.players.push(new Player(this.maxId, name, this.generateRandomPosition()));
+			this.players.push(new Player(this.maxId, name, this.generateRandomPosition(), type));
 			this.maxId++;
 		}
 	}
@@ -54,7 +65,6 @@ export class Game {
 	isEmptyCell(position) {
 		return !this.players.some(player =>
 			player.position.x == position.x && player.position.y == position.y
-
 		);
 	}
 

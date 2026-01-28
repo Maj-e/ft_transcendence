@@ -1,0 +1,21 @@
+import { BaseClass } from "./BaseClass.js";
+
+export	class Rogue extends BaseClass {
+	constructor() {
+		super(); // Calls baseClass constructor
+
+		// Rogue initial stats
+		this.str = 5;
+		this.dex = 8;
+		this.con = 4;
+		this.int = 5;
+
+		// Rogue initial skills
+		this.melee = 1;
+		this.ranged = 1;
+		this.magic = 0;
+
+		//	Initial Hit Points recalculated
+		this.currentHP = this.maxHP;
+	}
+}
