@@ -1,0 +1,25 @@
+{
+  "strength_potion": {
+    "name": "Strength Potion",
+    "duration": 3,
+    "effects": {
+      "str": 2
+    }
+  },
+
+  "haste": {
+    "name": "Haste",
+    "duration": 2,
+    "effects": {
+      "dex": 2
+    }
+  },
+
+  "battle_focus": {
+    "name": "Battle Focus",
+    "duration": 2,
+    "effects": {
+      "melee": 2
+    }
+  }
+}

@@ -25,6 +25,9 @@ export class BaseClass {
 
 		// Talents
 		this.talents = [];
+
+		// Buffs
+		this.buffs = [];
 	}
 
 	//	Modifiers
@@ -72,5 +75,12 @@ export class BaseClass {
 
 	addTalent(talentId) {
 		this.talents.push(talentId);
+	}
+
+	addBuff(buffId, duration) {
+		this.buffs.push({
+			id: buffId,
+			remaing: duration
+		});
 	}
 }
