@@ -4,8 +4,8 @@ import { Combat } from './systems/gameMechanics/combat.js'
 import { loadWeapons } from './systems/gameMechanics/weaponSystem.js';
 
 
-const	game = new Game(map);
-const   combat = new Combat(game);
+const game = new Game(map);
+const combat = new Combat(game);
 
 await loadWeapons();
 

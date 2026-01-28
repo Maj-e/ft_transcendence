@@ -1,6 +1,12 @@
 /**
  * Example file demonstrating game mechanics and weapon system usage.
  * This file can be used for manual testing and development.
+ * 
+ * To use this file:
+ * 1. Temporarily replace the import in index.html from './srcs/main.js' to './srcs/example.js'
+ * 2. Run the dev server: npm run dev
+ * 3. Open your browser console to see the output
+ * 4. Remember to revert index.html back to main.js when done testing
  */
 
 import { Game } from './classes/game.js'
