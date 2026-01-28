@@ -18,6 +18,7 @@ export class Combat {
 	**	Returns true or false to use in animation rendering.
 	*/
 	attackPlayer(attackerId, targetId, type = 'melee') {
+	attackPlayer(attackerId, targetId, type = 'melee') {
 		const attacker = this.game.players.find(p => p.id === attackerId);
 		const target = this.game.players.find(p => p.id === targetId);
 
@@ -83,6 +84,8 @@ export class Combat {
 		targetIds.forEach(id => {
 			const target = this.game.players.find(p => p.id === id);
 			if (target) {
+				target.class.currentHP -= damage;
+				console.log(`${target.name} receives ${damage} points of damage, HP: ${target.class.currentHP}`);
 				target.class.currentHP -= damage;
 				console.log(`${target.name} receives ${damage} points of damage, HP: ${target.class.currentHP}`);
 			}
