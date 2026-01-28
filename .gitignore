@@ -1,0 +1,84 @@
+# =========================================
+# Node.js general
+# =========================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+package-lock.json
+yarn.lock
+.pnpm-debug.log
+
+# =========================================
+# Environment files (todos los .env en cualquier carpeta)
+# =========================================
+**/.env*
+
+# =========================================
+# Logs
+# =========================================
+logs/
+*.log
+*.log.*
+pids/
+*.pid
+*.seed
+
+# =========================================
+# OS files
+# =========================================
+.DS_Store
+Thumbs.db
+
+# =========================================
+# IDE / Editor
+# =========================================
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# =========================================
+# TypeScript / Build output
+# =========================================
+dist/
+build/
+out/
+*.tsbuildinfo
+
+# =========================================
+# React / Frontend specific
+# =========================================
+.cache/
+public/build/
+coverage/
+.next/
+.vite/
+*.local
+
+# =========================================
+# Misc
+# =========================================
+*.tgz
+*.bak
+*.tmp
+
+# =========================================
+# Docker
+# =========================================
+docker-compose.override.yml
+.Dockerfile.swp
+proxy/certs/*
+proxy/data/*
+proxy/letsencrypt/* 
+
+# =========================================
+# Databases
+# =========================================
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
