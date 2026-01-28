@@ -62,7 +62,8 @@ export class Combat {
 	}
 
 	/*
-	**	Checks if target is in an adjacent cell (including diagonals) to the attacker's cell
+	**	Checks if the attacker can reach the target from their position
+	**	with their weapon.
 	*/
 	isTargetWithinWeaponRange(attacker, target, weapon) {
 		const distance = getDistance(attacker, target);
