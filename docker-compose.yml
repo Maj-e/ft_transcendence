@@ -73,6 +73,7 @@ services:
       - USERS_SERVICE_URL=http://users:3000
     networks:
       - backend-net
+      - service-net
     depends_on:
       - gateway
 
