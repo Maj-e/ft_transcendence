@@ -52,13 +52,27 @@ export function attack(attacker, defender, type = 'melee') {
 **	Throws an error if parameters are invalid.
 */
 export function getDistance(a, b) {
-	if (!a || !b || !a.position || !b.position || 
-		typeof a.position.x !== 'number' || typeof a.position.y !== 'number' ||
-		typeof b.position.x !== 'number' || typeof b.position.y !== 'number' ||
-		!isFinite(a.position.x) || !isFinite(a.position.y) ||
-		!isFinite(b.position.x) || !isFinite(b.position.y)) {
-		throw new Error('getDistance requires two objects with position.x and position.y coordinates');
+	// Validate objects are not null/undefined
+	if (!a || !b) {
+		throw new Error('getDistance: both parameters must be valid objects');
 	}
+	
+	// Validate position property exists
+	if (!a.position || !b.position) {
+		throw new Error('getDistance: both objects must have a position property');
+	}
+	
+	// Validate x and y coordinates exist and are finite numbers
+	if (typeof a.position.x !== 'number' || typeof a.position.y !== 'number' ||
+		typeof b.position.x !== 'number' || typeof b.position.y !== 'number') {
+		throw new Error('getDistance: position.x and position.y must be numbers');
+	}
+	
+	if (!isFinite(a.position.x) || !isFinite(a.position.y) ||
+		!isFinite(b.position.x) || !isFinite(b.position.y)) {
+		throw new Error('getDistance: position coordinates must be finite numbers');
+	}
+	
 	const dx = Math.abs(a.position.x - b.position.x);
 	const dy = Math.abs(a.position.y - b.position.y);
 	return Math.max(dx, dy);
