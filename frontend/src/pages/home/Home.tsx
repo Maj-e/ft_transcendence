@@ -2,6 +2,7 @@
 
 import "./Home.css";
 import HealthButton from "../../components/HealthButton/HealthButton";
+import UserInfo from "../../components/UserInfo/UserInfo";
 import { createMonitorEvent, getHealth } from "../../lib/api";
 
 export default function Home()
@@ -32,12 +33,17 @@ export default function Home()
 			
 			<h1>Welcome to the Home Page</h1>
 
-			{/* Botón que usa nuestra función handleHealthClick al hacer clic */}
-			<HealthButton 
-				text="Check API Health" 
-				variant="default" 
-				onClick={handleHealthClick} 
-			/>
+			<div className="home-buttons">
+				{/* Botón que usa nuestra función handleHealthClick al hacer clic */}
+				<HealthButton 
+					text="Check API Health" 
+					variant="default" 
+					onClick={handleHealthClick} 
+				/>
+
+				{/* Botón para ver la info del usuario */}
+				<UserInfo />
+			</div>
 
 		</div>
 	);

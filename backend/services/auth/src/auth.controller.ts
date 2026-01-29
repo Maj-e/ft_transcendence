@@ -14,11 +14,13 @@ import { AuthService } from "./auth.service";
 import { AuthCallbackDto } from "./dto/auth-callback.dto";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { authConfig } from "./config/auth.config";
-import type { AuthResponse, SessionStatus } from "../../../../shared/types";
+import type { AuthResponse, SessionStatus } from "../shared/types";
 
 @Controller()
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly authService: AuthService) {
+    console.log("[auth] Controller initialized, authService:", !!this.authService);
+  }
 
   // ══════════════════════════════════════════════════════════════════════════
   // HEALTH CHECK

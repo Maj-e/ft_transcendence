@@ -10,7 +10,7 @@ import {
   RpgStats, 
   UserPublic,
   AuthErrorCode 
-} from "../../../../shared/types";
+} from "../shared/types";
 
 @Injectable()
 export class AuthService {
@@ -187,12 +187,18 @@ export class AuthService {
 
   /**
    * Genera un JWT interno para el usuario
+   * NOTA: Incluimos todos los datos del usuario en el JWT temporalmente
+   * mientras no hay base de datos. En producción, solo el ID y se busca en BD.
    */
   generateJwt(user: User): string {
     const payload: JwtPayload = {
       sub: user.id,
       login: user.login,
       role: user.role,
+      displayName: user.displayName,
+      imageUrl: user.imageUrl,
+      rpgStats: user.rpgStats,
+      ftData: user.ftData,
     };
 
     return this.jwtService.sign(payload);
@@ -237,6 +243,7 @@ export class AuthService {
       imageUrl: user.imageUrl,
       role: user.role,
       rpgStats: user.rpgStats,
+      ftData: user.ftData,
     };
   }
 }

@@ -29,11 +29,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // if (!user) throw new UnauthorizedException("User not found");
     // return user;
 
-    // Por ahora, retornamos el payload como usuario básico
+    // Por ahora, reconstruimos el usuario desde el payload del JWT
     return {
       id: payload.sub,
       login: payload.login,
       role: payload.role,
+      displayName: payload.displayName,
+      imageUrl: payload.imageUrl,
+      rpgStats: payload.rpgStats,
+      ftData: payload.ftData,
     };
   }
 }

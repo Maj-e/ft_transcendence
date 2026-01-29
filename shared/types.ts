@@ -91,6 +91,7 @@ export interface UserPublic {
   imageUrl: string | null;
   role: UserRole;
   rpgStats: RpgStats;
+  ftData: FtUserData;
 }
 
 /**

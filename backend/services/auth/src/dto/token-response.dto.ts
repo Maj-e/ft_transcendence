@@ -1,4 +1,4 @@
-import { UserRole, RpgStats } from "../../../../shared/types";
+import { UserRole, RpgStats } from "../../shared/types";
 
 export class UserPublicDto {
   id!: string;
