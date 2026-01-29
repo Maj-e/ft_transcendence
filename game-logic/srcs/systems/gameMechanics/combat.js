@@ -17,8 +17,7 @@ export class Combat {
 	**	attackPlayer, attacker attempts to hit a target player, if succesful, deals damage
 	**	Returns true or false to use in animation rendering.
 	*/
-	attackPlayer(attackerId, targetId, type = 'melee') {
-	attackPlayer(attackerId, targetId, type = 'melee') {
+	attackPlayer(attackerId, targetId) {
 		const attacker = this.game.players.find(p => p.id === attackerId);
 		const target = this.game.players.find(p => p.id === targetId);
 
@@ -63,7 +62,8 @@ export class Combat {
 	}
 
 	/*
-	**	Checks if target is in an adjacent cell (including diagonals) to the attacker's cell
+	**	Checks if the attacker can reach the target from their position
+	**	with their weapon.
 	*/
 	isTargetWithinWeaponRange(attacker, target, weapon) {
 		const distance = getDistance(attacker, target);
@@ -84,8 +84,6 @@ export class Combat {
 		targetIds.forEach(id => {
 			const target = this.game.players.find(p => p.id === id);
 			if (target) {
-				target.class.currentHP -= damage;
-				console.log(`${target.name} receives ${damage} points of damage, HP: ${target.class.currentHP}`);
 				target.class.currentHP -= damage;
 				console.log(`${target.name} receives ${damage} points of damage, HP: ${target.class.currentHP}`);
 			}

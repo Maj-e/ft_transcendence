@@ -22,6 +22,12 @@ export class BaseClass {
 
 		//	Weapons
 		this.weapon = null;
+
+		// Talents
+		this.talents = [];
+
+		// Buffs
+		this.buffs = [];
 	}
 
 	//	Modifiers
@@ -67,4 +73,14 @@ export class BaseClass {
 		return this.magic + this.int_mod;
 	}
 
+	addTalent(talentId) {
+		this.talents.push(talentId);
+	}
+
+	addBuff(buffId, duration) {
+		this.buffs.push({
+			id: buffId,
+			remaing: duration
+		});
+	}
 }

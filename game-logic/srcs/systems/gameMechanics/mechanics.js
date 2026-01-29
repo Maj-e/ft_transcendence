@@ -10,7 +10,7 @@ export function rolld20() {
 }
 
 /*
-**	Recieves a number (6 by default) and returns a random value
+**	Receives a number (6 by default) and returns a random value
 **	between 1 and the received number
 */
 export function rollDamage(dice = 6) {
