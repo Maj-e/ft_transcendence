@@ -1,0 +1,226 @@
+[
+  {
+    "id": "mage_teleport",
+    "name": "Teleport",
+    "class": "mage",
+    "type": "active",
+    "costMP": 7,
+    "costAP": 1,
+    "cooldown": 4,
+    "school": "arcane",
+    "description": "Teleport to any visible tile.",
+    "effects": { "teleport": true }
+  },
+  {
+    "id": "mage_armor",
+    "name": "Mage Armor",
+    "class": "mage",
+    "type": "active",
+    "costMP": 1,
+    "costAP": 1,
+    "cooldown": 2,
+    "school": "arcane",
+    "description": "Gain +2 Armor Class for 3 turns.",
+    "effects": {
+      "buff": { "ac": 2, "duration": 3 }
+    }
+  },
+  {
+    "id": "mage_lightning_bolt",
+    "name": "Lightning Bolt",
+    "class": "mage",
+    "type": "active",
+    "costMP": 3,
+    "costAP": 2,
+    "cooldown": 2,
+    "school": "lightning",
+    "description": "Deal 6 magic damage.",
+    "effects": {
+      "damage": { "type": "magic", "amount": 6 }
+    }
+  },
+  {
+    "id": "mage_fireball",
+    "name": "Fireball",
+    "class": "mage",
+    "type": "active",
+    "costMP": 3,
+    "costAP": 2,
+    "cooldown": 3,
+    "school": "fire",
+    "description": "Deal 5 magic damage to target and nearby enemies.",
+    "effects": {
+      "aoeDamage": { "type": "magic", "amount": 5, "radius": 1 }
+    }
+  },
+  {
+    "id": "mage_heal",
+    "name": "Heal",
+    "class": "mage",
+    "type": "active",
+    "costMP": 6,
+    "costAP": 2,
+    "cooldown": 3,
+    "school": "heal",
+    "description": "Restore 10 HP.",
+    "effects": {
+      "heal": 10
+    }
+  },
+  {
+    "id": "mage_healing_word",
+    "name": "Healing Word",
+    "class": "mage",
+    "type": "active",
+    "costMP": 1,
+    "costAP": 1,
+    "cooldown": 1,
+    "school": "heal",
+    "description": "Restore 4 HP.",
+    "effects": {
+      "heal": 4
+    }
+  },
+  {
+    "id": "mage_blindness",
+    "name": "Blindness",
+    "class": "mage",
+    "type": "active",
+    "costMP": 3,
+    "costAP": 1,
+    "cooldown": 3,
+    "school": "control",
+    "description": "Target is blinded for 1 turn.",
+    "effects": {
+      "debuff": { "blind": true, "duration": 1 }
+    }
+  },
+  {
+    "id": "mage_tig",
+    "name": "Tig",
+    "class": "mage",
+    "type": "active",
+    "costMP": 2,
+    "costAP": 1,
+    "cooldown": 3,
+    "school": "control",
+    "description": "Target is stunned for 1 turn.",
+    "effects": {
+      "debuff": { "stun": true, "duration": 1 }
+    }
+  },
+  {
+    "id": "mage_segfault",
+    "name": "Segfault",
+    "class": "mage",
+    "type": "active",
+    "costMP": 2,
+    "costAP": 1,
+    "cooldown": 2,
+    "school": "system",
+    "description": "Deal 4 magic damage and disable abilities next turn.",
+    "effects": {
+      "damage": { "type": "magic", "amount": 4 },
+      "debuff": { "silence": true, "duration": 1 }
+    }
+  },
+  {
+    "id": "mage_memory_leak",
+    "name": "Memory Leak",
+    "class": "mage",
+    "type": "active",
+    "costMP": 2,
+    "costAP": 1,
+    "cooldown": 3,
+    "school": "system",
+    "description": "Target cannot use talents or abilities next turn.",
+    "effects": {
+      "debuff": { "disableAbilities": true, "duration": 1 }
+    }
+  },
+  {
+    "id": "mage_magic_missile",
+    "name": "Magic Missile",
+    "class": "mage",
+    "type": "active",
+    "costMP": 1,
+    "costAP": 1,
+    "cooldown": 1,
+    "school": "arcane",
+    "description": "Deal 3 magic damage. Always hits.",
+    "effects": {
+      "damage": { "type": "magic", "amount": 3, "alwaysHit": true }
+    }
+  },
+  {
+    "id": "mage_frost_bolt",
+    "name": "Frost Bolt",
+    "class": "mage",
+    "type": "active",
+    "costMP": 2,
+    "costAP": 1,
+    "cooldown": 2,
+    "school": "ice",
+    "description": "Deal 4 magic damage and reduce movement by 2 for 1 turn.",
+    "effects": {
+      "damage": { "type": "magic", "amount": 4 },
+      "debuff": { "mov": -2, "duration": 1 }
+    }
+  },
+  {
+    "id": "mage_silence",
+    "name": "Silence",
+    "class": "mage",
+    "type": "active",
+    "costMP": 3,
+    "costAP": 1,
+    "cooldown": 3,
+    "school": "control",
+    "description": "Target cannot cast spells for 2 turns.",
+    "effects": {
+      "debuff": { "silence": true, "duration": 2 }
+    }
+  },
+  {
+    "id": "mage_chain_lightning",
+    "name": "Chain Lightning",
+    "class": "mage",
+    "type": "active",
+    "costMP": 5,
+    "costAP": 2,
+    "cooldown": 4,
+    "school": "lightning",
+    "description": "Deal 4 magic damage to up to 3 enemies.",
+    "effects": {
+      "chainDamage": { "type": "magic", "amount": 4, "targets": 3 }
+    }
+  },
+  {
+    "id": "mage_mirror_image",
+    "name": "Mirror Image",
+    "class": "mage",
+    "type": "active",
+    "costMP": 3,
+    "costAP": 1,
+    "cooldown": 3,
+    "school": "arcane",
+    "description": "Next attack against you automatically misses.",
+    "effects": {
+      "buff": { "evadeNext": true, "duration": 1 }
+    }
+  },
+  {
+    "id": "mage_fork_bomb",
+    "name": "Fork Bomb",
+    "class": "mage",
+    "type": "active",
+    "costMP": 5,
+    "costAP": 2,
+    "cooldown": 4,
+    "school": "system",
+    "description": "Deal 3 magic damage to all enemies.",
+    "effects": {
+      "aoeDamage": { "type": "magic", "amount": 3, "global": true }
+    }
+  }
+]
