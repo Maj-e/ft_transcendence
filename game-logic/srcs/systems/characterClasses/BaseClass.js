@@ -18,8 +18,8 @@ export class BaseClass {
 		
 		//	Mechanics stats
 		this.currentHP = this.maxHP;
-		// this.actionPoints = 0;	// Action Points
-		// this.magicPoints = 0;	// Magic Points
+		this.actionPoints = 2;	// Action Points
+		this.magicPoints = 10;	// Magic Points
 
 		//	Weapons
 		this.weapon = null;
@@ -77,6 +77,8 @@ export class BaseClass {
 	get	magicAttack() {
 		return this.magic + this.int_mod;
 	}
+
+	get name() { return this._playername ?? "Unknown"; }
 
 	addTalent(talentId) {
 		this.talents.push(talentId);

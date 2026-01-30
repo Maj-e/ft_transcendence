@@ -9,6 +9,7 @@
     "cooldown": 4,
     "school": "arcane",
     "description": "Teleport to any visible tile.",
+    "target": "self",
     "effects": { "teleport": true }
   },
   {
@@ -21,9 +22,8 @@
     "cooldown": 2,
     "school": "arcane",
     "description": "Gain +2 Armor Class for 3 turns.",
-    "effects": {
-      "buff": { "ac": 2, "duration": 3 }
-    }
+    "target": "self",
+    "effects": { "buff": { "ac": 2, "duration": 3 } }
   },
   {
     "id": "mage_lightning_bolt",
@@ -35,9 +35,8 @@
     "cooldown": 2,
     "school": "lightning",
     "description": "Deal 6 magic damage.",
-    "effects": {
-      "damage": { "type": "magic", "amount": 6 }
-    }
+    "target": "enemy",
+    "effects": { "damage": { "type": "magic", "amount": 6 } }
   },
   {
     "id": "mage_fireball",
@@ -49,9 +48,8 @@
     "cooldown": 3,
     "school": "fire",
     "description": "Deal 5 magic damage to target and nearby enemies.",
-    "effects": {
-      "aoeDamage": { "type": "magic", "amount": 5, "radius": 1 }
-    }
+    "target": "area",
+    "effects": { "aoeDamage": { "type": "magic", "amount": 5, "radius": 1 } }
   },
   {
     "id": "mage_heal",
@@ -63,9 +61,8 @@
     "cooldown": 3,
     "school": "heal",
     "description": "Restore 10 HP.",
-    "effects": {
-      "heal": 10
-    }
+    "target": "ally",
+    "effects": { "heal": 10 }
   },
   {
     "id": "mage_healing_word",
@@ -77,9 +74,8 @@
     "cooldown": 1,
     "school": "heal",
     "description": "Restore 4 HP.",
-    "effects": {
-      "heal": 4
-    }
+    "target": "ally",
+    "effects": { "heal": 4 }
   },
   {
     "id": "mage_blindness",
@@ -91,9 +87,8 @@
     "cooldown": 3,
     "school": "control",
     "description": "Target is blinded for 1 turn.",
-    "effects": {
-      "debuff": { "blind": true, "duration": 1 }
-    }
+    "target": "enemy",
+    "effects": { "debuff": { "blind": true, "duration": 1 } }
   },
   {
     "id": "mage_tig",
@@ -105,9 +100,8 @@
     "cooldown": 3,
     "school": "control",
     "description": "Target is stunned for 1 turn.",
-    "effects": {
-      "debuff": { "stun": true, "duration": 1 }
-    }
+    "target": "enemy",
+    "effects": { "debuff": { "stun": true, "duration": 1 } }
   },
   {
     "id": "mage_segfault",
@@ -119,10 +113,8 @@
     "cooldown": 2,
     "school": "system",
     "description": "Deal 4 magic damage and disable abilities next turn.",
-    "effects": {
-      "damage": { "type": "magic", "amount": 4 },
-      "debuff": { "silence": true, "duration": 1 }
-    }
+    "target": "enemy",
+    "effects": { "damage": { "type": "magic", "amount": 4 }, "debuff": { "silence": true, "duration": 1 } }
   },
   {
     "id": "mage_memory_leak",
@@ -134,9 +126,8 @@
     "cooldown": 3,
     "school": "system",
     "description": "Target cannot use talents or abilities next turn.",
-    "effects": {
-      "debuff": { "disableAbilities": true, "duration": 1 }
-    }
+    "target": "enemy",
+    "effects": { "debuff": { "disableAbilities": true, "duration": 1 } }
   },
   {
     "id": "mage_magic_missile",
@@ -148,9 +139,8 @@
     "cooldown": 1,
     "school": "arcane",
     "description": "Deal 3 magic damage. Always hits.",
-    "effects": {
-      "damage": { "type": "magic", "amount": 3, "alwaysHit": true }
-    }
+    "target": "enemy",
+    "effects": { "damage": { "type": "magic", "amount": 3, "alwaysHit": true } }
   },
   {
     "id": "mage_frost_bolt",
@@ -162,10 +152,8 @@
     "cooldown": 2,
     "school": "ice",
     "description": "Deal 4 magic damage and reduce movement by 2 for 1 turn.",
-    "effects": {
-      "damage": { "type": "magic", "amount": 4 },
-      "debuff": { "mov": -2, "duration": 1 }
-    }
+    "target": "enemy",
+    "effects": { "damage": { "type": "magic", "amount": 4 }, "debuff": { "mov": -2, "duration": 1 } }
   },
   {
     "id": "mage_silence",
@@ -177,9 +165,8 @@
     "cooldown": 3,
     "school": "control",
     "description": "Target cannot cast spells for 2 turns.",
-    "effects": {
-      "debuff": { "silence": true, "duration": 2 }
-    }
+    "target": "enemy",
+    "effects": { "debuff": { "silence": true, "duration": 2 } }
   },
   {
     "id": "mage_chain_lightning",
@@ -191,9 +178,8 @@
     "cooldown": 4,
     "school": "lightning",
     "description": "Deal 4 magic damage to up to 3 enemies.",
-    "effects": {
-      "chainDamage": { "type": "magic", "amount": 4, "targets": 3 }
-    }
+    "target": "area",
+    "effects": { "chainDamage": { "type": "magic", "amount": 4, "targets": 3 } }
   },
   {
     "id": "mage_mirror_image",
@@ -205,9 +191,8 @@
     "cooldown": 3,
     "school": "arcane",
     "description": "Next attack against you automatically misses.",
-    "effects": {
-      "buff": { "evadeNext": true, "duration": 1 }
-    }
+    "target": "self",
+    "effects": { "buff": { "evadeNext": true, "duration": 1 } }
   },
   {
     "id": "mage_fork_bomb",
@@ -219,8 +204,7 @@
     "cooldown": 4,
     "school": "system",
     "description": "Deal 3 magic damage to all enemies.",
-    "effects": {
-      "aoeDamage": { "type": "magic", "amount": 3, "global": true }
-    }
+    "target": "area",
+    "effects": { "aoeDamage": { "type": "magic", "amount": 3, "global": true } }
   }
 ]
