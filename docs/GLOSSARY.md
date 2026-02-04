@@ -245,3 +245,166 @@ Configurar headers es esencial para que tu aplicación funcione:
 
 ---
 
+## 18. ENDPOINT (Punto Final)
+
+**Definición**
+Es una ubicación digital específica dentro de una API desde la cual se puede acceder a un recurso o servicio. Técnicamente, un Endpoint se define por la combinación de una **Ruta (URL)** y un **Método HTTP**.
+* `/users` (GET) es un endpoint para leer usuarios.
+* `/users` (POST) es *otro* endpoint distinto para crear usuarios, aunque la URL sea la misma.
+
+> **Etimología:** Del inglés *end* (fin/extremo) y *point* (punto). Proviene de la telefonía y las redes físicas: se refería al punto terminal de un cable de conexión donde se enchufa el equipo del usuario. En la web, es donde "termina" la red y "empieza" la lógica de tu aplicación.
+
+**Contexto en el Proyecto**
+Tu Backend es básicamente una colección de Endpoints.
+Cuando programas un Controlador en NestJS:
+* `@Controller('game')` define la zona.
+* `@Post('start')` define la acción.
+* El **Endpoint** resultante que debe llamar el frontend es: `POST /api/game/start`.
+Si el frontend intenta llamar a esa URL pero con `GET`, fallará ("Method Not Allowed") porque ese endpoint específico no existe.
+
+---
+
+## 19. URI (Uniform Resource Identifier)
+
+**Definición**
+Es una cadena de caracteres que identifica inequívocamente a un recurso (físico o abstracto) en una red. Es el concepto "padre" que engloba a las URLs.
+* **URI:** Es el identificador (DNI).
+* **URL (Locator):** Es un tipo de URI que además te dice *dónde* está y *cómo* llegar (la dirección postal completa con protocolo `https://`).
+En la práctica diaria del desarrollo web, solemos usar URI y URL casi como sinónimos.
+
+> **Etimología:** Acuñado por Tim Berners-Lee (padre de la Web).
+* **Uniform:** Sigue una sintaxis estándar para que todos los navegadores la entiendan.
+* **Resource:** Puede ser una imagen, un documento, un servicio o un usuario.
+* **Identifier:** Lo distingue de todos los demás.
+
+**Contexto en el Proyecto**
+Verás este término a menudo en la documentación técnica y en las bases de datos.
+* **Redirect URI:** En el flujo de OAuth (Loguearse con 42), necesitarás configurar una "Redirect URI". Es la dirección exacta a la que la API de 42 debe redirigir al usuario (ej. `http://localhost:8080/callback`) después de que haya puesto su contraseña correctamente. Si esta URI no coincide exactamente con la registrada, el login fallará por seguridad.
+
+---
+
+## 20. RUNTIME (Entorno de Ejecución)
+
+**Definición**
+Es el intervalo de tiempo en el que un programa de computadora se está ejecutando (en oposición al tiempo de compilación o diseño). También se refiere al software o sistema específico que proporciona la infraestructura necesaria para que ese código funcione. No es el código que escribes, sino "la caja" donde vive y respira tu código mientras funciona.
+
+> **Etimología:** Del inglés *run* (correr/ejecutar) y *time* (tiempo). Literalmente "tiempo de ejecución".
+
+**Contexto en el Proyecto**
+Entender esto es vital para depurar errores.
+* **Node.js:** Es el *Runtime* de tu Backend. Permite que JavaScript (que normalmente solo vive en navegadores) funcione en el servidor.
+* **Runtime Errors:** Son los errores que ocurren *mientras* juegas (ej. el servidor se cae porque intentó acceder a un usuario que ya no existe), a diferencia de los errores de compilación que TypeScript te marca en rojo antes de empezar.
+
+---
+
+## 21. DOM (Document Object Model)
+
+**Definición**
+Es una interfaz de programación para documentos web. Representa la estructura de tu página HTML como un **árbol de nodos y objetos**. Gracias al DOM, los lenguajes de programación (como JavaScript) pueden acceder al documento para cambiar su estructura, estilo o contenido dinámicamente.
+* **Visualización:** Cuando haces "Click derecho -> Inspeccionar" en Chrome, lo que ves *no* es el archivo HTML original, es el DOM (la versión viva y actual de la página).
+
+> **Etimología:**
+* **Document:** El archivo web.
+* **Object:** Cada etiqueta HTML (`<div>`, `<body>`) se convierte en un objeto de código manipulable.
+* **Model:** Es la representación estructural (el mapa).
+
+**Contexto en el Proyecto**
+El DOM es lento. Cada vez que cambias algo en el DOM (ej. mover un personaje un píxel), el navegador tiene que recalcular diseños y repintar la pantalla. Si intentas hacer un juego manipulando el DOM directamente miles de veces por segundo, el navegador se congelará.
+
+---
+
+## 22. VIRTUAL DOM (DOM Virtual)
+
+**Definición**
+Es un concepto de programación donde una representación ideal o "virtual" de la interfaz de usuario se mantiene en memoria y se sincroniza con el DOM "real". Es una copia ligera.
+En lugar de renderizar todo el cambio en la pantalla inmediatamente, el framework compara la versión nueva del Virtual DOM con la anterior (proceso llamado "Diffing"), calcula la forma más eficiente de hacer los cambios y solo actualiza lo estrictamente necesario en el DOM real.
+
+> **Etimología:** "Virtual" se refiere a que existe en esencia o efecto, pero no en la forma física o real completa. Es un "borrador" en memoria.
+
+**Contexto en el Proyecto**
+Esta es la magia detrás de frameworks modernos como **React** o **Vue**.
+* Cuando llega un mensaje al chat, tu código actualiza el estado.
+* El Framework actualiza el Virtual DOM (rapidísimo).
+* El Framework detecta que solo ha cambiado *una* línea de texto y actualiza *solo* ese pequeño `<div>` en el navegador real, sin recargar toda la lista de mensajes. Esto hace que la aplicación se sienta fluida e instantánea.
+
+---
+
+## 23. HEALTH (Health Check / Estado de Salud)
+
+**Definición**
+En arquitectura de software y DevOps, se refiere a la capacidad de una aplicación para comunicar su estado operativo. Un **Health Check** es un endpoint específico (API) diseñado para ser consultado por sistemas externos (como Docker o balanceadores de carga) para responder una pregunta simple: "¿Sigues funcionando correctamente?".
+* **Liveness:** ¿La aplicación está encendida o se ha bloqueado?
+* **Readiness:** ¿La aplicación está lista para recibir tráfico (ya se conectó a la Base de Datos) o sigue cargando?
+
+> **Etimología:** Del inglés antiguo *hælþ*, que significa "totalidad", "estar entero" o "sano". Es una metáfora biológica aplicada a las máquinas: tratamos a los servicios como organismos vivos. Si el "corazón" (heartbeat) no late, el sistema se considera "muerto" (down).
+
+**Contexto en el Proyecto**
+Es fundamental para que tu entorno de **Docker** sea robusto.
+Deberías implementar un endpoint `GET /health` en tu Backend.
+* Este endpoint no solo devuelve "OK", sino que intenta hacer una consulta simple a la base de datos.
+* Si la conexión a la base de datos falla, el endpoint devuelve error (500).
+* Docker detecta este error y puede reiniciar automáticamente el contenedor del Backend para intentar arreglarlo sin que tú tengas que intervenir.
+
+---
+
+## 24. MOCK (Objeto Simulado)
+
+**Definición**
+En el desarrollo de software y pruebas (testing), un Mock es un objeto falso que imita el comportamiento de componentes reales (como una base de datos, una API externa o un servidor) de una manera controlada. Permite probar una parte específica del código aislándola de sus dependencias externas.
+* **Propósito:** Si estás probando una función automática de "enviar email de bienvenida", no quieres enviar realmente un correo cada vez que ejecutas el test. Usas un Mock del servicio de correo que finge haberlo enviado y devuelve "OK".
+
+> **Etimología:** Del verbo inglés *to mock*. Aunque comúnmente significa "burlarse", en contextos técnicos y de manufactura significa "imitar" o "falsificar" (ej. *mockup* o *mock trial* - juicio simulado). Es una "imitación" que se hace pasar por la pieza original para fines de prueba.
+
+**Contexto en el Proyecto**
+Usarás Mocks constantemente cuando escribas tests unitarios con **Jest** (el framework de testing de NestJS).
+* **Escenario:** Quieres probar si tu lógica de login funciona.
+* **Problema:** No puedes depender de que la API de 42 esté online o de tener internet durante el test.
+* **Solución:** Creas un **Mock** de la llamada a la API de 42. Le dices a tu test: *"Cuando el código intente llamar a 42, no salgas a internet, simplemente devuélveme este usuario falso inmediatamente"*. Así aseguras que pruebas *tu* código, y no la conexión a internet.
+
+---
+
+## 25. BOOTSTRAP (Arranque / Inicialización)
+
+**Definición**
+En el contexto de la arquitectura de software (y no confundir con la famosa librería de CSS), el "Bootstrapping" es el proceso de arranque e inicialización de una aplicación. Es la secuencia de código que se ejecuta primero para cargar los módulos necesarios, configurar las dependencias y poner el servidor a "escuchar" peticiones. Es la chispa de encendido.
+
+> **Etimología:** Proviene de la frase inglesa "Pull oneself up by one's bootstraps" (levantarse a uno mismo tirando de las lengüetas de las botas). Hace referencia a un proceso autosuficiente que se inicia sin ayuda externa. En informática, es cómo un programa carga sus propias herramientas para poder empezar a funcionar.
+
+**Contexto en el Proyecto**
+Encontrarás este término explícitamente en tu archivo `main.ts` del Backend (NestJS).
+Verás una función `async function bootstrap()`.
+* Dentro de esa función es donde se crea la instancia de la aplicación (`NestFactory.create`).
+* Se configuran los puertos.
+* Se activan las validaciones globales.
+* Si esa función falla, tu servidor ni siquiera llega a encenderse.
+
+---
+
+## 26. MIDDLEWARE (Software Intermediario)
+
+**Definición**
+Es una función que se ejecuta **durante** el ciclo de vida de una petición HTTP, situándose "en medio" de la recepción de la petición y la ejecución del controlador final. Tiene acceso al objeto `Request` (petición), al objeto `Response` (respuesta) y a la función `next()`.
+Los Middlewares pueden:
+1. Ejecutar código.
+2. Modificar la petición o la respuesta.
+3. Terminar el ciclo (responder antes de tiempo).
+4. Pasar el control a la siguiente función.
+
+> **Etimología:** Compuesto de *middle* (medio) y *software* (mercancía/programa). Es el "cemento" que une las capas del sistema, actuando como tubería inteligente por donde pasan los datos antes de llegar a su destino.
+
+**Contexto en el Proyecto**
+En NestJS/Express, los usarás para tareas de "fontanería" que no son lógica de negocio pura:
+* **Logger:** Un middleware que imprime en la consola "Petición recibida en /chat" cada vez que alguien entra.
+* **Body Parser:** Transforma el texto crudo que llega de internet en un objeto JSON que tu código pueda leer. Sin este middleware, tu backend no entendería los datos que le envía el frontend.
+
+---
+
+## 27. MIDDLEWARE GLOBAL
+
+**Definición**
+Es un tipo de Middleware que se configura para aplicarse a **todas** las rutas y controladores de la aplicación sin excepción. Una vez registrado, cualquier petición que entre al servidor, vaya a donde vaya (sea al Chat, al Juego o al Login), pasará obligatoriamente por este filtro antes de llegar a su destino.
+
+**Contexto en el Proyecto**
+Son esenciales para la seguridad base y la configuración del entorno. Se suelen declarar dentro de la función `bootstrap()` que vimos antes.
+* **CORS:** Probablemente lo configurarás como global (`app.enableCors()`) para que el Frontend pueda conectarse a cualquier parte del Backend.
+* **Seguridad:** Librerías como `helmet` se instalan como middleware global para proteger todos los endpoints contra ataques comunes ocultando cabeceras sensibles.
