@@ -1,6 +1,6 @@
-import { movePlayer } from "./Actions";
+import { computePath } from "./Actions";
 
-import { Player, drawPlayer } from "./Player";
+import { Player, PlayerMesh } from "./Player";
 import { handleStart as handleStartExternal } from "./Start";
 
 
@@ -9,7 +9,7 @@ import { handleStart as handleStartExternal } from "./Start";
 
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Board, SquareCellId, CellId } from "./Boards";
 
 
@@ -46,7 +46,7 @@ export default function Game() {
   const [player, setPlayer] = useState<Player | null>(null);
   const [playerSelected, setPlayerSelected] = useState(false);
   // Centralized grid parameters
-  const gridSize = 20;
+  const gridSize = 13;
   const cellSize = 1;
 
   // Compute camera position so the full board fits in view using FOV and aspect
@@ -88,9 +88,25 @@ export default function Game() {
       }
     }
     if (playerSelected && player && !isPlayerCell) {
-      // Mover jugador a la nueva casilla y deseleccionar
-      console.log('[handleCellClick] Attempting to move player to', cell);
-      setPlayer(movePlayer(player, cell));
+      // iniciar movimiento animado hacia la nueva casilla
+      if (!player) return;
+      if (!isSquareCellId(cell)) return;
+      if ((player.cellX === cell.x && player.cellY === cell.y) || movingRef.current) {
+        // ya en la misma casilla o ya moviéndose
+        return;
+      }
+      console.log('[handleCellClick] Starting animated move to', cell);
+      const start = { x: player.cellX, y: player.cellY } as SquareCellId;
+      const path = computePath(start, cell, gridSize);
+      if (path.length <= 1) {
+        setPlayerSelected(false);
+        setSelectedCell(null);
+        return;
+      }
+      // Lock movement immediately to avoid races from rapid clicks
+      movingRef.current = true;
+      setAnimatedPos(cellToWorld(start));
+      setMovingPath(path);
       setPlayerSelected(false);
       setSelectedCell(null);
     } else if (isPlayerCell) {
@@ -109,6 +125,108 @@ export default function Game() {
       setSelectedCell(cell);
     }
   };
+
+  // Animation state for path movement
+  const [movingPath, setMovingPath] = useState<SquareCellId[] | null>(null);
+  const [animatedPos, setAnimatedPos] = useState<[number, number] | null>(null);
+  const movingRef = useRef<boolean>(false);
+  const rafRef = useRef<number | null>(null);
+
+  // helper: convert cell indices to world coords [x, z]
+  function cellToWorld(cell: SquareCellId): [number, number] {
+    const offset = (gridSize * cellSize) / 2 - cellSize / 2;
+    return [cell.x * cellSize - offset, cell.y * cellSize - offset];
+  }
+
+  // Drive the animation when movingPath is set
+  useEffect(() => {
+    console.log('[movement effect] entering effect, movingPath=', movingPath, 'player=', player);
+    if (!movingPath || movingPath.length <= 1) {
+      movingRef.current = false;
+      setAnimatedPos(null);
+      console.log('[movement effect] nothing to do, exiting');
+      return;
+    }
+    movingRef.current = true;
+    const stepMs = 180; // ms per cell
+    let baseTime: number | null = null;
+
+    function frame(now: number) {
+      if (baseTime === null) baseTime = now;
+      if (!movingPath) {
+        console.log('[movement frame] movingPath became null, cancelling');
+        movingRef.current = false;
+        if (rafRef.current) cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+        return;
+      }
+      const elapsed = now - (baseTime as number);
+      const totalSteps = movingPath.length - 1;
+      const totalDuration = totalSteps * stepMs;
+      // debug
+      //console.log('[movement frame] elapsed', elapsed, 'totalDuration', totalDuration);
+      if (elapsed >= totalDuration) {
+        // finish: set player to final cell
+        const last = movingPath[movingPath.length - 1];
+        console.log('[movement frame] finishing movement at', last);
+        setPlayer((prev) => prev ? { ...prev, cellX: last.x, cellY: last.y } : prev);
+        setAnimatedPos(cellToWorld(last));
+        setMovingPath(null);
+        movingRef.current = false;
+        if (rafRef.current) cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+        return;
+      }
+      const stepIndex = Math.floor(elapsed / stepMs);
+      const t = (elapsed - stepIndex * stepMs) / stepMs;
+      if (stepIndex < 0 || stepIndex + 1 >= movingPath.length) {
+        console.warn('[movement frame] stepIndex out of range', { stepIndex, movingPathLength: movingPath.length, elapsed, totalDuration, baseTime });
+        // Safely finish movement to last cell
+        const lastSafe = movingPath[movingPath.length - 1];
+        setPlayer((prev) => prev ? { ...prev, cellX: lastSafe.x, cellY: lastSafe.y } : prev);
+        setAnimatedPos(cellToWorld(lastSafe));
+        setMovingPath(null);
+        movingRef.current = false;
+        if (rafRef.current) cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+        return;
+      }
+      const a = movingPath[stepIndex];
+      const b = movingPath[stepIndex + 1];
+      if (!a || !b) {
+        console.warn('[movement frame] missing a/b', { stepIndex, a, b, movingPath });
+        // defensive fallback: cancel animation
+        setMovingPath(null);
+        movingRef.current = false;
+        if (rafRef.current) cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+        return;
+      }
+      const wa = cellToWorld(a);
+      const wb = cellToWorld(b);
+      const ix = wa[0] * (1 - t) + wb[0] * t;
+      const iz = wa[1] * (1 - t) + wb[1] * t;
+      // debug occasionally
+      if (stepIndex % 3 === 0) console.log('[movement frame] step', stepIndex, 't', t.toFixed(2), 'a', a, 'b', b);
+      setAnimatedPos([ix, iz]);
+      // When crossing the integer boundary, update logical player cell so other logic sees position
+      if (t > 0.5) {
+        // optimistic update to midway cell
+        setPlayer((prev) => prev ? { ...prev, cellX: b.x, cellY: b.y } : prev);
+      } else {
+        setPlayer((prev) => prev ? { ...prev, cellX: a.x, cellY: a.y } : prev);
+      }
+      rafRef.current = requestAnimationFrame(frame);
+    }
+
+    rafRef.current = requestAnimationFrame(frame);
+    return () => {
+      console.log('[movement effect] cleanup: cancelling RAF and clearing movingRef');
+      movingRef.current = false;
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    };
+  }, [movingPath]);
 
 
   const handleStart = (name: string) => {
@@ -129,7 +247,7 @@ export default function Game() {
             <directionalLight position={[10, 20, 10]} intensity={1.2} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
             <>
               <Board size={gridSize} cellSize={cellSize} selectedCell={selectedCell as SquareCellId | null} onCellClick={handleCellClick} />
-              {player && drawPlayer(player, gridSize, cellSize)}
+              {player && <PlayerMesh player={player} size={gridSize} cellSize={cellSize} animatedPos={animatedPos} />}
             </>
             <OrbitControls target={[0, 0, 0]} maxPolarAngle={Math.PI / 2.2} minDistance={2} maxDistance={Math.max(60, gridSize * cellSize * 3)} /*zoomToCursor={true}*/ />
           </Canvas>
