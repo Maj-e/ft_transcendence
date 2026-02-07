@@ -1,7 +1,9 @@
 import { computePath } from "./Actions";
 
 import { Player, PlayerMesh } from "./Player";
-import { handleStart as handleStartExternal } from "./Start";
+import PanelPlayer from "./PanelPlayer";
+import { createGame, joinGame } from "../../lib/api";
+import { getSocket } from "../../lib/socket";
 
 
 
@@ -9,7 +11,7 @@ import { handleStart as handleStartExternal } from "./Start";
 
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Board, SquareCellId, CellId } from "./Boards";
 
 
@@ -46,7 +48,7 @@ export default function Game() {
   const [player, setPlayer] = useState<Player | null>(null);
   const [playerSelected, setPlayerSelected] = useState(false);
   // Centralized grid parameters
-  const gridSize = 13;
+  const [gridSize, setGridSize] = useState<number>(13);
   const cellSize = 1;
 
   // Compute camera position so the full board fits in view using FOV and aspect
@@ -88,14 +90,14 @@ export default function Game() {
       }
     }
     if (playerSelected && player && !isPlayerCell) {
-      // iniciar movimiento animado hacia la nueva casilla
+      // iniciar movimiento animado hacia la nueva casilla (optimista) y notificar al backend
       if (!player) return;
       if (!isSquareCellId(cell)) return;
       if ((player.cellX === cell.x && player.cellY === cell.y) || movingRef.current) {
         // ya en la misma casilla o ya moviéndose
         return;
       }
-      console.log('[handleCellClick] Starting animated move to', cell);
+      console.log('[handleCellClick] Starting optimistic move to', cell);
       const start = { x: player.cellX, y: player.cellY } as SquareCellId;
       const path = computePath(start, cell, gridSize);
       if (path.length <= 1) {
@@ -106,9 +108,21 @@ export default function Game() {
       // Lock movement immediately to avoid races from rapid clicks
       movingRef.current = true;
       setAnimatedPos(cellToWorld(start));
-      setMovingPath(path);
+      updateMovingPath(path);
       setPlayerSelected(false);
       setSelectedCell(null);
+
+      // Emit move request to server (non-blocking)
+      try {
+        const socket = getSocket();
+        // record expected end time so we can avoid premature snaps
+        lastMoveRequestAt.current = Date.now();
+        const totalDuration = (path.length - 1) * MOVE_STEP_MS;
+        expectedMoveEndAt.current = Date.now() + totalDuration + 80; // small slack
+        socket.emit("move", { playerId: (player as any).id, target: { x: cell.x, y: cell.y } });
+      } catch (err) {
+        console.error("Failed to emit move", err);
+      }
     } else if (isPlayerCell) {
       // Si ya estaba seleccionado, unclick para deseleccionar
       if (playerSelected) {
@@ -129,8 +143,17 @@ export default function Game() {
   // Animation state for path movement
   const [movingPath, setMovingPath] = useState<SquareCellId[] | null>(null);
   const [animatedPos, setAnimatedPos] = useState<[number, number] | null>(null);
+  const movingPathRef = useRef<SquareCellId[] | null>(null);
+  // wrapper to keep ref in sync with state to avoid stale closures in socket handlers
+  function updateMovingPath(p: SquareCellId[] | null) {
+    movingPathRef.current = p;
+    setMovingPath(p);
+  }
   const movingRef = useRef<boolean>(false);
   const rafRef = useRef<number | null>(null);
+  const lastMoveRequestAt = useRef<number | null>(null);
+  const expectedMoveEndAt = useRef<number | null>(null);
+  const MOVE_STEP_MS = 180;
 
   // helper: convert cell indices to world coords [x, z]
   function cellToWorld(cell: SquareCellId): [number, number] {
@@ -148,7 +171,7 @@ export default function Game() {
       return;
     }
     movingRef.current = true;
-    const stepMs = 180; // ms per cell
+    const stepMs = MOVE_STEP_MS; // ms per cell
     let baseTime: number | null = null;
 
     function frame(now: number) {
@@ -171,7 +194,7 @@ export default function Game() {
         console.log('[movement frame] finishing movement at', last);
         setPlayer((prev) => prev ? { ...prev, cellX: last.x, cellY: last.y } : prev);
         setAnimatedPos(cellToWorld(last));
-        setMovingPath(null);
+        updateMovingPath(null);
         movingRef.current = false;
         if (rafRef.current) cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -185,7 +208,7 @@ export default function Game() {
         const lastSafe = movingPath[movingPath.length - 1];
         setPlayer((prev) => prev ? { ...prev, cellX: lastSafe.x, cellY: lastSafe.y } : prev);
         setAnimatedPos(cellToWorld(lastSafe));
-        setMovingPath(null);
+        updateMovingPath(null);
         movingRef.current = false;
         if (rafRef.current) cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -196,7 +219,7 @@ export default function Game() {
       if (!a || !b) {
         console.warn('[movement frame] missing a/b', { stepIndex, a, b, movingPath });
         // defensive fallback: cancel animation
-        setMovingPath(null);
+        updateMovingPath(null);
         movingRef.current = false;
         if (rafRef.current) cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
@@ -229,20 +252,102 @@ export default function Game() {
   }, [movingPath]);
 
 
-  const handleStart = (name: string) => {
-    const result = handleStartExternal(name, gridSize);
-    setPlayerName(result.playerName);
-    setSelectedCell(result.selectedCell);
-    setPlayer(result.player);
+  const playerIdRef = useRef<number | null>(null);
+
+  const handleStart = async (name: string) => {
+    // Optimistic UI: set name and local player immediately to avoid slow button
+    setPlayerName(name);
+    const x = Math.floor(Math.random() * gridSize);
+    const y = Math.floor(Math.random() * gridSize);
+    const localPlayer: Player = { type: "square", cellX: x, cellY: y };
+    setSelectedCell(null);
+    setPlayer(localPlayer);
+    try {
+      // create a game and join it (simple flow). If you have an existing gameId, skip createGame.
+      const created = await createGame(gridSize);
+      if (created?.map && Array.isArray(created.map)) {
+        setGridSize(created.map.length);
+      }
+      const join = await joinGame(created.gameId, { name, class: "ranger" });
+      const joinedPlayer = join.player;
+      if (joinedPlayer) {
+        setPlayer(joinedPlayer);
+        playerIdRef.current = joinedPlayer?.id ?? null;
+      }
+
+      // connect socket and listen for updates
+      const socket = getSocket();
+      const onGameState = (state: any) => {
+        if (!state) return;
+        const pid = playerIdRef.current;
+        if (!pid) return;
+        const updated = (state.players || []).find((p: any) => p.id === pid) ?? null;
+        if (!updated) return;
+        // If we recently requested a move, avoid reacting to premature server state
+        try {
+          if (expectedMoveEndAt.current && Date.now() < expectedMoveEndAt.current) {
+            // still within expected animation window — if server confirms our destination, accept; otherwise ignore for now
+            if (movingPathRef.current && movingPathRef.current.length > 0) {
+              const dest = movingPathRef.current[movingPathRef.current.length - 1];
+              if (dest.x === updated.cellX && dest.y === updated.cellY) {
+                setPlayer((prev) => ({ ...prev, ...updated } as any));
+              }
+              return;
+            }
+            // no movingPath but server arrived early — ignore until animation window passes
+            return;
+          }
+          // If we are currently animating a path, and the server confirms the same destination,
+          // allow the animation to finish instead of snapping immediately.
+          if (movingPathRef.current && movingPathRef.current.length > 0) {
+            const dest = movingPathRef.current[movingPathRef.current.length - 1];
+            if (dest.x === updated.cellX && dest.y === updated.cellY) {
+              // server confirms our optimistic move — just update player info but keep animation
+              setPlayer((prev) => ({ ...prev, ...updated } as any));
+              return;
+            }
+            // otherwise server disagrees with our animation: cancel and snap
+            updateMovingPath(null);
+            setAnimatedPos(cellToWorld({ x: updated.cellX, y: updated.cellY }));
+          } else {
+            // no animation in progress — snap to server state
+            setAnimatedPos(cellToWorld({ x: updated.cellX, y: updated.cellY }));
+          }
+        } catch (e) {
+          // fallback: ensure player is updated
+        }
+        setPlayer(updated);
+      };
+      // avoid duplicate listeners
+      try {
+        socket.off("gameState");
+      } catch (e) {}
+      socket.on("gameState", onGameState);
+      socket.on("connect_error", (err: any) => console.error('socket connect error', err));
+
+      // cleanup on unmount
+      const cleanup = () => {
+        try {
+          socket.off("gameState", onGameState);
+        } catch (e) {}
+      };
+      // attach cleanup to window unload (best-effort)
+      window.addEventListener("beforeunload", cleanup);
+    } catch (err) {
+      console.error("Failed to start/join game", err);
+      // keep optimistic local player
+    }
   };
 
   return (
     <div style={{ width: "100vw", height: "100vh", backgroundColor: "blue", display: "flex", justifyContent: "center", alignItems: "center" }}>
-      <div style={{ width: 800, height: 500, border: "2px solid #222", borderRadius: 10, background: "#eee", boxShadow: "0 0 10px #aaa", display: "flex", justifyContent: "center", alignItems: "center" }}>
+      <div style={{ position: "relative", width: 800, height: 500, border: "2px solid #222", borderRadius: 10, background: "#eee", boxShadow: "0 0 10px #aaa", display: "flex", justifyContent: "center", alignItems: "center" }}>
         {!playerName ? (
           <PlayerNameForm onSubmit={handleStart} />
         ) : (
-          <Canvas camera={{ position: cameraPos, fov }} shadows style={{ background: '#cce6ff' }} onPointerMissed={() => { setPlayerSelected(false); setSelectedCell(null); }}>
+              <>
+                {player && <PanelPlayer player={player} />}
+                <Canvas camera={{ position: cameraPos, fov }} shadows style={{ background: '#cce6ff' }} onPointerMissed={() => { setPlayerSelected(false); setSelectedCell(null); }}>
             <ambientLight intensity={0.7} />
             <directionalLight position={[10, 20, 10]} intensity={1.2} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
             <>
@@ -251,6 +356,7 @@ export default function Game() {
             </>
             <OrbitControls target={[0, 0, 0]} maxPolarAngle={Math.PI / 2.2} minDistance={2} maxDistance={Math.max(60, gridSize * cellSize * 3)} /*zoomToCursor={true}*/ />
           </Canvas>
+              </>
         )}
       </div>
     </div>
