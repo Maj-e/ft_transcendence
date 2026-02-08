@@ -4,8 +4,14 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
 	plugins: [react()],
 	server: {
-		host: true,
-		port: 8080,
+			host: true,
+			port: 80,
+			hmr: false,
+			/*hmr: {
+				protocol: 'wss',
+				host: 'localhost',
+				clientPort: 8443,
+			},*/
 	},
 	build: {
 		outDir: "dist",

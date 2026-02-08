@@ -1,6 +1,6 @@
 // frontend/src/pages/monitor/Monitor.tsx
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
 	createMonitorEvent,
 	createMonitorStream,
@@ -20,8 +20,13 @@ const defaultForm: MonitorEventInput = {
 	payload: { page: "monitor" },
 };
 
-export default function Monitor()
-{
+function formatTime(ts: number): string {
+	return new Date(ts).toLocaleTimeString();
+}
+
+export default function Monitor() {
+	console.log("Rendering Monitor page");
+
 	const [history, setHistory] = useState<MonitorEvent[]>([]);
 	const [live, setLive] = useState<MonitorEvent[]>([]);
 	const [status, setStatus] = useState<StreamStatus>("connecting");
@@ -30,110 +35,79 @@ export default function Monitor()
 	const [payloadText, setPayloadText] = useState<string>(JSON.stringify(defaultForm.payload, null, 2));
 	const [error, setError] = useState<string>("");
 
-	useEffect(() =>
-	{
+	const totalLabel = stats?.total ?? 0;
+	const topTypes = stats?.byType ?? [];
+
+	useEffect(() => {
 		let active = true;
 		getMonitorEvents(100)
-			.then((events) =>
-			{
-				if (active)
-					setHistory(events);
+			.then((events) => {
+				if (active) setHistory(events);
 			})
-			.catch(() =>
-			{
-				if (active)
-					setError("No se pudo cargar el historial.");
+			.catch(() => {
+				if (active) setError("No se pudo cargar el historial.");
 			});
 
 		getMonitorStats()
-			.then((data) =>
-			{
-				if (active)
-					setStats(data);
+			.then((data) => {
+				if (active) setStats(data);
 			})
-			.catch(() =>
-			{
-				if (active)
-					setStats(null);
+			.catch(() => {
+				if (active) setStats(null);
 			});
 
-		return () =>
-		{
+		return () => {
 			active = false;
 		};
 	}, []);
 
-	useEffect(() =>
-	{
+	useEffect(() => {
 		const stream = createMonitorStream();
 		setStatus("connecting");
 
-		stream.onopen = () =>
-		{
+		stream.onopen = () => {
 			setStatus("open");
 		};
 
-		stream.onerror = () =>
-		{
+		stream.onerror = () => {
 			setStatus("error");
 		};
 
-		stream.onmessage = (event) =>
-		{
-			try
-			{
+		stream.onmessage = (event) => {
+			try {
 				const incoming = JSON.parse(event.data) as MonitorEvent;
 				setLive((prev) => [incoming, ...prev].slice(0, 20));
 				setHistory((prev) => [incoming, ...prev].slice(0, 200));
 				getMonitorStats()
 					.then(setStats)
 					.catch(() => undefined);
-			}
-			catch
-			{
+			} catch {
 				// ignore malformed event
 			}
 		};
 
-		return () =>
-		{
+		return () => {
 			stream.close();
 		};
 	}, []);
 
-	const totalLabel = stats ? stats.total : history.length;
-	const topTypes = useMemo(() => stats?.byType ?? [], [stats]);
+	const handleFormChange = (field: keyof MonitorEventInput, value: string) => {
+		setForm((prev) => ({ ...prev, [field]: value }));
+	};
 
-	function formatTime(ts: number): string
-	{
-		return new Date(ts).toLocaleString();
-	}
-
-	function handleFormChange<K extends keyof MonitorEventInput>(key: K, value: MonitorEventInput[K])
-	{
-		setForm((prev) => ({ ...prev, [key]: value }));
-	}
-
-	async function submitEvent(event: FormEvent)
-	{
-		event.preventDefault();
+	const submitEvent = async (e: FormEvent) => {
+		e.preventDefault();
 		setError("");
+
 		let payload: unknown = null;
-		if (payloadText.trim())
-		{
-			try
-			{
-				payload = JSON.parse(payloadText);
-			}
-			catch
-			{
-				setError("El payload no es JSON válido.");
-				return;
-			}
+		try {
+			payload = payloadText.trim() ? JSON.parse(payloadText) : null;
+		} catch {
+			setError("JSON inválido en el payload.");
+			return;
 		}
 
-		try
-		{
+		try {
 			await createMonitorEvent({
 				type: form.type,
 				source: form.source,
@@ -141,12 +115,10 @@ export default function Monitor()
 				payload,
 			});
 			setForm((prev) => ({ ...prev, message: "" }));
-		}
-		catch
-		{
+		} catch {
 			setError("No se pudo enviar el evento.");
 		}
-	}
+	};
 
 	return (
 		<div className="monitor-page">
@@ -264,7 +236,7 @@ export default function Monitor()
 										{item.type} · {item.source} · {formatTime(item.createdAt)}
 									</p>
 								</div>
-								{item.payload && (
+								{item.payload != null && (
 									<pre className="monitor-payload">{JSON.stringify(item.payload, null, 2)}</pre>
 								)}
 							</li>

@@ -10,7 +10,7 @@
 		"lint": "eslint ."
 	},
 	"dependencies": {
-		"@react-three/drei": "^10.7.7",
+		"@react-three/drei": "^9.114.3",
 		"@react-three/fiber": "^8.18.0",
 		"@types/three": "^0.182.0",
 		"react": "^18.3.1",
