@@ -2,7 +2,7 @@
 // Player.tsx
 
 // Estructura del jugador
-export type Player = { type: "square"; cellX: number; cellY: number };
+export type Player = { type: "square"; cellX: number; cellY: number; id?: number; name?: string; class?: string };
 
 // React component that renders the player. If `animatedPos` is provided it will be
 // used as the world coordinates [x, z] for rendering (smooth animation). Otherwise

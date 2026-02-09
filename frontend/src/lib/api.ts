@@ -2,7 +2,7 @@
 // Tomamos la URL de la API desde las variables de entorno.
 // Si no existe, usamos una cadena vacía como valor por defecto.
 
-const API_BASE = import.meta.env.VITE_API_URL ?? "";
+const API_BASE = ((import.meta as any).env?.VITE_API_URL as string) ?? "";
 
 /*Función para construir URLs completas*/
 export function buildUrl(path: string): string
@@ -105,6 +105,49 @@ export async function getMonitorStats(): Promise<MonitorStats>
 	if (!res.ok)
 		throw new Error("Monitor stats fetch failed");
 	return (await res.json()) as MonitorStats;
+}
+
+/* Game API helpers */
+export type GameCreateResponse = { gameId: string; map: number[][] };
+export async function createGame(size: number): Promise<GameCreateResponse> {
+	try {
+		const res = await fetch(buildUrl(`/api/game/create`), {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ mapSize: size }),
+		});
+		if (!res.ok) throw new Error("Create game failed");
+		return (await res.json()) as GameCreateResponse;
+	} catch (err) {
+		// Fallback to frontend mock
+		try {
+			const mod = await import("./socket");
+			return mod.createMockGame(size) as GameCreateResponse;
+		} catch (e) {
+			throw err;
+		}
+	}
+}
+
+export type JoinGameResponse = { player: any; gameState?: any };
+export async function joinGame(gameId: string, input: { name: string; class?: string }): Promise<JoinGameResponse> {
+	try {
+		const res = await fetch(buildUrl(`/api/game/${encodeURIComponent(gameId)}/join`), {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(input),
+		});
+		if (!res.ok) throw new Error("Join game failed");
+		return (await res.json()) as JoinGameResponse;
+	} catch (err) {
+		// Fallback to frontend mock
+		try {
+			const mod = await import("./socket");
+			return mod.joinMockGame(gameId, input) as JoinGameResponse;
+		} catch (e) {
+			throw err;
+		}
+	}
 }
 
 export async function createMonitorEvent(input: MonitorEventInput): Promise<MonitorEvent>
