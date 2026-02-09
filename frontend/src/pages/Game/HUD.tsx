@@ -1,0 +1,300 @@
+/**
+ * HUD.tsx — Heads-up display: turn banner, action buttons, player list.
+ *
+ * Renders at the top (turn banner) and bottom (action bar) of the screen
+ * during gameplay. Shows whose turn it is and provides End Turn / mode buttons.
+ */
+
+import type { GamePlayer } from './types';
+import { THEME } from './types';
+import { CLASS_DEFS } from './gameData';
+
+/* ──────────────────────────────────────────────
+ * Turn Banner (top of screen)
+ * ────────────────────────────────────────────── */
+
+interface TurnBannerProps {
+  currentPlayer: GamePlayer | null;
+  turnNumber: number;
+  isPlayerTurn: boolean;
+  isGameOver: boolean;
+  winner: GamePlayer | null;
+}
+
+export function TurnBanner({ currentPlayer, turnNumber, isPlayerTurn, isGameOver, winner }: TurnBannerProps) {
+  let text = '';
+  let color: string = THEME.textPrimary;
+
+  if (isGameOver) {
+    if (winner && !winner.isAI) {
+      text = '🏆 Victory!';
+      color = THEME.gold;
+    } else {
+      text = '💀 Defeat...';
+      color = THEME.hpRed;
+    }
+  } else if (currentPlayer) {
+    text = isPlayerTurn
+      ? `Turn ${turnNumber} — Your Turn (${currentPlayer.name})`
+      : `Turn ${turnNumber} — ${currentPlayer.name}'s Turn`;
+    color = isPlayerTurn ? THEME.gold : '#ff8888';
+  }
+
+  return (
+    <div style={{
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      textAlign: 'center',
+      padding: '10px 0',
+      background: 'linear-gradient(180deg, rgba(26,15,10,0.9) 0%, transparent 100%)',
+      pointerEvents: 'none',
+      zIndex: 20,
+    }}>
+      <div style={{
+        color,
+        fontSize: 18,
+        fontWeight: 700,
+        letterSpacing: 1.5,
+        textShadow: '0 2px 8px rgba(0,0,0,0.8)',
+        fontFamily: "'Segoe UI', sans-serif",
+      }}>
+        {text}
+      </div>
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────────
+ * Action Bar (bottom of screen)
+ * ────────────────────────────────────────────── */
+
+interface ActionBarProps {
+  isPlayerTurn: boolean;
+  isGameOver: boolean;
+  onEndTurn: () => void;
+  onRestart: () => void;
+  selectedPlayerId: number | null;
+  humanPlayer: GamePlayer | null;
+}
+
+export function ActionBar({
+  isPlayerTurn,
+  isGameOver,
+  onEndTurn,
+  onRestart,
+  humanPlayer,
+}: ActionBarProps) {
+  return (
+    <div style={{
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 12,
+      padding: '14px 0',
+      background: 'linear-gradient(0deg, rgba(26,15,10,0.9) 0%, transparent 100%)',
+      zIndex: 20,
+    }}>
+      {isGameOver ? (
+        <HUDButton label="New Game" onClick={onRestart} color={THEME.gold} />
+      ) : (
+        <>
+          {/* AP display */}
+          {humanPlayer && (
+            <div style={{
+              display: 'flex',
+              gap: 4,
+              alignItems: 'center',
+              marginRight: 8,
+              fontFamily: "'Segoe UI', sans-serif",
+              color: THEME.textSecondary,
+              fontSize: 12,
+            }}>
+              <span>AP:</span>
+              {Array.from({ length: humanPlayer.defaultActionPoints }, (_, i) => (
+                <div key={i} style={{
+                  width: 14,
+                  height: 14,
+                  borderRadius: '50%',
+                  background: i < humanPlayer.actionPoints ? THEME.apGold : THEME.apEmpty,
+                  border: `2px solid ${i < humanPlayer.actionPoints ? '#c4a35a' : '#555'}`,
+                }} />
+              ))}
+            </div>
+          )}
+
+          {/* Hint text */}
+          {isPlayerTurn && humanPlayer && humanPlayer.actionPoints > 0 && (
+            <span style={{
+              color: THEME.textSecondary,
+              fontSize: 11,
+              marginRight: 8,
+              fontStyle: 'italic',
+            }}>
+              {humanPlayer.alreadyAttacked
+                ? 'Click a green cell to move'
+                : 'Click green to move · Click enemy to attack'}
+            </span>
+          )}
+          {isPlayerTurn && humanPlayer && humanPlayer.actionPoints === 0 && (
+            <span style={{
+              color: THEME.hpYellow,
+              fontSize: 11,
+              marginRight: 8,
+              fontStyle: 'italic',
+            }}>
+              No AP left — end your turn
+            </span>
+          )}
+
+          <HUDButton
+            label="End Turn"
+            onClick={onEndTurn}
+            color={THEME.gold}
+            disabled={!isPlayerTurn}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ──────────────────────────────────────────────
+ * Button helper
+ * ────────────────────────────────────────────── */
+
+function HUDButton({
+  label,
+  onClick,
+  color = THEME.gold,
+  disabled = false,
+}: {
+  label: string;
+  onClick: () => void;
+  color?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        padding: '10px 28px',
+        background: disabled ? '#444' : `linear-gradient(135deg, ${color}, ${THEME.goldLight})`,
+        border: 'none',
+        borderRadius: 8,
+        color: disabled ? '#888' : THEME.bg,
+        fontSize: 14,
+        fontWeight: 700,
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        letterSpacing: 0.8,
+        boxShadow: disabled ? 'none' : `0 4px 16px rgba(196,163,90,0.3)`,
+        transition: 'all 0.15s ease',
+        opacity: disabled ? 0.6 : 1,
+      }}
+      onMouseEnter={(e) => {
+        if (!disabled) e.currentTarget.style.transform = 'scale(1.05)';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.transform = 'scale(1)';
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
+/* ──────────────────────────────────────────────
+ * Player list (turn order sidebar, optional)
+ * ────────────────────────────────────────────── */
+
+interface TurnOrderProps {
+  players: GamePlayer[];
+  currentPlayerId: number | null;
+}
+
+export function TurnOrder({ players, currentPlayerId }: TurnOrderProps) {
+  const alive = players.filter((p) => p.alive);
+
+  return (
+    <div style={{
+      background: THEME.panelBg,
+      border: `1px solid ${THEME.panelBorder}`,
+      borderRadius: 10,
+      padding: 10,
+      width: 220,
+      boxShadow: THEME.panelShadow,
+      fontFamily: "'Segoe UI', sans-serif",
+    }}>
+      <div style={{
+        fontSize: 10,
+        fontWeight: 700,
+        color: THEME.textSecondary,
+        textTransform: 'uppercase',
+        letterSpacing: 1.2,
+        marginBottom: 6,
+        paddingBottom: 4,
+        borderBottom: `1px solid ${THEME.panelBorder}`,
+      }}>
+        Turn Order
+      </div>
+      {alive.map((p) => {
+        const isCurrent = p.id === currentPlayerId;
+        const def = CLASS_DEFS[p.classType];
+        const hpPct = p.currentHP / p.maxHP;
+        return (
+          <div
+            key={p.id}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '4px 6px',
+              borderRadius: 6,
+              background: isCurrent ? 'rgba(196,163,90,0.12)' : 'transparent',
+              border: isCurrent ? `1px solid ${THEME.gold}44` : '1px solid transparent',
+              marginBottom: 2,
+            }}
+          >
+            {/* Class icon dot */}
+            <div style={{
+              width: 8,
+              height: 8,
+              borderRadius: '50%',
+              background: def.color,
+              flexShrink: 0,
+            }} />
+
+            {/* Name */}
+            <span style={{
+              flex: 1,
+              fontSize: 11,
+              color: p.isAI ? '#cc8888' : THEME.textPrimary,
+              fontWeight: isCurrent ? 700 : 400,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}>
+              {p.name}
+            </span>
+
+            {/* Mini HP */}
+            <div style={{ width: 30, height: 4, background: 'rgba(255,255,255,0.08)', borderRadius: 2, overflow: 'hidden' }}>
+              <div style={{
+                width: `${hpPct * 100}%`,
+                height: '100%',
+                background: hpPct > 0.5 ? THEME.hpGreen : hpPct > 0.25 ? THEME.hpYellow : THEME.hpRed,
+                borderRadius: 2,
+              }} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

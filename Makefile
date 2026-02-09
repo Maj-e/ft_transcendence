@@ -1,9 +1,17 @@
 COMPOSE_FILE=docker-compose.yml
 
-.PHONY: all fclean clean
+.PHONY: all fclean clean install-local
 
 all:
 	docker compose -f $(COMPOSE_FILE) up --build -d
+	@$(MAKE) install-local
+
+# Instalar dependencias locales para VS Code IntelliSense
+install-local:
+	@echo "📦 Instalando dependencias locales para VS Code..."
+	@cd frontend && npm install --silent 2>/dev/null || npm install
+	@cd backend/gateway && npm install --silent 2>/dev/null || npm install
+	@echo "✅ Dependencias locales instaladas"
 
 restart: clean
 	docker compose -f $(COMPOSE_FILE) up -d

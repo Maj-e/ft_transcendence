@@ -1,0 +1,639 @@
+/**
+ * GameEngine.ts — Self-contained turn-based game engine.
+ *
+ * Faithfully implements ALL rules from game-logic/:
+ *   • d20 combat (nat 1 = miss, nat 20 = crit, damage = d6 + stat_mod)
+ *   • Chebyshev distance for movement/range
+ *   • Buff tick-down + stat recomputation each turn
+ *   • Talent passive application
+ *   • AP system (2 per turn, 1 per move, 1 per attack)
+ *   • Simple AI behaviour
+ *
+ * In the future, replace this engine with real socket/API calls.
+ */
+
+import {
+  Position,
+  CharacterClass,
+  GamePlayer,
+  GameState,
+  AttackResult,
+  MoveResult,
+  CombatLogEntry,
+  getArmorClass,
+  getInitiative,
+  getMovement,
+  getMeleeAttack,
+  getRangedAttack,
+  getMagicAttack,
+  DEFAULT_GRID_SIZE,
+  DEFAULT_AP,
+} from './types';
+
+import {
+  CLASS_DEFS,
+  WEAPONS,
+  TALENTS,
+  BUFFS,
+  AI_PRESETS,
+} from './gameData';
+
+/* ──────────────────────────────────────────────
+ * Dice helpers
+ * ────────────────────────────────────────────── */
+
+function d20(): number {
+  return Math.floor(Math.random() * 20) + 1;
+}
+
+function d6(): number {
+  return Math.floor(Math.random() * 6) + 1;
+}
+
+/** Chebyshev (chessboard) distance. */
+export function chebyshev(a: Position, b: Position): number {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+}
+
+/* ──────────────────────────────────────────────
+ * Player factory
+ * ────────────────────────────────────────────── */
+
+let nextPlayerId = 1;
+
+function createPlayer(
+  name: string,
+  classType: CharacterClass,
+  pos: Position,
+  isAI: boolean,
+): GamePlayer {
+  const def = CLASS_DEFS[classType];
+  const weapon = WEAPONS[def.defaultWeapon] ?? null;
+
+  const base: GamePlayer = {
+    id: nextPlayerId++,
+    name,
+    position: { ...pos },
+    classType,
+    isAI,
+
+    actionPoints: DEFAULT_AP,
+    defaultActionPoints: DEFAULT_AP,
+    alreadyAttacked: false,
+
+    str: def.str,
+    dex: def.dex,
+    con: def.con,
+    int: def.int,
+    melee: def.melee,
+    ranged: def.ranged,
+    magic: def.magic,
+
+    maxHP: 15 + def.con * 2,
+    currentHP: 15 + def.con * 2,
+
+    weapon,
+    talents: [def.defaultTalent],
+    buffs: [],
+    alive: true,
+  };
+
+  /* Apply passive talents to stats. */
+  applyTalents(base);
+  recomputeDerived(base);
+
+  return base;
+}
+
+/* ──────────────────────────────────────────────
+ * Stat helpers
+ * ────────────────────────────────────────────── */
+
+/** Recompute maxHP after stat changes (won't reduce currentHP below 1). */
+function recomputeDerived(p: GamePlayer): void {
+  const newMax = 15 + p.con * 2;
+  if (newMax !== p.maxHP) {
+    const diff = newMax - p.maxHP;
+    p.maxHP = newMax;
+    p.currentHP = Math.max(1, p.currentHP + diff);
+  }
+}
+
+/** Re-apply passive talent effects. Call after resetting base stats. */
+function applyTalents(p: GamePlayer): void {
+  for (const tid of p.talents) {
+    const t = TALENTS[tid];
+    if (!t) continue;
+    for (const [stat, val] of Object.entries(t.effects)) {
+      (p as unknown as Record<string, number>)[stat] = ((p as unknown as Record<string, number>)[stat] ?? 0) + val;
+    }
+  }
+}
+
+/** Apply active buffs to stats. */
+function applyBuffs(p: GamePlayer): void {
+  for (const ab of p.buffs) {
+    const tmpl = BUFFS[ab.id];
+    if (!tmpl) continue;
+    for (const [stat, val] of Object.entries(tmpl.effects)) {
+      (p as unknown as Record<string, number>)[stat] = ((p as unknown as Record<string, number>)[stat] ?? 0) + val;
+    }
+  }
+}
+
+/** Tick down buff durations; remove expired. */
+function tickBuffs(p: GamePlayer): void {
+  p.buffs = p.buffs
+    .map((b) => ({ ...b, remaining: b.remaining - 1 }))
+    .filter((b) => b.remaining > 0);
+}
+
+/**
+ * Full stat rebuild: reset to class base → apply talents → apply buffs → recompute.
+ * Called at the start of each player's turn.
+ */
+function rebuildStats(p: GamePlayer): void {
+  const def = CLASS_DEFS[p.classType];
+  p.str = def.str;
+  p.dex = def.dex;
+  p.con = def.con;
+  p.int = def.int;
+  p.melee = def.melee;
+  p.ranged = def.ranged;
+  p.magic = def.magic;
+  applyTalents(p);
+  applyBuffs(p);
+  recomputeDerived(p);
+}
+
+/* ══════════════════════════════════════════════
+ * GAME ENGINE CLASS
+ * ══════════════════════════════════════════════ */
+
+export type EngineCallback = (state: GameState) => void;
+
+export class GameEngine {
+  state: GameState;
+  private onChange: EngineCallback | null = null;
+  private gridSize: number;
+
+  constructor(gridSize: number = DEFAULT_GRID_SIZE) {
+    this.gridSize = gridSize;
+    nextPlayerId = 1;
+    this.state = {
+      players: [],
+      map: this.createEmptyMap(gridSize),
+      currentTurnIndex: 0,
+      turnNumber: 0,
+      phase: 'playing',
+      winner: null,
+      log: [],
+      logIdCounter: 1,
+    };
+  }
+
+  /* ── Listener ── */
+
+  /** Subscribe to state changes. */
+  onStateChange(cb: EngineCallback): void {
+    this.onChange = cb;
+  }
+
+  private emit(): void {
+    this.onChange?.({ ...this.state, players: this.state.players.map((p) => ({ ...p, position: { ...p.position }, buffs: [...p.buffs] })) });
+  }
+
+  /* ── Map ── */
+
+  private createEmptyMap(size: number): number[][] {
+    return Array.from({ length: size }, () => Array(size).fill(0));
+  }
+
+  /* ── Logging ── */
+
+  private log(message: string, type: CombatLogEntry['type']): void {
+    this.state.log.push({
+      id: this.state.logIdCounter++,
+      turn: this.state.turnNumber,
+      message,
+      type,
+    });
+  }
+
+  /* ── Player management ── */
+
+  addPlayer(name: string, classType: CharacterClass, isAI: boolean): GamePlayer {
+    const pos = this.findSpawnPosition(isAI);
+    const player = createPlayer(name, classType, pos, isAI);
+    this.state.players.push(player);
+    return player;
+  }
+
+  /**
+   * Spawn AI enemies for single-player mode.
+   * Picks `count` random presets from AI_PRESETS.
+   */
+  spawnEnemies(count: number): void {
+    const shuffled = [...AI_PRESETS].sort(() => Math.random() - 0.5);
+    for (let i = 0; i < Math.min(count, shuffled.length); i++) {
+      const preset = shuffled[i];
+      this.addPlayer(preset.name, preset.classType, true);
+    }
+  }
+
+  /** Find a random empty cell for spawning. */
+  private findSpawnPosition(isAI: boolean): Position {
+    const half = Math.floor(this.gridSize / 2);
+    const maxAttempts = 200;
+    for (let i = 0; i < maxAttempts; i++) {
+      const x = isAI
+        ? Math.floor(Math.random() * this.gridSize * 0.6) + Math.floor(this.gridSize * 0.4)
+        : Math.floor(Math.random() * Math.min(4, half));
+      const y = Math.floor(Math.random() * this.gridSize);
+      if (this.isEmptyCell({ x, y })) return { x, y };
+    }
+    /* Fallback: scan for any empty cell. */
+    for (let x = 0; x < this.gridSize; x++)
+      for (let y = 0; y < this.gridSize; y++)
+        if (this.isEmptyCell({ x, y })) return { x, y };
+    return { x: 0, y: 0 };
+  }
+
+  /* ── Queries ── */
+
+  getAlivePlayers(): GamePlayer[] {
+    return this.state.players.filter((p) => p.alive);
+  }
+
+  getCurrentPlayer(): GamePlayer | null {
+    const alive = this.getAlivePlayers();
+    if (alive.length === 0) return null;
+    return alive[this.state.currentTurnIndex % alive.length] ?? null;
+  }
+
+  isPlayerTurn(playerId: number): boolean {
+    return this.getCurrentPlayer()?.id === playerId;
+  }
+
+  getPlayerAt(pos: Position): GamePlayer | undefined {
+    return this.state.players.find((p) => p.alive && p.position.x === pos.x && p.position.y === pos.y);
+  }
+
+  isEmptyCell(pos: Position): boolean {
+    if (pos.x < 0 || pos.y < 0 || pos.x >= this.gridSize || pos.y >= this.gridSize) return false;
+    return !this.getPlayerAt(pos);
+  }
+
+  /** All cells this player can move to (Chebyshev ≤ movement, empty, within AP). */
+  getMovementRange(playerId: number): Position[] {
+    const p = this.state.players.find((pl) => pl.id === playerId);
+    if (!p || !p.alive || p.actionPoints < 1) return [];
+    const range = getMovement(p);
+    const result: Position[] = [];
+    for (let x = 0; x < this.gridSize; x++) {
+      for (let y = 0; y < this.gridSize; y++) {
+        if (x === p.position.x && y === p.position.y) continue;
+        if (chebyshev(p.position, { x, y }) <= range && this.isEmptyCell({ x, y })) {
+          result.push({ x, y });
+        }
+      }
+    }
+    return result;
+  }
+
+  /** All cells within weapon range. */
+  getAttackRange(playerId: number): Position[] {
+    const p = this.state.players.find((pl) => pl.id === playerId);
+    if (!p || !p.alive || !p.weapon || p.actionPoints < 1 || p.alreadyAttacked) return [];
+    const range = p.weapon.range;
+    const result: Position[] = [];
+    for (let x = 0; x < this.gridSize; x++) {
+      for (let y = 0; y < this.gridSize; y++) {
+        if (x === p.position.x && y === p.position.y) continue;
+        if (chebyshev(p.position, { x, y }) <= range) {
+          result.push({ x, y });
+        }
+      }
+    }
+    return result;
+  }
+
+  /** Enemy players within weapon range. */
+  getValidTargets(playerId: number): GamePlayer[] {
+    const p = this.state.players.find((pl) => pl.id === playerId);
+    if (!p || !p.alive || !p.weapon || p.actionPoints < 1 || p.alreadyAttacked) return [];
+    const range = p.weapon.range;
+    return this.state.players.filter(
+      (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && chebyshev(p.position, t.position) <= range,
+    );
+  }
+
+  /* ── Actions ── */
+
+  /**
+   * Move a player to the target cell.
+   * @returns MoveResult indicating success or failure reason.
+   */
+  movePlayer(playerId: number, target: Position): MoveResult {
+    const p = this.state.players.find((pl) => pl.id === playerId);
+    if (!p || !p.alive) return { success: false, reason: 'Player not found or dead.' };
+    if (!this.isPlayerTurn(playerId)) return { success: false, reason: 'Not your turn.' };
+    if (p.actionPoints < 1) return { success: false, reason: 'No action points left.' };
+    if (target.x < 0 || target.y < 0 || target.x >= this.gridSize || target.y >= this.gridSize)
+      return { success: false, reason: 'Out of bounds.' };
+    if (!this.isEmptyCell(target)) return { success: false, reason: 'Cell occupied.' };
+    const dist = chebyshev(p.position, target);
+    const moveRange = getMovement(p);
+    if (dist > moveRange) return { success: false, reason: `Out of movement range (${dist} > ${moveRange}).` };
+
+    const from = { ...p.position };
+    p.position = { ...target };
+    p.actionPoints -= 1;
+    this.log(`${p.name} moves from (${from.x},${from.y}) to (${target.x},${target.y})`, 'move');
+    this.emit();
+    return { success: true, path: [from, target] };
+  }
+
+  /**
+   * Resolve an attack from attacker to target.
+   * Uses the d20 system from game-logic/combat.js.
+   */
+  attackPlayer(attackerId: number, targetId: number): AttackResult | null {
+    const attacker = this.state.players.find((pl) => pl.id === attackerId);
+    const target = this.state.players.find((pl) => pl.id === targetId);
+    if (!attacker || !target || !attacker.alive || !target.alive) return null;
+    if (!this.isPlayerTurn(attackerId)) return null;
+    if (attacker.actionPoints < 1 || attacker.alreadyAttacked) return null;
+    if (!attacker.weapon) return null;
+
+    /* Range check. */
+    const dist = chebyshev(attacker.position, target.position);
+    if (dist > attacker.weapon.range) return null;
+
+    /* Resolve attack skill modifier. */
+    let attackMod = 0;
+    switch (attacker.weapon.attack_skill) {
+      case 'melee': attackMod = getMeleeAttack(attacker); break;
+      case 'ranged': attackMod = getRangedAttack(attacker); break;
+      case 'magic': attackMod = getMagicAttack(attacker); break;
+    }
+
+    const roll = d20();
+    const defense = getArmorClass(target);
+    const total = roll + attackMod;
+
+    const result: AttackResult = {
+      hit: false,
+      roll,
+      attackValue: total,
+      defenseValue: defense,
+      damage: 0,
+      critical: roll === 20,
+      criticalMiss: roll === 1,
+      attackerName: attacker.name,
+      targetName: target.name,
+    };
+
+    /* Natural 1 always misses. Natural 20 always hits + double damage. */
+    if (roll === 1) {
+      result.hit = false;
+      this.log(`${attacker.name} attacks ${target.name}... Critical miss! (rolled 1)`, 'miss');
+    } else if (roll === 20 || total >= defense) {
+      result.hit = true;
+
+      /* Damage roll: d6 + stat modifier (based on weapon skill) */
+      let statMod = 0;
+      switch (attacker.weapon.attack_skill) {
+        case 'melee': statMod = attacker.str - 5; break;
+        case 'ranged': statMod = attacker.dex - 5; break;
+        case 'magic': statMod = attacker.int - 5; break;
+      }
+      let dmg = d6() + statMod;
+      if (roll === 20) dmg *= 2; // Critical hit doubles damage.
+      dmg = Math.max(1, dmg);    // Always deal at least 1 damage.
+      result.damage = dmg;
+
+      target.currentHP -= dmg;
+      if (roll === 20) {
+        this.log(`${attacker.name} CRITS ${target.name}! (${roll}+${attackMod}=${total} vs AC ${defense}) → ${dmg} damage!`, 'attack');
+      } else {
+        this.log(`${attacker.name} hits ${target.name} (${roll}+${attackMod}=${total} vs AC ${defense}) → ${dmg} damage`, 'attack');
+      }
+
+      /* Check for kill. */
+      if (target.currentHP <= 0) {
+        target.currentHP = 0;
+        target.alive = false;
+        this.log(`💀 ${target.name} has been slain!`, 'kill');
+        this.checkGameOver();
+      }
+    } else {
+      result.hit = false;
+      this.log(`${attacker.name} misses ${target.name} (${roll}+${attackMod}=${total} vs AC ${defense})`, 'miss');
+    }
+
+    attacker.actionPoints -= 1;
+    attacker.alreadyAttacked = true;
+    this.emit();
+    return result;
+  }
+
+  /* ── Turn management ── */
+
+  /**
+   * Start the game: sort players by initiative, begin turn 1.
+   */
+  startGame(): void {
+    /* Sort players by initiative (descending), random tiebreak. */
+    this.state.players.sort((a, b) => {
+      const diff = getInitiative(b) - getInitiative(a);
+      return diff !== 0 ? diff : Math.random() - 0.5;
+    });
+    this.state.turnNumber = 1;
+    this.state.currentTurnIndex = 0;
+    this.state.phase = 'playing';
+    const first = this.getCurrentPlayer();
+    this.log(`⚔️  Game started! Turn 1 begins.`, 'system');
+    if (first) {
+      this.log(`${first.name}'s turn.`, 'turnEnd');
+    }
+    this.emit();
+  }
+
+  /**
+   * End the current player's turn and advance to the next alive player.
+   * Ticks buffs, rebuilds stats, resets AP.
+   */
+  endTurn(): void {
+    if (this.state.phase === 'gameOver') return;
+
+    const alive = this.getAlivePlayers();
+    if (alive.length === 0) return;
+
+    const current = this.getCurrentPlayer();
+    if (current) {
+      this.log(`${current.name} ends their turn.`, 'turnEnd');
+    }
+
+    /* Advance index. */
+    this.state.currentTurnIndex = (this.state.currentTurnIndex + 1) % alive.length;
+
+    /* If we've gone around to index 0, it's a new round. */
+    if (this.state.currentTurnIndex === 0) {
+      this.state.turnNumber += 1;
+      this.log(`── Round ${this.state.turnNumber} ──`, 'system');
+    }
+
+    /* Prepare the next player's turn. */
+    const next = this.getCurrentPlayer();
+    if (next) {
+      tickBuffs(next);
+      rebuildStats(next);
+      next.actionPoints = next.defaultActionPoints;
+      next.alreadyAttacked = false;
+      this.log(`${next.name}'s turn.`, 'turnEnd');
+    }
+
+    this.emit();
+  }
+
+  /* ── Win condition ── */
+
+  private checkGameOver(): void {
+    const aliveHumans = this.state.players.filter((p) => p.alive && !p.isAI);
+    const aliveAI = this.state.players.filter((p) => p.alive && p.isAI);
+
+    if (aliveHumans.length === 0) {
+      this.state.phase = 'gameOver';
+      this.state.winner = aliveAI[0] ?? null;
+      this.log('❌  All heroes have fallen. Defeat!', 'system');
+      this.emit();
+    } else if (aliveAI.length === 0) {
+      this.state.phase = 'gameOver';
+      this.state.winner = aliveHumans[0] ?? null;
+      this.log('🏆  All enemies defeated! Victory!', 'system');
+      this.emit();
+    }
+  }
+
+  /* ──────────────────────────────────────────────
+   * AI BEHAVIOUR
+   * ────────────────────────────────────────────── */
+
+  /**
+   * Execute one full AI turn: try to attack, then move, then attack again.
+   * Returns a promise so we can add delays for visual feedback.
+   */
+  async executeAITurn(delay: number = 500): Promise<void> {
+    const ai = this.getCurrentPlayer();
+    if (!ai || !ai.isAI || !ai.alive) return;
+
+    /* try: attack → move → attack cycle until AP is 0 */
+    while (ai.actionPoints > 0 && ai.alive && this.state.phase === 'playing') {
+      const acted = this.aiTryAttack(ai) || this.aiTryMove(ai);
+      if (!acted) break;
+      this.emit();
+      if (delay > 0) await this.sleep(delay);
+    }
+
+    /* End AI turn. */
+    if (this.state.phase === 'playing') {
+      this.endTurn();
+    }
+  }
+
+  /** AI: try to attack the nearest enemy in range. */
+  private aiTryAttack(ai: GamePlayer): boolean {
+    if (ai.alreadyAttacked || ai.actionPoints < 1 || !ai.weapon) return false;
+    const targets = this.getValidTargets(ai.id);
+    if (targets.length === 0) return false;
+
+    /* Pick the lowest-HP target (focus fire). */
+    targets.sort((a, b) => a.currentHP - b.currentHP);
+    this.attackPlayer(ai.id, targets[0].id);
+    return true;
+  }
+
+  /** AI: move toward the nearest enemy. */
+  private aiTryMove(ai: GamePlayer): boolean {
+    if (ai.actionPoints < 1) return false;
+    const enemies = this.state.players.filter((p) => p.alive && !p.isAI);
+    if (enemies.length === 0) return false;
+
+    /* Find nearest enemy. */
+    enemies.sort((a, b) => chebyshev(ai.position, a.position) - chebyshev(ai.position, b.position));
+    const target = enemies[0];
+    const dist = chebyshev(ai.position, target.position);
+
+    /* If already adjacent (within weapon range), don't move. */
+    if (ai.weapon && dist <= ai.weapon.range) return false;
+
+    /* Move one step toward the target, bounded by movement range. */
+    const moveRange = getMovement(ai);
+    const best = this.findBestStepToward(ai, target.position, moveRange);
+    if (!best) return false;
+
+    this.movePlayer(ai.id, best);
+    return true;
+  }
+
+  /** Find the best single-move position that brings AI closer to target. */
+  private findBestStepToward(ai: GamePlayer, target: Position, maxDist: number): Position | null {
+    let bestPos: Position | null = null;
+    let bestDist = Infinity;
+
+    /* Check all cells within movement range. */
+    for (let dx = -maxDist; dx <= maxDist; dx++) {
+      for (let dy = -maxDist; dy <= maxDist; dy++) {
+        const nx = ai.position.x + dx;
+        const ny = ai.position.y + dy;
+        if (nx < 0 || ny < 0 || nx >= this.gridSize || ny >= this.gridSize) continue;
+        if (!this.isEmptyCell({ x: nx, y: ny })) continue;
+        if (chebyshev(ai.position, { x: nx, y: ny }) > maxDist) continue;
+
+        const d = chebyshev({ x: nx, y: ny }, target);
+        if (d < bestDist) {
+          bestDist = d;
+          bestPos = { x: nx, y: ny };
+        }
+      }
+    }
+    return bestPos;
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  /* ── Utility ── */
+
+  /** Apply a buff to a player (e.g., from a consumable or skill). */
+  applyBuff(playerId: number, buffId: string): void {
+    const p = this.state.players.find((pl) => pl.id === playerId);
+    const tmpl = BUFFS[buffId];
+    if (!p || !tmpl) return;
+
+    const existing = p.buffs.find((b) => b.id === buffId);
+    if (existing) {
+      existing.remaining = tmpl.duration; // Refresh duration.
+    } else {
+      p.buffs.push({ id: buffId, remaining: tmpl.duration });
+    }
+    rebuildStats(p);
+    this.log(`${p.name} gains buff: ${tmpl.name} (${tmpl.duration} turns)`, 'buff');
+    this.emit();
+  }
+
+  /** Get a snapshot of the current state (deep-ish copy). */
+  getSnapshot(): GameState {
+    return {
+      ...this.state,
+      players: this.state.players.map((p) => ({
+        ...p,
+        position: { ...p.position },
+        buffs: p.buffs.map((b) => ({ ...b })),
+      })),
+      log: [...this.state.log],
+    };
+  }
+}
