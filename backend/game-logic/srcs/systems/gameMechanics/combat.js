@@ -82,9 +82,12 @@ export class Combat {
 		}
 
 		targetIds.forEach(id => {
+
 			const target = this.game.players.find(p => p.id === id);
+
 			if (target) {
-				target.class.currentHP -= damage;
+				
+				target.class.takeDamage(damage);
 				console.log(`${target.name} receives ${damage} points of damage, HP: ${target.class.currentHP}`);
 			}
 		});

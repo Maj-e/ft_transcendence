@@ -1,4 +1,3 @@
-import { viewportResolution } from "three/src/nodes/TSL.js";
 import { getBuff } from "./buffSystem.js"
 
 /*

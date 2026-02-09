@@ -17,8 +17,9 @@ export class BaseClass {
 		this.magic = 0;	//	Magic use modifier
 		
 		//	Mechanics stats
-		// this.actionPoints = 0;	// Action Points
-		// this.magicPoints = 0;	// Magic Points
+		this.currentHP = this.maxHP;
+		this.actionPoints = 2;	// Action Points
+		this.magicPoints = 10;	// Magic Points
 
 		//	Weapons
 		this.weapon = null;
@@ -28,6 +29,10 @@ export class BaseClass {
 
 		// Buffs
 		this.buffs = [];
+
+		// Spells
+		this.spells = [];
+		this.cooldowns = {};
 	}
 
 	//	Modifiers
@@ -54,7 +59,7 @@ export class BaseClass {
 	}
 
 	get currentHP() {
-		return this._currentHP ?? this.maxHP;
+		return this._currentHP;
 	}
 
 	set currentHP(value) {
@@ -73,6 +78,8 @@ export class BaseClass {
 		return this.magic + this.int_mod;
 	}
 
+	get name() { return this._playername ?? "Unknown"; }
+
 	addTalent(talentId) {
 		this.talents.push(talentId);
 	}
@@ -82,5 +89,29 @@ export class BaseClass {
 			id: buffId,
 			remaing: duration
 		});
+	}
+
+	addSpell(id) {
+		this.spells.push(id);
+	}
+
+	takeDamage(amount) {
+		if (amount < 0)
+			amount = 0;
+
+		this.currentHP -= amount;
+
+		if (this.currentHP < 0)
+			this.currentHP = 0;
+	}
+
+	heal(amount) {
+		if (amount < 0)
+			amount = 0;
+
+		this.currentHP += amount;
+
+		if (this.currentHP > this.maxHP)
+			this.currentHP = this.maxHP;
 	}
 }
