@@ -13,17 +13,28 @@ import { CLASS_DEFS } from './gameData';
  * Types
  * ────────────────────────────────────────────── */
 
+interface AttackOption {
+  label: string;
+  skill: 'melee' | 'ranged' | 'magic';
+  bonus: number;
+  description: string;
+}
+
 interface ActionPanelProps {
   /** The player that was clicked on. */
   target: GamePlayer | null;
   /** Can the current (human) player attack this target? */
   canAttack: boolean;
-  /** Called when the Attack button is pressed. */
+  /** Called when the default Attack button is pressed (fallback). */
   onAttack: () => void;
   /** Close this panel. */
   onClose: () => void;
   /** Screen position for the popup. */
   screenPos?: { x: number; y: number } | null;
+  /** Available attack options with different skills. */
+  attackOptions?: AttackOption[];
+  /** Called when a specific attack skill is chosen. */
+  onAttackWithSkill?: (skill: 'melee' | 'ranged' | 'magic') => void;
 }
 
 /* ──────────────────────────────────────────────
@@ -36,6 +47,8 @@ export default function ActionPanel({
   onAttack,
   onClose,
   screenPos,
+  attackOptions = [],
+  onAttackWithSkill,
 }: ActionPanelProps) {
   if (!target) return null;
 
@@ -155,8 +168,40 @@ export default function ActionPanel({
         </div>
       )}
 
-      {/* Attack button */}
-      {canAttack && (
+      {/* Attack buttons */}
+      {canAttack && attackOptions.length > 0 ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {attackOptions.map((opt) => (
+            <button
+              key={opt.skill}
+              onClick={() => { onAttackWithSkill?.(opt.skill); onClose(); }}
+              title={opt.description}
+              style={{
+                width: '100%',
+                padding: '7px 8px',
+                background: `linear-gradient(135deg, ${THEME.accent}, ${THEME.accentLight})`,
+                border: 'none',
+                borderRadius: 6,
+                color: '#fff',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+                letterSpacing: 0.5,
+                boxShadow: '0 2px 8px rgba(139,37,0,0.4)',
+                transition: 'transform 0.1s ease',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.03)')}
+              onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
+            >
+              <span>⚔ {opt.label}</span>
+              <span style={{ fontSize: 10, opacity: 0.8 }}>+{opt.bonus}</span>
+            </button>
+          ))}
+        </div>
+      ) : canAttack ? (
         <button
           onClick={() => { onAttack(); onClose(); }}
           style={{
@@ -178,7 +223,7 @@ export default function ActionPanel({
         >
           ⚔ Attack
         </button>
-      )}
+      ) : null}
     </div>
   );
 }

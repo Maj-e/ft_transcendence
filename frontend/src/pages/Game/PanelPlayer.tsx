@@ -104,11 +104,36 @@ function APPips({ current, max }: { current: number; max: number }) {
   );
 }
 
-function StatRow({ label, value, color }: { label: string; value: number | string; color?: string }) {
+function StatRow({ label, value, color, tooltip }: { label: string; value: number | string; color?: string; tooltip?: string }) {
+  const [show, setShow] = React.useState(false);
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '1px 0' }}>
+    <div
+      style={{ display: 'flex', justifyContent: 'space-between', padding: '1px 0', position: 'relative', cursor: tooltip ? 'help' : 'default' }}
+      onMouseEnter={() => tooltip && setShow(true)}
+      onMouseLeave={() => setShow(false)}
+    >
       <span style={{ color: THEME.textSecondary }}>{label}</span>
       <span style={{ fontFamily: 'monospace', color: color ?? THEME.textPrimary, fontWeight: 600 }}>{value}</span>
+      {show && tooltip && (
+        <div style={{
+          position: 'absolute',
+          left: '105%',
+          top: -4,
+          background: 'rgba(20,15,10,0.95)',
+          border: `1px solid ${THEME.gold}44`,
+          borderRadius: 6,
+          padding: '6px 10px',
+          fontSize: 10,
+          color: THEME.parchment,
+          width: 180,
+          zIndex: 100,
+          boxShadow: '0 4px 12px rgba(0,0,0,0.6)',
+          pointerEvents: 'none',
+          lineHeight: 1.4,
+        }}>
+          {tooltip}
+        </div>
+      )}
     </div>
   );
 }
@@ -162,19 +187,19 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
 
       {/* Base stats */}
       <div style={sectionTitle}>Base Stats</div>
-      <StatRow label="STR" value={player.str} color="#cc6633" />
-      <StatRow label="DEX" value={player.dex} color="#33aa66" />
-      <StatRow label="CON" value={player.con} color="#aa6633" />
-      <StatRow label="INT" value={player.int} color="#6666cc" />
+      <StatRow label="Strength" value={player.str} color="#cc6633" tooltip="Physical power. Increases melee attack bonus and melee damage." />
+      <StatRow label="Dexterity" value={player.dex} color="#33aa66" tooltip="Agility and reflexes. Improves armor class, initiative, ranged attacks, and movement range." />
+      <StatRow label="Constitution" value={player.con} color="#aa6633" tooltip="Endurance and vitality. Increases maximum hit points." />
+      <StatRow label="Intelligence" value={player.int} color="#6666cc" tooltip="Mental acuity. Increases magic attack bonus and spell damage." />
 
       {/* Derived stats */}
       <div style={sectionTitle}>Derived</div>
-      <StatRow label="Armor Class" value={ac} />
-      <StatRow label="Initiative" value={init >= 0 ? `+${init}` : `${init}`} />
-      <StatRow label="Movement" value={mov} />
-      <StatRow label="Melee ATK" value={meleeAtk >= 0 ? `+${meleeAtk}` : `${meleeAtk}`} />
-      <StatRow label="Ranged ATK" value={rangedAtk >= 0 ? `+${rangedAtk}` : `${rangedAtk}`} />
-      <StatRow label="Magic ATK" value={magicAtk >= 0 ? `+${magicAtk}` : `${magicAtk}`} />
+      <StatRow label="Armor Class" value={ac} tooltip="Defense rating. Attackers must roll above this value (d20 + bonus) to land a hit." />
+      <StatRow label="Initiative" value={init >= 0 ? `+${init}` : `${init}`} tooltip="Turn order bonus. Higher initiative means you act earlier each round." />
+      <StatRow label="Movement" value={mov} tooltip="Maximum cells you can travel per move action. Diagonal movement counts as 1 cell." />
+      <StatRow label="Melee ATK" value={meleeAtk >= 0 ? `+${meleeAtk}` : `${meleeAtk}`} tooltip="Bonus added to your d20 roll for melee (close-range) attacks." />
+      <StatRow label="Ranged ATK" value={rangedAtk >= 0 ? `+${rangedAtk}` : `${rangedAtk}`} tooltip="Bonus added to your d20 roll for ranged (long-distance) attacks." />
+      <StatRow label="Magic ATK" value={magicAtk >= 0 ? `+${magicAtk}` : `${magicAtk}`} tooltip="Bonus added to your d20 roll for magic-based attacks." />
 
       {/* Weapon */}
       <div style={sectionTitle}>Weapon</div>

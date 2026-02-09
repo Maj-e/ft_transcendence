@@ -128,6 +128,30 @@ export function ActionBar({
             </div>
           )}
 
+          {/* Hint text */}
+          {isPlayerTurn && humanPlayer && humanPlayer.actionPoints > 0 && (
+            <span style={{
+              color: THEME.textSecondary,
+              fontSize: 11,
+              marginRight: 8,
+              fontStyle: 'italic',
+            }}>
+              {humanPlayer.alreadyAttacked
+                ? 'Click a green cell to move'
+                : 'Click green to move · Click enemy to attack'}
+            </span>
+          )}
+          {isPlayerTurn && humanPlayer && humanPlayer.actionPoints === 0 && (
+            <span style={{
+              color: THEME.hpYellow,
+              fontSize: 11,
+              marginRight: 8,
+              fontStyle: 'italic',
+            }}>
+              No AP left — end your turn
+            </span>
+          )}
+
           <HUDButton
             label="End Turn"
             onClick={onEndTurn}
