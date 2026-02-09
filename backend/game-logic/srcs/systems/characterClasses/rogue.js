@@ -1,8 +1,8 @@
 import { BaseClass } from "./BaseClass.js";
 
 export	class Rogue extends BaseClass {
-	constructor() {
-		super(); // Calls baseClass constructor
+	constructor(name) {
+		super(name); // Calls baseClass constructor
 
 		// Rogue initial stats
 		this.str = 5;

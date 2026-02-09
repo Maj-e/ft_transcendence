@@ -10,6 +10,12 @@ export class GameController {
     return (this.game.getState());
   }
 
+  @Post('join')
+  join(@Body() body: { name: string; classType: string }) {
+    const { name, classType } = body;
+    return this.game.joinGame(name, classType);
+  }
+
   @Post('action')
   performAction(@Body() body: { playerId: string; action: any }) {
     const { playerId, action } = body;

@@ -1,15 +1,27 @@
 import { Injectable } from '@nestjs/common';
-import TurnManager from '../../../game-logic/srcs/systems/gameMechanics/turnManager';
+import { TurnManager, CharacterFactory } from '@game/logic';
+
 
 @Injectable()
 export class GameService {
-  private turnManager: any;
+  private turnManager: TurnManager;
+  private nextPlayerId = 1;
 
   constructor() {
-    this.turnManager = new TurnManager([
-      {id: 'p1', name: 'Alice', position: {x:0,y:0}, currentHP:100 },
-      {id: 'p2', name: 'Bob', position: {x:1,y:0}, currentHP:100 },
-    ]);
+    this.turnManager = new TurnManager([]);
+  }
+
+  joinGame(name: string, classType: string) {
+    const player = CharacterFactory.create(classType, name);
+
+    player.id = `p${this.nextPlayerId++}`;
+    player.position = { x: 0, y: 0 };
+
+    this.turnManager.addPlayer(player);
+    return {
+      playerId: player.id,
+      gameState: this.turnManager.getGameState(),
+    }
   }
 
   getState() {

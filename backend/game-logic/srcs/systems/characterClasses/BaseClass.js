@@ -3,8 +3,9 @@
 ** Shared atributes and skills across all game classes
 */
 
-export class BaseClass {
-	constructor() {
+export default class BaseClass {
+	constructor(name) {
+		this._playername = name;
 		//	Stats
 		this.str = 5;	// Strength
 		this.dex = 5;	// Dexterity
@@ -115,3 +116,5 @@ export class BaseClass {
 			this.currentHP = this.maxHP;
 	}
 }
+
+export { BaseClass };
