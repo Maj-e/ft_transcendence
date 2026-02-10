@@ -1,4 +1,4 @@
-import { rolld20 } from './mechanics.js'
+import { rolld20, getManhattanDistance } from './mechanics.js'
 import BaseClass from '../characterClasses/BaseClass.js'
 
 /*
@@ -12,25 +12,103 @@ for (const id in player.class.cooldowns) {
 */
 
 class   TurnManager {
-    constructor(players = []) {
+    constructor(players = [], map) {
         this.players = players; // BaseClass objects array
         this.currentIndex = 0;  // Active player index
         this.turnNumber = 1;    // Turn counter
+        this.map = map;         // Map is received as a parameter
     }
-
 
     addPlayer(player) {
         this.players.push(player);
     }
+
 
     //  Returns current active player
     get activePlayer() {
         return this.players[this.currentIndex];
     }
 
+
     //  Checks if it's the player's turn
     isPlayerTurn(playerId) {
         return this.activePlayer.id === playerId;
+    }
+
+
+	// Generates a random initial position for a new player
+    generateRandomPosition() {
+        while (true) {
+            const x = Math.floor(Math.random() * this.map[0].length);
+            const y = Math.floor(Math.random() * this.map.length);
+            const position = { x, y };
+            if (this.isEmptyCell(position)) {
+                return position;
+            }
+        }
+    }
+
+
+	// checks if there's a player in a cell
+	isEmptyCell(position) {
+		return !this.players.some(player =>
+			player.position.x == position.x && player.position.y == position.y
+		);
+	}
+
+
+	// Checks if there's a player with the name passed as a parameter    
+    isValidName(name) {
+    return !this.players.some(p => p.name === name);
+}
+
+    // Validates map limits
+    isValidPosition(position) {
+        return position.x >= 0 && position.x < this.map[0].length &&
+            position.y >= 0 && position.y < this.map.length;
+    }
+
+    // Moves a player to a target position if valid and empty
+    movePlayer(playerId, targetPosition) {
+        // Find the player first
+        const player = this.players.find(p => p.id === playerId);
+        if (!player) {
+            return { success: false, message: "Player not found" };
+        }
+
+        if (player.hasMoved) {
+            return { success: false, message: "Already moved this turn" };
+        }
+        
+        // Validate map limits
+        if (!this.isValidPosition(targetPosition)) {
+            return { success: false, message: "Position out of bounds" };
+        }
+        
+        // Check if the cell is empty
+        if (!this.isEmptyCell(targetPosition)) {
+            return { success: false, message: "Cell is occupied" };
+        }
+        
+        // Check movement range (Manhattan distance)
+        const distance = getManhattanDistance(player.position, targetPosition);
+        if (distance > player.movement) {
+            return { 
+                success: false, 
+                message: `Too far (distance: ${distance}, max: ${player.movement})` 
+            };
+        }
+        
+        // Check action points
+        if (player.actionPoints <= 0) {
+            return { success: false, message: "No action points remaining" };
+        }
+        
+        // Execute the move
+        player.position = targetPosition;
+        player.hasMoved = true;
+        
+        return { success: true, message: "Move executed", position: targetPosition };
     }
 
     //  Initiative system. Rolls a D20 for each character and adds the Initiative stat
@@ -47,6 +125,7 @@ class   TurnManager {
         return combined.map(item => item.player);
     }
 
+
     //  Performs the action if it's valid
     performAction(playerId, action) {
         if (!this.isPlayerTurn(playerId)) {
@@ -56,8 +135,11 @@ class   TurnManager {
         //  Action validation
         switch (action.type) {
             case "move":
-                //  action.x & action.y expected
-                this.activePlayer.position = {x: action.x, y: action.y };
+                const targetPosition = { x: action.x, y: action.y };
+                const moveResult = this.movePlayer(playerId, targetPosition);
+                if (!moveResult.success) {
+                    return moveResult;
+                }
                 break;
             
             case "attack":
@@ -76,8 +158,10 @@ class   TurnManager {
         return { success: true, message: "Action executed", turn: this.turnNumber };
     }
 
+
     //  Next player's turn
     nextTurn() {
+        this.activePlayer.hasMoved = false; //  movement flag reset
         this.currentIndex++;
         if (this.currentIndex >= this.players.length) {
             this.currentIndex = 0;
@@ -85,16 +169,20 @@ class   TurnManager {
         }
     }
 
+
     //  Game state for the frontend
     getGameState() {
         return {
+            map: this.map,
             turnNumber: this.turnNumber,
-            activePlayerId: this.activePlayer.id,
+            activePlayerId: this.players.length > 0 ? this.activePlayer.id : null,
             players: this.players.map(p => ({
                 id: p.id,
                 name: p.name,
                 position: p.position,
+                maxHP: p.maxHP,
                 currentHP: p.currentHP,
+                movement: p.movement,
             })),
         };
     }

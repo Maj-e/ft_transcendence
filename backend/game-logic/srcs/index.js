@@ -7,4 +7,5 @@ export { Fighter } from './systems/characterClasses/fighter.js';
 export { Barbarian } from './systems/characterClasses/barbarian.js';
 export { Rogue } from './systems/characterClasses/rogue.js';
 export { Ranger } from './systems/characterClasses/ranger.js';
+export { map } from '../maps/empty_map.js';
 // ... etc

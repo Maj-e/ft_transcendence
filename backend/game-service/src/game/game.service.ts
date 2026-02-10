@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { TurnManager, CharacterFactory } from '@game/logic';
+import { map } from '@game/logic';
 
 
 @Injectable()
@@ -8,14 +9,23 @@ export class GameService {
   private nextPlayerId = 1;
 
   constructor() {
-    this.turnManager = new TurnManager([]);
+    this.turnManager = new TurnManager([], map);
   }
 
   joinGame(name: string, classType: string) {
+    // Validate unique name
+    if (!this.turnManager.isValidName(name)) {
+      return {
+        error: 'Name already taken',
+        playerId: null,
+        gameState: null,
+      };
+    }
+
     const player = CharacterFactory.create(classType, name);
 
     player.id = `p${this.nextPlayerId++}`;
-    player.position = { x: 0, y: 0 };
+    player.position = this.turnManager.generateRandomPosition();
 
     this.turnManager.addPlayer(player);
     return {
@@ -32,16 +42,4 @@ export class GameService {
     return this.turnManager.performAction(playerId, action);
   }
 
-/*
-  move(x: number, y: number) {
-    const dx = Math.abs(x - this.player.position.x);
-    const dy = Math.abs(y - this.player.position.y);
-
-    if (dx + dy !== 1) {
-      return { ok: false, error: 'Invalid move' };
-    }
-
-    this.player.position = { x, y };
-    return { ok: true, position: this.player.position };
-  }*/
 }

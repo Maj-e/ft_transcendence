@@ -77,3 +77,29 @@ export function getDistance(a, b) {
 	const dy = Math.abs(a.position.y - b.position.y);
 	return Math.max(dx, dy);
 }
+
+/*
+**	Returns Manhattan distance (no diagonals), used for character movement.
+**	Calculates the sum of horizontal and vertical distance.
+**	Parameters can be either:
+**	  - Two objects with position.x and position.y
+**	  - Two position objects with x and y
+*/
+export function getManhattanDistance(a, b) {
+	// Handle objects with position property OR direct position objects
+	const posA = a.position || a;
+	const posB = b.position || b;
+	
+	if (!posA || !posB) {
+		throw new Error('getManhattanDistance: invalid parameters');
+	}
+	
+	if (typeof posA.x !== 'number' || typeof posA.y !== 'number' ||
+		typeof posB.x !== 'number' || typeof posB.y !== 'number') {
+		throw new Error('getManhattanDistance: x and y must be numbers');
+	}
+	
+	const dx = Math.abs(posA.x - posB.x);
+	const dy = Math.abs(posA.y - posB.y);
+	return dx + dy;
+}
