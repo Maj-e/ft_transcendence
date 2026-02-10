@@ -140,8 +140,8 @@ class   TurnManager {
                 if (!moveResult.success) {
                     return moveResult;
                 }
-                // Move successful, continue to nextTurn()
-                break;
+                // Move successful, but don't end turn - player can still attack
+                return { success: true, message: "Move executed", position: moveResult.position };
             
             case "changeWeapon":
                 // action.weaponId expected
@@ -186,6 +186,10 @@ class   TurnManager {
             case "castSpell":
                 //  TO DO
                 break ;
+            
+            case "endTurn":
+                // Manually end turn without performing any action
+                break;
             
             default:
                 return { success: false, message: "Invalid action" };

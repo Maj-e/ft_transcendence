@@ -298,6 +298,59 @@ const data = await response.json();
 { success: false, message: "Attack failed" }
 ```
 
+---
+
+## 🏁 6. Terminar el turno manualmente
+
+**Si solo te moviste o cambiaste de arma y no quieres atacar, debes terminar tu turno manualmente:**
+
+```javascript
+const myId = localStorage.getItem('myPlayerId');
+
+const response = await fetch('http://localhost:3000/game/action', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    playerId: myId,
+    action: {
+      type: "endTurn"
+    }
+  })
+});
+
+const data = await response.json();
+```
+
+**Respuesta si funciona:**
+```javascript
+{
+  success: true,
+  message: "Turn completed",
+  turn: 2,
+  gameState: {
+    activePlayerId: "p3"  // Ya es turno del siguiente
+  }
+}
+```
+
+**Respuestas si falla:**
+```javascript
+// No es tu turno
+{ success: false, message: "Not your turn" }
+```
+
+**Cuándo usar:**
+- Después de moverte sin atacar
+- Después de cambiar de arma sin hacer nada más
+- Cuando quieres pasar tu turno sin hacer nada
+
+**Importante:**
+- `endTurn` termina tu turno inmediatamente
+- No puedes hacer nada más después de usar endTurn
+- Si atacas, NO necesitas usar endTurn (el ataque termina el turno automáticamente)
+
+---
+
 **Rangos de armas:**
 - **Melee** (espadas, hachas): `range: 1` (solo casillas adyacentes)
 - **Daga**: `range: 4` (lanzable)
@@ -315,7 +368,7 @@ const distance = Math.max(dx, dy);
 
 ---
 
-## 🎯 6. Flujo completo del combate
+## 🎯 7. Flujo completo del combate
 
 **Orden recomendado de acciones en tu turno:**
 
@@ -326,11 +379,11 @@ const distance = Math.max(dx, dy);
 2. (Opcional) Moverse cerca del enemigo
    └─ POST /game/action { type: "move", x: 10, y: 5 }
 
-3. Atacar
-   └─ POST /game/action { type: "attack", targetId: "p2" }
-   └─ Esto TERMINA tu turno automáticamente
+3a. Atacar (termina turno automáticamente)
+    └─ POST /game/action { type: "attack", targetId: "p2" }
 
-4. (Opcional) Si NO atacaste, puedes cambiar arma de nuevo
+3b. O terminar turno manualmente (si NO atacaste)
+    └─ POST /game/action { type: "endTurn" }
 ```
 
 **⚠️ RESTRICCIONES IMPORTANTES:**
@@ -340,16 +393,19 @@ const distance = Math.max(dx, dy);
 changeWeapon → move → attack
 move → changeWeapon → attack
 move → attack
+move → endTurn
+changeWeapon → endTurn
 attack → changeWeapon (pero ya terminó tu turno)
 
 // ❌ BLOQUEADO
 attack → move  // NO! Atacar bloquea el movimiento
 attack → attack  // NO! Solo un ataque por turno
+attack → endTurn  // NO! El ataque ya terminó tu turno
 ```
 
 ---
 
-## 🎮 7. Flujo completo del juego
+## 🎮 8. Flujo completo del juego
 
 ```
 1. Usuario elige nombre y clase → POST /game/join
@@ -364,15 +420,16 @@ attack → attack  // NO! Solo un ataque por turno
    a) Cambiar arma → POST /game/action { type: "changeWeapon" }
    b) Click en mapa → POST /game/action { type: "move" }
    c) Click en enemigo → POST /game/action { type: "attack" }
+   d) Botón "End Turn" → POST /game/action { type: "endTurn" }
    
-4. Después de atacar → turno termina automáticamente
+4. Después de atacar O endTurn → turno termina automáticamente
 
 5. Volver al paso 2 (loop infinito)
 ```
 
 ---
 
-## 🖼️ 8. Interfaz recomendada para el jugador
+## 🖼️ 9. Interfaz recomendada para el jugador
 
 **Información a mostrar:**
 
@@ -409,11 +466,54 @@ const me = state.players.find(p => p.id === myId);
     : `Turno de: ${state.players.find(p => p.id === state.activePlayerId).name}`
   }
 </div>
+
+// Botón para terminar turno
+{state.activePlayerId === myId && (
+  <button onClick={() => terminarTurno()}>
+    🏁 End Turn
+  </button>
+)}
+```
+
+**Funciones helper:**
+
+```javascript
+async function cambiarArma(weaponId) {
+  const myId = localStorage.getItem('myPlayerId');
+  const response = await fetch('http://localhost:3000/game/action', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      playerId: myId,
+      action: { type: "changeWeapon", weaponId }
+    })
+  });
+  const data = await response.json();
+  if (data.success) {
+    actualizarPantalla(data.gameState);
+  }
+}
+
+async function terminarTurno() {
+  const myId = localStorage.getItem('myPlayerId');
+  const response = await fetch('http://localhost:3000/game/action', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      playerId: myId,
+      action: { type: "endTurn" }
+    })
+  });
+  const data = await response.json();
+  if (data.success) {
+    actualizarPantalla(data.gameState);
+  }
+}
 ```
 
 ---
 
-## 📋 9. Checklist de implementación
+## 📋 10. Checklist de implementación
 
 **Para el frontend:**
 
@@ -428,11 +528,12 @@ const me = state.players.find(p => p.id === myId);
 - [ ] Ataque: Click en enemigo si está en rango
 - [ ] Rango: Visual del rango de ataque del arma
 - [ ] Turnos: Indicador claro de quién juega
+- [ ] Botón End Turn: Para terminar turno sin atacar
 - [ ] Validaciones: Mostrar errores del backend
 
 ---
 
-## � 10. Datos importantes
+## 📊 11. Datos importantes
 
 ### El mapa
 - Es 20x20 (array de arrays)
@@ -468,15 +569,17 @@ const me = state.players.find(p => p.id === myId);
 | `changeWeapon` | NO | Cualquier cosa |
 | `move` | NO (marca `hasMoved`) | changeWeapon, pero NO después de attack |
 | `attack` | SÍ | move, changeWeapon |
+| `endTurn` | SÍ | move, changeWeapon (cuando NO hayas atacado) |
 
 **IMPORTANTE:** 
 - `move` marca `hasMoved` pero NO termina turno
-- `attack` marca `hasCommitted` Y termina turno
+- `attack` marca `hasCommitted` Y termina turno automáticamente
 - Una vez atacas, NO puedes moverte (hasCommitted lo bloquea)
+- Si solo te mueves o cambias de arma, usa `endTurn` para terminar tu turno
 
 ---
 
-## 💡 11. Ejemplo completo actualizado
+## 💡 12. Ejemplo completo actualizado
 
 ```javascript
 // Al cargar la página
