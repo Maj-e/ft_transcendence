@@ -1,8 +1,8 @@
 import { BaseClass } from "./BaseClass.js";
 
 export	class Ranger extends BaseClass {
-	constructor() {
-		super(); // Calls baseClass constructor
+	constructor(name) {
+		super(name); // Calls baseClass constructor
 
 		// Ranger initial stats
 		this.str = 5;
