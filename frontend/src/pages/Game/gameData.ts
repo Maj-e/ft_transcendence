@@ -10,6 +10,7 @@ import {
   Weapon,
   Talent,
   BuffTemplate,
+  Spell,
 } from './types';
 
 /* ──────────────────────────────────────────────
@@ -224,10 +225,116 @@ export const BUFFS: Record<string, BuffTemplate> = {
     duration: 2,
     effects: { melee: 2 },
   },
+  mage_armor_buff: {
+    id: 'mage_armor_buff',
+    name: 'Mage Armor',
+    duration: 3,
+    effects: { dex: 3 },   // +3 AC via dex (AC = 10 + dex_mod)
+  },
+  frost_slow: {
+    id: 'frost_slow',
+    name: 'Frost Slow',
+    duration: 2,
+    effects: { dex: -2 },  // Reduces movement via dex
+  },
 };
 
 /* ──────────────────────────────────────────────
- * 5. AI ENEMY PRESETS
+ * 5. SPELLS (from game-logic/data/spells.json)
+ * ────────────────────────────────────────────── */
+
+export const SPELLS: Record<string, Spell> = {
+  magic_missile: {
+    id: 'magic_missile',
+    name: 'Magic Missile',
+    description: 'Unerring arcane bolts that always hit. 3 damage.',
+    type: 'damage',
+    target: 'enemy',
+    range: 6,
+    damage: 3,
+    apCost: 1,
+    mpCost: 2,
+    cooldown: 0,
+  },
+  fireball: {
+    id: 'fireball',
+    name: 'Fireball',
+    description: 'Explosive blast in an area. 5 damage to all in radius 2.',
+    type: 'damage',
+    target: 'area',
+    range: 6,
+    damage: 5,
+    apCost: 1,
+    mpCost: 4,
+    cooldown: 3,
+    aoeRadius: 2,
+  },
+  lightning_bolt: {
+    id: 'lightning_bolt',
+    name: 'Lightning Bolt',
+    description: 'A crackling bolt of electricity. 6 damage, long range.',
+    type: 'damage',
+    target: 'enemy',
+    range: 8,
+    damage: 6,
+    apCost: 1,
+    mpCost: 3,
+    cooldown: 2,
+  },
+  frost_bolt: {
+    id: 'frost_bolt',
+    name: 'Frost Bolt',
+    description: 'Icy projectile. 4 damage and slows target movement by 2.',
+    type: 'damage',
+    target: 'enemy',
+    range: 6,
+    damage: 4,
+    apCost: 1,
+    mpCost: 2,
+    cooldown: 1,
+  },
+  heal: {
+    id: 'heal',
+    name: 'Heal',
+    description: 'Restore 10 HP to yourself.',
+    type: 'heal',
+    target: 'self',
+    range: 0,
+    healing: 10,
+    apCost: 1,
+    mpCost: 3,
+    cooldown: 2,
+  },
+  mage_armor: {
+    id: 'mage_armor',
+    name: 'Mage Armor',
+    description: 'Arcane shield grants +3 AC for 3 turns.',
+    type: 'buff',
+    target: 'self',
+    range: 0,
+    buffId: 'mage_armor_buff',
+    apCost: 1,
+    mpCost: 2,
+    cooldown: 4,
+  },
+  teleport: {
+    id: 'teleport',
+    name: 'Teleport',
+    description: 'Instantly move to any empty cell within range 6.',
+    type: 'utility',
+    target: 'self',
+    range: 6,
+    apCost: 1,
+    mpCost: 3,
+    cooldown: 3,
+  },
+};
+
+/** Mage default spell list. */
+export const MAGE_SPELLS = ['magic_missile', 'fireball', 'lightning_bolt', 'frost_bolt', 'heal', 'mage_armor', 'teleport'];
+
+/* ──────────────────────────────────────────────
+ * 6. AI ENEMY PRESETS
  * ────────────────────────────────────────────── */
 
 export interface AIPreset {

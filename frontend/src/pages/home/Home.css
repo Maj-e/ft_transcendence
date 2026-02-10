@@ -1,19 +1,101 @@
-.home {
-	display: flex;
-	justify-content: center;
-	align-items: center;
-	height: 100vh;
-	background-color: #f3f4f6;
-	/* gris claro */
+.home-container {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at center, #1a1a2e 0%, #0f0f1a 60%, #050510 100%);
+  color: #e8d5b0;
+  font-family: 'Segoe UI', sans-serif;
+  gap: 32px;
+  padding: 24px;
 }
 
-.home__hero {
-	text-align: center;
+.home-hero {
+  text-align: center;
 }
 
-.home__actions {
-	margin-top: 1rem;
-	display: flex;
-	gap: 1rem;
-	justify-content: center;
+.home-title {
+  font-size: 3.5rem;
+  font-weight: 700;
+  color: #c4a35a;
+  letter-spacing: 4px;
+  margin: 0 0 8px;
+  text-shadow: 0 2px 12px rgba(196, 163, 90, 0.4);
+}
+
+.home-subtitle {
+  font-size: 1.1rem;
+  color: #9a8866;
+  margin: 0;
+  letter-spacing: 2px;
+}
+
+.home-actions {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.home-btn {
+  padding: 14px 32px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  border: 2px solid #c4a35a;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  letter-spacing: 1px;
+  min-width: 160px;
+}
+
+.home-btn--play {
+  background: linear-gradient(135deg, #c4a35a, #8b6914);
+  color: #1a1a2e;
+  border-color: #c4a35a;
+  font-size: 1.3rem;
+  padding: 18px 48px;
+}
+
+.home-btn--play:hover {
+  background: linear-gradient(135deg, #d4b36a, #9b7924);
+  box-shadow: 0 0 24px rgba(196, 163, 90, 0.5);
+  transform: translateY(-2px);
+}
+
+.home-btn--stats,
+.home-btn--monitor {
+  background: rgba(196, 163, 90, 0.1);
+  color: #c4a35a;
+}
+
+.home-btn--stats:hover,
+.home-btn--monitor:hover {
+  background: rgba(196, 163, 90, 0.25);
+  box-shadow: 0 0 12px rgba(196, 163, 90, 0.3);
+}
+
+.home-health {
+  margin-top: 8px;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+
+.home-health:hover {
+  opacity: 1;
+}
+
+.home-logout {
+  background: none;
+  border: none;
+  color: #9a8866;
+  font-size: 0.9rem;
+  cursor: pointer;
+  padding: 8px 16px;
+  transition: color 0.2s;
+}
+
+.home-logout:hover {
+  color: #c4a35a;
 }

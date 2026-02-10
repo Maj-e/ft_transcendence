@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>42RPG — Character Creation</title>
+</head>
+<body>
+	<h1>Create Your Character</h1>
+
+	<form>
+		<div>
+			<label for="hero-name">Hero Name:</label><br>
+			<input type="text" id="hero-name" name="heroName"
+				placeholder="Enter hero name" required>
+		</div>
+
+		<br>
+
+		<div>
+			<label for="hero-class">Class:</label><br>
+			<select id="hero-class" name="heroClass">
+				<option value="fighter">Fighter ⚔️</option>
+				<option value="ranger">Ranger 🏹</option>
+				<option value="mage">Mage 🔮</option>
+				<option value="rogue">Rogue 🗡️</option>
+				<option value="barbarian">Barbarian 🪓</option>
+			</select>
+		</div>
+
+		<br>
+
+		<div>
+			<label for="hero-level">Level:</label><br>
+			<input type="number" id="hero-level" name="heroLevel"
+				min="1" max="20" value="1">
+		</div>
+
+		<br>
+
+		<div>
+			<label for="hero-bio">Bio:</label><br>
+			<textarea id="hero-bio" name="heroBio" rows="4"
+				placeholder="Describe your hero..."></textarea>
+		</div>
+
+		<br>
+
+		<div>
+			<label>
+				<input type="checkbox" name="acceptCode" required>
+				I accept the Guild Code of Honor
+			</label>
+		</div>
+
+		<br>
+
+		<button type="submit">Join the Guild</button>
+	</form>
+</body>
+</html>

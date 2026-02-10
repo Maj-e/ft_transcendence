@@ -1,0 +1,77 @@
+/* Universal box-sizing: padding included in width */
+* {
+	box-sizing: border-box;
+}
+
+/* Body: dark RPG theme */
+body {
+	background-color: #0d0d0d;
+	color: #e8dcc8;
+	font-family: 'Segoe UI', sans-serif;
+	padding: 20px;
+	margin: 0;
+}
+
+/* Page title */
+h1 {
+	color: #d4a574;
+	font-size: 2rem;
+	letter-spacing: 2px;
+}
+
+/* Inventory container */
+.inventory-grid {
+	margin: 20px 0;
+}
+
+/* Item card — the box model in action */
+.item-card {
+	width: 250px;
+	padding: 20px;
+	margin: 10px;
+	border: 2px solid #d4a574;
+	border-radius: 8px;
+	background-color: #1a1410;
+	display: inline-block;
+	vertical-align: top;
+}
+
+/* Item name: large gold text */
+.item-name {
+	font-size: 1.3rem;
+	margin-bottom: 8px;
+	color: #ffd700;
+	font-weight: 700;
+}
+
+/* Rarity colors */
+.item-rarity.legendary {
+	color: #ff8000;
+	font-weight: bold;
+	text-transform: uppercase;
+	font-size: 0.85rem;
+	letter-spacing: 1px;
+}
+
+.item-rarity.rare {
+	color: #6688ee;
+	font-weight: 600;
+	text-transform: uppercase;
+	font-size: 0.85rem;
+}
+
+.item-rarity.common {
+	color: #aaa;
+	text-transform: uppercase;
+	font-size: 0.85rem;
+}
+
+/* Stats section with top border */
+.item-stats {
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid #333;
+	font-family: monospace;
+	font-size: 0.9rem;
+	color: #88cc88;
+}

@@ -1,0 +1,116 @@
+/* Basic reset — no dark theme styling yet (that's ex01) */
+* {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+}
+
+body {
+	font-family: 'Segoe UI', sans-serif;
+	line-height: 1.6;
+}
+
+/* Navbar */
+.navbar {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 16px 24px;
+}
+
+.nav-links {
+	display: flex;
+	list-style: none;
+	gap: 20px;
+}
+
+.nav-links a {
+	text-decoration: none;
+	color: inherit;
+}
+
+/* Hero */
+.hero {
+	text-align: center;
+	padding: 80px 20px;
+}
+
+.hero-title {
+	font-size: 2.5rem;
+	margin-bottom: 12px;
+}
+
+.hero-subtitle {
+	font-size: 1.2rem;
+	margin-bottom: 30px;
+}
+
+.btn-play {
+	padding: 14px 40px;
+	font-size: 1.2rem;
+	cursor: pointer;
+	border: 2px solid black;
+	background: transparent;
+}
+
+/* Features */
+.features {
+	padding: 60px 20px;
+}
+
+.section-title {
+	text-align: center;
+	font-size: 2rem;
+	margin-bottom: 30px;
+}
+
+.features-grid {
+	display: flex;
+	justify-content: center;
+	gap: 20px;
+	flex-wrap: wrap;
+}
+
+.feature-card {
+	flex: 0 1 280px;
+	padding: 24px;
+	text-align: center;
+}
+
+.feature-icon {
+	font-size: 3rem;
+	margin-bottom: 12px;
+}
+
+/* Classes */
+.classes {
+	padding: 60px 20px;
+}
+
+.classes-grid {
+	display: flex;
+	justify-content: center;
+	gap: 16px;
+	flex-wrap: wrap;
+}
+
+.class-preview {
+	flex: 0 1 180px;
+	padding: 20px;
+	text-align: center;
+}
+
+.class-icon {
+	font-size: 2.5rem;
+	margin-bottom: 8px;
+}
+
+/* Footer */
+footer {
+	text-align: center;
+	padding: 30px 20px;
+}
+
+footer a {
+	color: inherit;
+}

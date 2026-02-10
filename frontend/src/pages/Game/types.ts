@@ -57,6 +57,23 @@ export interface ActiveBuff {
   remaining: number;
 }
 
+/** Spell definition (mirrors data/spells.json from game-logic). */
+export interface Spell {
+  id: string;
+  name: string;
+  description: string;
+  type: 'damage' | 'heal' | 'buff' | 'debuff' | 'utility';
+  target: 'self' | 'ally' | 'enemy' | 'area';
+  range: number;
+  damage?: number;
+  healing?: number;
+  buffId?: string;
+  apCost: number;
+  mpCost: number;
+  cooldown: number;
+  aoeRadius?: number;
+}
+
 /* ──────────────────────────────────────────────
  * 3. PLAYER
  * ────────────────────────────────────────────── */
@@ -97,6 +114,12 @@ export interface GamePlayer {
 
   /* Status */
   alive: boolean;
+
+  /* Magic system */
+  magicPoints: number;
+  maxMagicPoints: number;
+  spells: string[];
+  cooldowns: Record<string, number>;
 }
 
 /* ──────────────────────────────────────────────
@@ -110,6 +133,11 @@ export function getMovement(p: GamePlayer): number { return 6 + mod(p.dex); }
 export function getMeleeAttack(p: GamePlayer): number { return p.melee + mod(p.str); }
 export function getRangedAttack(p: GamePlayer): number { return p.ranged + mod(p.dex); }
 export function getMagicAttack(p: GamePlayer): number { return p.magic + mod(p.int); }
+
+/** Manhattan (4-directional / taxicab) distance — used for movement. */
+export function manhattan(a: Position, b: Position): number {
+  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+}
 
 /* ──────────────────────────────────────────────
  * 5. COMBAT RESULTS

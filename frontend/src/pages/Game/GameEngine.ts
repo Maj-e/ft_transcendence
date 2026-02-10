@@ -26,6 +26,7 @@ import {
   getMeleeAttack,
   getRangedAttack,
   getMagicAttack,
+  manhattan,
   DEFAULT_GRID_SIZE,
   DEFAULT_AP,
 } from './types';
@@ -36,6 +37,8 @@ import {
   TALENTS,
   BUFFS,
   AI_PRESETS,
+  SPELLS,
+  MAGE_SPELLS,
 } from './gameData';
 
 /* ──────────────────────────────────────────────
@@ -50,10 +53,13 @@ function d6(): number {
   return Math.floor(Math.random() * 6) + 1;
 }
 
-/** Chebyshev (chessboard) distance. */
+/** Chebyshev (chessboard) distance. Used for attack/weapon range. */
 export function chebyshev(a: Position, b: Position): number {
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 }
+
+/** Manhattan (taxicab) distance. Used for movement range. */
+export { manhattan } from './types';
 
 /* ──────────────────────────────────────────────
  * Player factory
@@ -96,6 +102,11 @@ function createPlayer(
     talents: [def.defaultTalent],
     buffs: [],
     alive: true,
+
+    magicPoints: classType === 'mage' ? 10 : 0,
+    maxMagicPoints: classType === 'mage' ? 10 : 0,
+    spells: classType === 'mage' ? [...MAGE_SPELLS] : [],
+    cooldowns: {},
   };
 
   /* Apply passive talents to stats. */
@@ -284,7 +295,7 @@ export class GameEngine {
     return !this.getPlayerAt(pos);
   }
 
-  /** All cells this player can move to (Chebyshev ≤ movement, empty, within AP). */
+  /** All cells this player can move to (Manhattan ≤ movement, empty, within AP). */
   getMovementRange(playerId: number): Position[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || p.actionPoints < 1) return [];
@@ -293,7 +304,7 @@ export class GameEngine {
     for (let x = 0; x < this.gridSize; x++) {
       for (let y = 0; y < this.gridSize; y++) {
         if (x === p.position.x && y === p.position.y) continue;
-        if (chebyshev(p.position, { x, y }) <= range && this.isEmptyCell({ x, y })) {
+        if (manhattan(p.position, { x, y }) <= range && this.isEmptyCell({ x, y })) {
           result.push({ x, y });
         }
       }
@@ -342,7 +353,7 @@ export class GameEngine {
     if (target.x < 0 || target.y < 0 || target.x >= this.gridSize || target.y >= this.gridSize)
       return { success: false, reason: 'Out of bounds.' };
     if (!this.isEmptyCell(target)) return { success: false, reason: 'Cell occupied.' };
-    const dist = chebyshev(p.position, target);
+    const dist = manhattan(p.position, target);
     const moveRange = getMovement(p);
     if (dist > moveRange) return { success: false, reason: `Out of movement range (${dist} > ${moveRange}).` };
 
@@ -491,6 +502,11 @@ export class GameEngine {
       rebuildStats(next);
       next.actionPoints = next.defaultActionPoints;
       next.alreadyAttacked = false;
+      /* Tick spell cooldowns */
+      for (const key of Object.keys(next.cooldowns)) {
+        next.cooldowns[key] = Math.max(0, next.cooldowns[key] - 1);
+        if (next.cooldowns[key] === 0) delete next.cooldowns[key];
+      }
       this.log(`${next.name}'s turn.`, 'turnEnd');
     }
 
@@ -561,7 +577,7 @@ export class GameEngine {
     if (enemies.length === 0) return false;
 
     /* Find nearest enemy. */
-    enemies.sort((a, b) => chebyshev(ai.position, a.position) - chebyshev(ai.position, b.position));
+    enemies.sort((a, b) => manhattan(ai.position, a.position) - manhattan(ai.position, b.position));
     const target = enemies[0];
     const dist = chebyshev(ai.position, target.position);
 
@@ -589,9 +605,9 @@ export class GameEngine {
         const ny = ai.position.y + dy;
         if (nx < 0 || ny < 0 || nx >= this.gridSize || ny >= this.gridSize) continue;
         if (!this.isEmptyCell({ x: nx, y: ny })) continue;
-        if (chebyshev(ai.position, { x: nx, y: ny }) > maxDist) continue;
+        if (manhattan(ai.position, { x: nx, y: ny }) > maxDist) continue;
 
-        const d = chebyshev({ x: nx, y: ny }, target);
+        const d = manhattan({ x: nx, y: ny }, target);
         if (d < bestDist) {
           bestDist = d;
           bestPos = { x: nx, y: ny };
@@ -622,6 +638,116 @@ export class GameEngine {
     rebuildStats(p);
     this.log(`${p.name} gains buff: ${tmpl.name} (${tmpl.duration} turns)`, 'buff');
     this.emit();
+  }
+
+  /* ──────────────────────────────────────────────
+   * SPELL CASTING (from game-logic/castSpell.js)
+   * ────────────────────────────────────────────── */
+
+  /**
+   * Cast a spell from a player.
+   * @returns true if the spell was cast successfully.
+   */
+  castSpell(casterId: number, spellId: string, targetId?: number, targetPos?: Position): boolean {
+    const caster = this.state.players.find((pl) => pl.id === casterId);
+    if (!caster || !caster.alive) return false;
+    if (!this.isPlayerTurn(casterId)) return false;
+
+    const spell = SPELLS[spellId];
+    if (!spell) return false;
+    if (!caster.spells.includes(spellId)) return false;
+    if (caster.actionPoints < spell.apCost) return false;
+    if (caster.magicPoints < spell.mpCost) return false;
+    if ((caster.cooldowns[spellId] ?? 0) > 0) return false;
+
+    /* Pay costs */
+    caster.actionPoints -= spell.apCost;
+    caster.magicPoints -= spell.mpCost;
+    if (spell.cooldown > 0) caster.cooldowns[spellId] = spell.cooldown;
+
+    /* Resolve by spell type */
+    switch (spell.type) {
+      case 'damage': {
+        if (spell.target === 'enemy' && targetId != null) {
+          const target = this.state.players.find((pl) => pl.id === targetId);
+          if (!target || !target.alive) break;
+          if (chebyshev(caster.position, target.position) > spell.range) break;
+          const dmg = spell.damage ?? 0;
+          target.currentHP -= dmg;
+          this.log(`🔮 ${caster.name} casts ${spell.name} on ${target.name} → ${dmg} damage!`, 'attack');
+          if (spell.id === 'frost_bolt') {
+            this.applyBuff(target.id, 'frost_slow');
+          }
+          if (target.currentHP <= 0) {
+            target.currentHP = 0;
+            target.alive = false;
+            this.log(`💀 ${target.name} has been slain!`, 'kill');
+            this.checkGameOver();
+          }
+        } else if (spell.target === 'area' && targetPos) {
+          if (chebyshev(caster.position, targetPos) > spell.range) break;
+          const radius = spell.aoeRadius ?? 1;
+          const dmg = spell.damage ?? 0;
+          const hit: string[] = [];
+          for (const t of this.state.players) {
+            if (!t.alive || t.id === casterId) continue;
+            if (chebyshev(targetPos, t.position) <= radius) {
+              t.currentHP -= dmg;
+              hit.push(t.name);
+              if (t.currentHP <= 0) {
+                t.currentHP = 0;
+                t.alive = false;
+                this.log(`💀 ${t.name} has been slain!`, 'kill');
+              }
+            }
+          }
+          this.log(`🔮 ${caster.name} casts ${spell.name}! Hits: ${hit.join(', ') || 'nobody'} → ${dmg} damage each`, 'attack');
+          this.checkGameOver();
+        }
+        break;
+      }
+      case 'heal': {
+        const healing = spell.healing ?? 0;
+        caster.currentHP = Math.min(caster.maxHP, caster.currentHP + healing);
+        this.log(`✨ ${caster.name} casts ${spell.name} → heals ${healing} HP`, 'heal');
+        break;
+      }
+      case 'buff': {
+        if (spell.buffId) {
+          this.applyBuff(casterId, spell.buffId);
+        }
+        this.log(`✨ ${caster.name} casts ${spell.name}`, 'buff');
+        break;
+      }
+      case 'utility': {
+        /* Teleport */
+        if (spell.id === 'teleport' && targetPos) {
+          if (chebyshev(caster.position, targetPos) > spell.range) break;
+          if (!this.isEmptyCell(targetPos)) break;
+          const from = { ...caster.position };
+          caster.position = { ...targetPos };
+          this.log(`⚡ ${caster.name} teleports from (${from.x},${from.y}) to (${targetPos.x},${targetPos.y})`, 'move');
+        }
+        break;
+      }
+    }
+
+    this.emit();
+    return true;
+  }
+
+  /** Get spells available for a player to cast right now. */
+  getAvailableSpells(playerId: number): string[] {
+    const p = this.state.players.find((pl) => pl.id === playerId);
+    if (!p || !p.alive || p.spells.length === 0) return [];
+    return p.spells.filter((sid) => {
+      const spell = SPELLS[sid];
+      if (!spell) return false;
+      if (p.actionPoints < spell.apCost) return false;
+      if (p.magicPoints < spell.mpCost) return false;
+      if ((p.cooldowns[sid] ?? 0) > 0) return false;
+      return true;
+    });
   }
 
   /** Get a snapshot of the current state (deep-ish copy). */

@@ -12,9 +12,39 @@
  *  • Attack options popup on clicking an enemy
  */
 
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import * as THREE from 'three';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+
+/* ── Error Boundary — catches 3D / runtime rendering errors ── */
+class CanvasErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; error: string }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: '' };
+  }
+  static getDerivedStateFromError(err: Error) {
+    return { hasError: true, error: err.message || String(err) };
+  }
+  componentDidCatch(err: Error, info: React.ErrorInfo) {
+    console.error('[CanvasErrorBoundary]', err, info);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ff6666', flexDirection: 'column', gap: 12, padding: 24, textAlign: 'center' }}>
+          <h2 style={{ color: '#c4a35a', margin: 0 }}>⚠ Render Error</h2>
+          <p style={{ maxWidth: 500, fontSize: 13, lineHeight: 1.5, opacity: 0.8 }}>{this.state.error}</p>
+          <button onClick={() => this.setState({ hasError: false, error: '' })} style={{ padding: '8px 20px', background: '#c4a35a', border: 'none', borderRadius: 6, color: '#1a1a2e', fontWeight: 600, cursor: 'pointer' }}>Retry</button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 /* Game modules */
 import type {
@@ -26,8 +56,9 @@ import type {
   AttackResult,
 } from './types';
 import { THEME, DEFAULT_GRID_SIZE, getMeleeAttack, getRangedAttack, getMagicAttack } from './types';
+import { SPELLS } from './gameData';
 import type { AnimState } from './PlayerMesh';
-import { chebyshev } from './Actions';
+import { chebyshev, manhattan, orthogonalPath } from './Actions';
 
 import { GameEngine } from './GameEngine';
 import { Board } from './Boards';
@@ -37,6 +68,9 @@ import PanelPlayer from './PanelPlayer';
 import ActionPanel from './ActionPanel';
 import CombatLog from './CombatLog';
 import { TurnBanner, ActionBar, TurnOrder } from './HUD';
+import Collapsible from './Collapsible';
+import ChatPanel from './ChatPanel';
+import MedievalBg from './MedievalBg';
 
 /* ──────────────────────────────────────────────
  * Constants
@@ -53,6 +87,42 @@ const CLICK_THRESHOLD_MS = 200;
 const CLICK_THRESHOLD_PX = 6;
 /** Time per cell during walk animation (ms). */
 const WALK_CELL_MS = 200;
+
+/* ──────────────────────────────────────────────
+ * ZoomToMouse — makes the scroll wheel zoom toward the pointer
+ * while keeping OrbitControls rotation centered on the board.
+ * ────────────────────────────────────────────── */
+
+function ZoomToMouse() {
+  const { camera, gl } = useThree();
+  const raycaster = useMemo(() => new THREE.Raycaster(), []);
+  const mouse = useMemo(() => new THREE.Vector2(), []);
+  const plane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.5), []);
+
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const handler = (e: WheelEvent) => {
+      /* Convert mouse to NDC */
+      const rect = canvas.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+
+      /* Intersect ground plane to find where mouse points */
+      const target = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(plane, target)) {
+        /* Nudge camera position toward the mouse intersection point */
+        const factor = e.deltaY > 0 ? -0.06 : 0.06;
+        camera.position.x += (target.x - camera.position.x) * factor;
+        camera.position.z += (target.z - camera.position.z) * factor;
+      }
+    };
+    canvas.addEventListener('wheel', handler, { passive: true });
+    return () => canvas.removeEventListener('wheel', handler);
+  }, [camera, gl, raycaster, mouse, plane]);
+
+  return null;
+}
 
 /* ──────────────────────────────────────────────
  * Grid ↔ World conversion
@@ -140,6 +210,11 @@ export default function Game() {
 
   /* Click-vs-drag tracking */
   const pointerDown = useRef<{ time: number; x: number; y: number } | null>(null);
+
+  /* Collapsible panel states (must be before early returns to respect hooks order) */
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [rightOpen, setRightOpen] = useState(true);
+  const [chatOpen, setChatOpen] = useState(false);
 
   /* Camera */
   const [cameraPos, setCameraPos] = useState<[number, number, number]>(computeCameraPos);
@@ -282,18 +357,10 @@ export default function Game() {
 
     setAnimBusy(true);
 
-    /* Walk cell-by-cell: compute straight path in grid steps */
-    const dx = target.x - from.x;
-    const dy = target.y - from.y;
-    const steps = Math.max(Math.abs(dx), Math.abs(dy));
-    let prev = from;
-    for (let i = 1; i <= steps; i++) {
-      const next: Position = {
-        x: Math.round(from.x + (dx * i) / steps),
-        y: Math.round(from.y + (dy * i) / steps),
-      };
-      await animateWalk(playerId, prev, next);
-      prev = next;
+    /* Walk cell-by-cell along an orthogonal (L-shaped) path — no diagonals */
+    const path = orthogonalPath(from, target);
+    for (let i = 1; i < path.length; i++) {
+      await animateWalk(playerId, path[i - 1], path[i]);
     }
 
     setGameState(engine.getSnapshot());
@@ -372,20 +439,11 @@ export default function Game() {
         const acted = aiTryAttackWithAnim(engine, cur) || aiTryMoveWithAnim(engine, cur);
         if (!acted) break;
 
-        /* Animate the action */
+        /* Animate the action — orthogonal walk path */
         if (cur.position.x !== prevPos.x || cur.position.y !== prevPos.y) {
-          /* A move happened */
-          const dx = cur.position.x - prevPos.x;
-          const dy = cur.position.y - prevPos.y;
-          const steps = Math.max(Math.abs(dx), Math.abs(dy));
-          let prev = prevPos;
-          for (let i = 1; i <= steps; i++) {
-            const next: Position = {
-              x: Math.round(prevPos.x + (dx * i) / steps),
-              y: Math.round(prevPos.y + (dy * i) / steps),
-            };
-            await animateWalk(cur.id, prev, next);
-            prev = next;
+          const path = orthogonalPath(prevPos, cur.position);
+          for (let i = 1; i < path.length; i++) {
+            await animateWalk(cur.id, path[i - 1], path[i]);
           }
         }
 
@@ -445,7 +503,7 @@ export default function Game() {
     if (ai.actionPoints < 1) return false;
     const enemies = engine.state.players.filter((p) => p.alive && !p.isAI);
     if (enemies.length === 0) return false;
-    enemies.sort((a, b) => chebyshev(ai.position, a.position) - chebyshev(ai.position, b.position));
+    enemies.sort((a, b) => manhattan(ai.position, a.position) - manhattan(ai.position, b.position));
     const nearestEnemy = enemies[0];
     if (ai.weapon && chebyshev(ai.position, nearestEnemy.position) <= ai.weapon.range) return false;
 
@@ -456,7 +514,7 @@ export default function Game() {
     let bestPos: Position | null = null;
     let bestDist = Infinity;
     for (const cell of moveRange) {
-      const d = chebyshev(cell, nearestEnemy.position);
+      const d = manhattan(cell, nearestEnemy.position);
       if (d < bestDist) { bestDist = d; bestPos = cell; }
     }
     if (!bestPos) return false;
@@ -570,38 +628,69 @@ export default function Game() {
     if (!canHit) return [];
 
     const weapon = humanPlayer.weapon;
-    if (!weapon) return [];
-
-    /* Build available attack options based on weapon + stats */
     const options: { label: string; skill: 'melee' | 'ranged' | 'magic'; bonus: number; description: string }[] = [];
 
-    if (weapon.attack_skill === 'melee') {
-      options.push({
-        label: `${weapon.name} Strike`,
-        skill: 'melee',
-        bonus: getMeleeAttack(humanPlayer),
-        description: `Melee attack (d20+${getMeleeAttack(humanPlayer)} vs AC, d6+STR mod damage)`,
-      });
+    if (weapon) {
+      if (weapon.attack_skill === 'melee') {
+        options.push({
+          label: `${weapon.name} Strike`,
+          skill: 'melee',
+          bonus: getMeleeAttack(humanPlayer),
+          description: `Melee attack (d20+${getMeleeAttack(humanPlayer)} vs AC, d6+STR mod damage)`,
+        });
+      }
+      if (weapon.attack_skill === 'ranged') {
+        options.push({
+          label: `${weapon.name} Shot`,
+          skill: 'ranged',
+          bonus: getRangedAttack(humanPlayer),
+          description: `Ranged attack (d20+${getRangedAttack(humanPlayer)} vs AC, d6+DEX mod damage)`,
+        });
+      }
+      if (weapon.attack_skill === 'magic') {
+        options.push({
+          label: `${weapon.name} Blast`,
+          skill: 'magic',
+          bonus: getMagicAttack(humanPlayer),
+          description: `Magic attack (d20+${getMagicAttack(humanPlayer)} vs AC, d6+INT mod damage)`,
+        });
+      }
     }
-    if (weapon.attack_skill === 'ranged') {
-      options.push({
-        label: `${weapon.name} Shot`,
-        skill: 'ranged',
-        bonus: getRangedAttack(humanPlayer),
-        description: `Ranged attack (d20+${getRangedAttack(humanPlayer)} vs AC, d6+DEX mod damage)`,
-      });
-    }
-    if (weapon.attack_skill === 'magic') {
-      options.push({
-        label: `${weapon.name} Blast`,
-        skill: 'magic',
-        bonus: getMagicAttack(humanPlayer),
-        description: `Magic attack (d20+${getMagicAttack(humanPlayer)} vs AC, d6+INT mod damage)`,
-      });
+
+    /* Add available spells as attack options for mages */
+    if (humanPlayer.spells && humanPlayer.spells.length > 0) {
+      const available = engineRef.current.getAvailableSpells(humanPlayer.id);
+      for (const spellId of available) {
+        const spell = SPELLS[spellId];
+        if (!spell) continue;
+        if (spell.target === 'enemy' && spell.type === 'damage') {
+          options.push({
+            label: `🔮 ${spell.name}`,
+            skill: 'magic',
+            bonus: getMagicAttack(humanPlayer),
+            description: `${spell.description} (${spell.mpCost} MP, ${spell.damage ?? '?'} dmg, range ${spell.range})`,
+          });
+        }
+      }
     }
 
     return options;
   }, [humanPlayer, actionTarget, isPlayerTurn, selectedPlayerId, gameState]);
+
+  /* Available self-cast spells (heal, buff, teleport) */
+  const selfSpells = useMemo(() => {
+    if (!engineRef.current || !humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
+    const available = engineRef.current.getAvailableSpells(humanPlayer.id);
+    return available
+      .map((sid) => SPELLS[sid])
+      .filter((s) => s && (s.target === 'self'));
+  }, [humanPlayer, isPlayerTurn, selectedPlayerId, gameState]);
+
+  const handleSelfSpell = useCallback((spellId: string) => {
+    if (!engineRef.current || !humanPlayer) return;
+    engineRef.current.castSpell(humanPlayer.id, spellId);
+    setGameState(engineRef.current.getSnapshot());
+  }, [humanPlayer]);
 
   /* ──────────────────────────────────────────
    * RENDER
@@ -620,24 +709,100 @@ export default function Game() {
 
   return (
     <div
-      style={{ width: '100vw', height: '100vh', background: THEME.bg, display: 'flex', position: 'relative', overflow: 'hidden', fontFamily: "'Segoe UI', sans-serif" }}
+      style={{
+        width: '100vw',
+        height: '100vh',
+        background: 'radial-gradient(ellipse at center, #1f1a12 0%, #0d0a06 60%, #050403 100%)',
+        display: 'flex',
+        position: 'relative',
+        overflow: 'hidden',
+        fontFamily: "'Segoe UI', sans-serif",
+      }}
       onPointerDown={handlePointerDown}
     >
-      {/* Left sidebar */}
-      <div style={{ position: 'absolute', top: 52, left: 12, zIndex: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <PanelPlayer player={humanPlayer} />
-        <TurnOrder players={players} currentPlayerId={currentPlayer?.id ?? null} />
+      {/* Left sidebar — collapsible responsive panels */}
+      <div style={{
+        position: 'absolute',
+        top: 52,
+        left: 12,
+        zIndex: 20,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        width: 'clamp(170px, 16vw, 230px)',
+        maxHeight: 'calc(100vh - 120px)',
+        overflowY: 'auto',
+        scrollbarWidth: 'thin',
+        scrollbarColor: `${THEME.panelBorder} transparent`,
+      }}>
+        <Collapsible title="Player Stats" defaultOpen={true}>
+          <PanelPlayer player={humanPlayer} />
+        </Collapsible>
+
+        {/* Self-spells quick-cast */}
+        {selfSpells.length > 0 && (
+          <Collapsible title="Spells" defaultOpen={true}>
+            <div style={{ padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
+              {selfSpells.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => handleSelfSpell(s.id)}
+                  title={`${s.description} (${s.mpCost} MP)`}
+                  style={{
+                    padding: '5px 8px',
+                    background: 'rgba(100,70,200,0.2)',
+                    border: `1px solid rgba(100,70,200,0.4)`,
+                    borderRadius: 6,
+                    color: '#a888ff',
+                    fontSize: 11,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    transition: 'background 0.15s',
+                  }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(100,70,200,0.35)')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(100,70,200,0.2)')}
+                >
+                  <span>🔮 {s.name}</span>
+                  <span style={{ fontSize: 9, opacity: 0.7 }}>{s.mpCost} MP</span>
+                </button>
+              ))}
+            </div>
+          </Collapsible>
+        )}
+
+        <Collapsible title="Turn Order" defaultOpen={true}>
+          <div style={{ padding: 6 }}>
+            <TurnOrder players={players} currentPlayerId={currentPlayer?.id ?? null} />
+          </div>
+        </Collapsible>
       </div>
 
-      {/* 3D Canvas */}
-      <Canvas
-        camera={{ position: cameraPos, fov: FOV }}
-        shadows
-        style={{ background: '#0d0a06', flex: 1 }}
-      >
-        <ambientLight intensity={0.5} />
-        <directionalLight position={[10, 20, 10]} intensity={1.4} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
-        <hemisphereLight args={['#b0a080', '#2d2d1a', 0.4]} />
+      {/* 3D Canvas — medieval themed background */}
+      <CanvasErrorBoundary>
+        <Canvas
+          camera={{ position: cameraPos, fov: FOV }}
+          shadows
+          style={{ background: '#0d0a06', flex: 1 }}
+        >
+        <ambientLight intensity={0.4} />
+        <directionalLight
+          position={[10, 20, 10]}
+          intensity={1.2}
+          castShadow
+          shadow-mapSize-width={1024}
+          shadow-mapSize-height={1024}
+          shadow-camera-far={60}
+          shadow-camera-left={-15}
+          shadow-camera-right={15}
+          shadow-camera-top={15}
+          shadow-camera-bottom={-15}
+        />
+        <hemisphereLight args={['#c0a060', '#2d2d1a', 0.5]} />
+
+        {/* Medieval arena background */}
+        <MedievalBg boardSize={GRID_SIZE * CELL_SIZE} />
 
         <Board
           gridSize={GRID_SIZE}
@@ -666,17 +831,40 @@ export default function Game() {
           );
         })}
 
+        {/* Zoom toward mouse, rotation stays around board center */}
+        <ZoomToMouse />
         <OrbitControls
           target={[0, 0, 0]}
           maxPolarAngle={Math.PI / 2.2}
           minDistance={3}
           maxDistance={Math.max(40, GRID_SIZE * CELL_SIZE * 2.5)}
+          enablePan={false}
         />
       </Canvas>
+      </CanvasErrorBoundary>
 
-      {/* Right sidebar: Combat log */}
-      <div style={{ position: 'absolute', top: 52, right: 12, zIndex: 20 }}>
-        <CombatLog entries={gameState?.log ?? []} />
+      {/* Right sidebar — collapsible combat log + chat */}
+      <div style={{
+        position: 'absolute',
+        top: 52,
+        right: 12,
+        zIndex: 20,
+        width: 'clamp(170px, 16vw, 230px)',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        maxHeight: 'calc(100vh - 120px)',
+        overflowY: 'auto',
+        scrollbarWidth: 'thin',
+        scrollbarColor: `${THEME.panelBorder} transparent`,
+      }}>
+        <Collapsible title="Combat Log" defaultOpen={true}>
+          <CombatLog entries={gameState?.log ?? []} />
+        </Collapsible>
+
+        <Collapsible title="💬 Chat" defaultOpen={false}>
+          <ChatPanel playerName={playerName} />
+        </Collapsible>
       </div>
 
       {/* HUD: Turn banner */}

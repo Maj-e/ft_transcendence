@@ -11,9 +11,35 @@ import { Position } from './types';
  * Distance
  * ────────────────────────────────────────────── */
 
-/** Chebyshev (chessboard) distance — max(|dx|, |dy|). */
+/** Chebyshev (chessboard) distance — max(|dx|, |dy|). Used for attack range. */
 export function chebyshev(a: Position, b: Position): number {
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+}
+
+/** Manhattan (taxicab) distance — |dx|+|dy|. Used for movement. */
+export function manhattan(a: Position, b: Position): number {
+  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+}
+
+/**
+ * Build an orthogonal (no-diagonal) path from `start` to `target`.
+ * Moves along X first, then Y. Each step is exactly 1 cell.
+ */
+export function orthogonalPath(start: Position, target: Position): Position[] {
+  const path: Position[] = [{ ...start }];
+  let cx = start.x;
+  let cy = start.y;
+  const sx = target.x > start.x ? 1 : target.x < start.x ? -1 : 0;
+  const sy = target.y > start.y ? 1 : target.y < start.y ? -1 : 0;
+  while (cx !== target.x) {
+    cx += sx;
+    path.push({ x: cx, y: cy });
+  }
+  while (cy !== target.y) {
+    cy += sy;
+    path.push({ x: cx, y: cy });
+  }
+  return path;
 }
 
 /* ──────────────────────────────────────────────

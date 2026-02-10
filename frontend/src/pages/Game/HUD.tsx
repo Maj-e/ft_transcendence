@@ -223,26 +223,8 @@ export function TurnOrder({ players, currentPlayerId }: TurnOrderProps) {
 
   return (
     <div style={{
-      background: THEME.panelBg,
-      border: `1px solid ${THEME.panelBorder}`,
-      borderRadius: 10,
-      padding: 10,
-      width: 220,
-      boxShadow: THEME.panelShadow,
       fontFamily: "'Segoe UI', sans-serif",
     }}>
-      <div style={{
-        fontSize: 10,
-        fontWeight: 700,
-        color: THEME.textSecondary,
-        textTransform: 'uppercase',
-        letterSpacing: 1.2,
-        marginBottom: 6,
-        paddingBottom: 4,
-        borderBottom: `1px solid ${THEME.panelBorder}`,
-      }}>
-        Turn Order
-      </div>
       {alive.map((p) => {
         const isCurrent = p.id === currentPlayerId;
         const def = CLASS_DEFS[p.classType];

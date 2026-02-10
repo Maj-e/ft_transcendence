@@ -1,8 +1,11 @@
+import { useNavigate } from "react-router-dom";
 import "./LoginButton.css";
 
 export default function LoginButton() {
+  const navigate = useNavigate();
+
   const handleLogin = () => {
-    window.location.href = "http://localhost:8080/home";
+    navigate("/home");
   };
 
   return (
