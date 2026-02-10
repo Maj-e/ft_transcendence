@@ -18,6 +18,7 @@ class   TurnManager {
         this.currentIndex = 0;  // Active player index
         this.turnNumber = 1;    // Turn counter
         this.map = map;         // Map is received as a parameter
+        this._lastCombatResult = null; // Stores combat info for response
     }
 
     addPlayer(player) {
@@ -159,29 +160,11 @@ class   TurnManager {
                 return { success: true, message: changeResult.message, weapon: changeResult.weapon };
             
             case "attack":
-                if (!action?.targetId) {
-                    return { success: false, message: 'Target ID required' };
+                const attackResult = this._handleAttack(playerId, action);
+                if (attackResult._endTurn){
+                    break;
                 }
-                const currentPlayer = this.activePlayer
-                if (currentPlayer.hasCommitted) {
-                    return { success: false, message: 'Main action already used this turn' };
-                }
-                //  find target
-                const target = this.players.find(p => p.id === action.targetId);
-                if (!target){
-                    return { success: false, message: 'Target not found' };
-                }
-                //  Cannot attack themselves
-                if (currentPlayer.id === target.id) {
-                    return { success: false, message: 'Cannot attack yourself' };
-                }
-                //  Execute attack
-                const attackSuccess = attackPlayer(currentPlayer, target);
-                if (attackSuccess) {
-                    currentPlayer.hasCommitted = true;
-                    break; // Continue to nextTurn()
-                }
-                return { success: false, message: 'Attack failed' };
+                return attackResult;
             
             case "castSpell":
                 //  TO DO
@@ -196,7 +179,18 @@ class   TurnManager {
 
         }
         this.nextTurn();
-        return { success: true, message: "Turn completed", turn: this.turnNumber };
+        const response = {
+            success: true,
+            message: "Turn completed",
+            turn: this.turnNumber
+        };
+        if (this._lastCombatResult) {
+            response.combat = this._lastCombatResult;
+            response.message = this._lastCombatResult.isDead ? `${this._lastCombatResult.targetName} has been slain!` : "Attack successful!";
+            this._lastCombatResult = null;
+        }
+        
+        return response;
     }
 
 
@@ -204,10 +198,23 @@ class   TurnManager {
     nextTurn() {
         this.activePlayer.hasMoved = false; //  movement flag reset
         this.activePlayer.hasCommitted = false; //  action flag reset
-        this.currentIndex++;
-        if (this.currentIndex >= this.players.length) {
-            this.currentIndex = 0;
-            this.turnNumber++;
+        
+        // Skip dead players
+        let attempts = 0;
+        const maxAttempts = this.players.length;
+        
+        do {
+            this.currentIndex++;
+            if (this.currentIndex >= this.players.length) {
+                this.currentIndex = 0;
+                this.turnNumber++;
+            }
+            attempts++;
+        } while (this.activePlayer.isDead && attempts < maxAttempts);
+        
+        // If all players are dead, game over
+        if (attempts >= maxAttempts && this.activePlayer.isDead) {
+            console.log('Game Over: All players are dead');
         }
     }
 
@@ -227,7 +234,54 @@ class   TurnManager {
                 movement: p.movement,
                 weapon: p.weapon,
                 inventory: p.inventory,
+                isDead: p.isDead,
             })),
+        };
+    }
+
+    // Attack handler
+    _handleAttack(playerId, action) {
+        if (!action?.targetId) {
+            return { success: false, message: 'Target ID required' };
+        }
+        const currentPlayer = this.activePlayer
+        if (currentPlayer.hasCommitted) {
+            return { success: false, message: 'Main action already used this turn' };
+        }
+        //  find target
+        const target = this.players.find(p => p.id === action.targetId);
+        if (!target){
+            return { success: false, message: 'Target not found' };
+        }
+        //  Cannot attack themselves
+        if (currentPlayer.id === target.id) {
+            return { success: false, message: 'Cannot attack yourself' };
+        }
+        //  Execute attack
+        const combatResult = attackPlayer(currentPlayer, target);
+        
+        // If the target is out of range, the attacker doesn't use their action
+        if (!combatResult.hit && combatResult.reason === 'out_of_range') {
+            return {
+                success: false,
+                message: combatResult.message,
+                combat: combatResult
+            };
+        }
+        
+        // If we get here, the attack got executed (hit or miss)
+        currentPlayer.hasCommitted = true;
+        
+        if (combatResult.hit) {
+            this._lastCombatResult = combatResult;
+            return { success: true, _endTurn: true };
+        }
+        
+        // Miss - the attack failed but the action was taken
+        return {
+            success: false,
+            message: combatResult.message,
+            combat: combatResult
         };
     }
 }

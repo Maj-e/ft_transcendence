@@ -37,6 +37,9 @@ export default class BaseClass {
 		// Spells
 		this.spells = [];
 		this.cooldowns = {};
+
+		//	Flag for character death
+		this.isDead = false;
 	}
 
 	//	Modifiers
@@ -109,8 +112,10 @@ export default class BaseClass {
 
 		this.currentHP -= amount;
 
-		if (this.currentHP < 0)
+		if (this.currentHP <= 0) {
 			this.currentHP = 0;
+			this.isDead = true;  // Mark character as dead
+		}
 	}
 
 	heal(amount) {

@@ -10,18 +10,31 @@ import { attack, rollDamage, getDistance} from './mechanics.js'
 */
 export function	attackPlayer(attacker, target) {
 	if (!attacker || !target)
-		return false;
+		return {
+			hit: false,
+			reason: 'Wrong parameters',
+			message: 'No attacker and or no target'
+		};
 	
 	const weapon = attacker.weapon;
 	
 	if (!weapon)
-		return false;
+		return {
+			hit: false,
+			reason: 'Wrong parameters',
+			message: 'Attacker has no weapon'
+		};
 
 	if (!isTargetWithinWeaponRange(attacker, target, weapon))
-		return false;
+		return {
+			hit: false,
+			reason: 'out_of_range',
+			message: 'Target out of weapon range'
+		};
 	
 	if (attack(attacker, target, weapon.attack_skill)) {
 		let damage = rollDamage();
+		const previousHP = target.currentHP;
 		
 		switch (weapon.attack_skill) {
 			case 'melee':
@@ -36,9 +49,30 @@ export function	attackPlayer(attacker, target) {
 		}
 
 		target.takeDamage(damage);
-
+		return {
+			hit: true,
+			attackerId: attacker.id,
+			attackerName: attacker.name,
+			targetId: target.id,
+			targetName: target.name,
+			weapon: attacker.weapon.name,
+			weaponType: attacker.weapon.type,
+			damage: damage,
+			previousHP: previousHP,
+			currentHP: target.currentHP,
+			maxHP: target.maxHP,
+			isDead: target.currentHP <= 0
+		};
 	}
-	return true;
+	return {
+		hit: false,
+		reason: 'miss',
+		message: 'Attack missed',
+		attackerId: attacker.id,
+		attackerName: attacker.name,
+		targetId: target.id,
+		targetName: target.name
+	};
 }
 
 /*

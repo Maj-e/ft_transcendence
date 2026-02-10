@@ -45,6 +45,7 @@ export class BaseClass {
     hasMoved: boolean;
     hasCommitted: boolean;
     bonusActions: number;
+    isDead: boolean;
     
     // Equipment & abilities
     weapon: any;
