@@ -21,8 +21,35 @@
     "name": "Bow",
     "type": "ranged",
     "handedness": "two",
-    "range": 8,
+    "range": 10,
     "attack_skill": "ranged",
     "animation_key": "attack_bow"
+  },
+
+  "dagger": {
+    "name": "Dagger",
+    "type": "ranged",
+    "handedness": "one",
+    "range": 4,
+    "attack_skill": "ranged",
+    "animation_key": "throw"
+  },
+
+  "staff": {
+    "name": "Staff",
+    "type": "melee",
+    "handedness": "two",
+    "range": 1,
+    "attack_skill": "melee",
+    "animation_key": "attack_sword_1h"
+  },
+
+  "two_handed_axe": {
+    "name": "Two-Handed Axe",
+    "type": "melee",
+    "handedness": "two",
+    "range": 1,
+    "attack_skill": "melee",
+    "animation_key": "attack_sword_2h"
   }
 }

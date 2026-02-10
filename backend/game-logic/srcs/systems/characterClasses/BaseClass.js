@@ -3,6 +3,8 @@
 ** Shared atributes and skills across all game classes
 */
 
+import { getWeapon } from '../gameMechanics/weaponSystem.js';
+
 export default class BaseClass {
 	constructor(name) {
 		this._playername = name;
@@ -25,6 +27,9 @@ export default class BaseClass {
 
 		//	Weapons
 		this.weapon = null;
+
+		//	Inventory
+		this.inventory = [];
 
 		// Talents
 		this.talents = [];
@@ -82,6 +87,10 @@ export default class BaseClass {
 
 	get name() { return this._playername ?? "Unknown"; }
 
+	get currentWeapon() {
+		return this.weapon;
+	}
+
 	addTalent(talentId) {
 		this.talents.push(talentId);
 	}
@@ -115,6 +124,22 @@ export default class BaseClass {
 
 		if (this.currentHP > this.maxHP)
 			this.currentHP = this.maxHP;
+	}
+
+	equipWeapon(weaponId) {
+		// Verify weapon is in inventory
+		if (!this.inventory.includes(weaponId)) {
+			return { success: false, message: "Weapon not in inventory" };
+		}
+		
+		// Get weapon data
+		try {
+			const weaponData = getWeapon(weaponId);
+			this.weapon = weaponData;
+			return { success: true, message: "Weapon equipped", weapon: weaponData };
+		} catch (error) {
+			return { success: false, message: error.message };
+		}
 	}
 }
 

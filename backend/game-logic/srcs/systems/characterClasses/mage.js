@@ -1,4 +1,5 @@
 import { BaseClass } from "./BaseClass.js";
+import { getWeapon } from "../gameMechanics/weaponSystem.js";
 
 export class Mage extends BaseClass {
 	constructor(name) {

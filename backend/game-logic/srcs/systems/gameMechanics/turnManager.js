@@ -142,6 +142,21 @@ class   TurnManager {
                 }
                 break;
             
+            case "changeWeapon":
+                // action.weaponId expected
+                const player = this.players.find(p => p.id === playerId);
+                if (!player) {
+                    return { success: false, message: "Player not found" };
+                }
+                
+                const changeResult = player.equipWeapon(action.weaponId);
+                if (!changeResult.success) {
+                    return changeResult;
+                }
+                
+                // Does NOT call nextTurn() - player can still move
+                return { success: true, message: changeResult.message, weapon: changeResult.weapon };
+            
             case "attack":
                 //  TO DO
                 break ;
@@ -183,6 +198,8 @@ class   TurnManager {
                 maxHP: p.maxHP,
                 currentHP: p.currentHP,
                 movement: p.movement,
+                weapon: p.weapon,
+                inventory: p.inventory,
             })),
         };
     }
