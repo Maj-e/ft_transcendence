@@ -21,6 +21,7 @@ export default class BaseClass {
 		this.currentHP = this.maxHP;
 		this.actionPoints = 2;	// Action Points
 		this.magicPoints = 10;	// Magic Points
+		this.hasMoved = false;	// Indicates if the character has moved during their turn
 
 		//	Weapons
 		this.weapon = null;
