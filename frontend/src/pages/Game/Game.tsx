@@ -93,7 +93,7 @@ const WALK_CELL_MS = 200;
  * while keeping OrbitControls rotation centered on the board.
  * ────────────────────────────────────────────── */
 
-function ZoomToMouse() {
+function ZoomToMouse({ controlsRef }: { controlsRef: React.RefObject<any> }) {
   const { camera, gl } = useThree();
   const raycaster = useMemo(() => new THREE.Raycaster(), []);
   const mouse = useMemo(() => new THREE.Vector2(), []);
@@ -102,6 +102,10 @@ function ZoomToMouse() {
   useEffect(() => {
     const canvas = gl.domElement;
     const handler = (e: WheelEvent) => {
+      e.preventDefault();
+      const controls = controlsRef.current;
+      if (!controls) return;
+
       /* Convert mouse to NDC */
       const rect = canvas.getBoundingClientRect();
       mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -109,17 +113,33 @@ function ZoomToMouse() {
       raycaster.setFromCamera(mouse, camera);
 
       /* Intersect ground plane to find where mouse points */
-      const target = new THREE.Vector3();
-      if (raycaster.ray.intersectPlane(plane, target)) {
-        /* Nudge camera position toward the mouse intersection point */
-        const factor = e.deltaY > 0 ? -0.06 : 0.06;
-        camera.position.x += (target.x - camera.position.x) * factor;
-        camera.position.z += (target.z - camera.position.z) * factor;
-      }
+      const intersection = new THREE.Vector3();
+      if (!raycaster.ray.intersectPlane(plane, intersection)) return;
+
+      /* Zoom: scale distance-to-target */
+      const zoomIn = e.deltaY < 0;
+      const zoomFactor = zoomIn ? 0.88 : 1.12;
+
+      const target = controls.target as THREE.Vector3;
+      const dir = new THREE.Vector3().subVectors(camera.position, target);
+      const dist = dir.length();
+      const maxDist = Math.max(40, GRID_SIZE * CELL_SIZE * 2.5);
+      const newDist = THREE.MathUtils.clamp(dist * zoomFactor, 3, maxDist);
+
+      /* Shift OrbitControls target toward mouse intersection */
+      const shiftFactor = zoomIn ? 0.12 : -0.06;
+      target.x += (intersection.x - target.x) * shiftFactor;
+      target.z += (intersection.z - target.z) * shiftFactor;
+
+      /* Reposition camera keeping same direction from new target */
+      dir.normalize().multiplyScalar(newDist);
+      camera.position.copy(target).add(dir);
+
+      controls.update();
     };
-    canvas.addEventListener('wheel', handler, { passive: true });
+    canvas.addEventListener('wheel', handler, { passive: false });
     return () => canvas.removeEventListener('wheel', handler);
-  }, [camera, gl, raycaster, mouse, plane]);
+  }, [camera, gl, raycaster, mouse, plane, controlsRef]);
 
   return null;
 }
@@ -207,6 +227,9 @@ export default function Game() {
 
   /* Per-player animation state map: playerId → PlayerAnim */
   const [playerAnims, setPlayerAnims] = useState<Record<number, PlayerAnim>>({});
+
+  /* Ref to OrbitControls so ZoomToMouse can shift the target */
+  const orbitControlsRef = useRef<any>(null);
 
   /* Click-vs-drag tracking */
   const pointerDown = useRef<{ time: number; x: number; y: number } | null>(null);
@@ -832,13 +855,15 @@ export default function Game() {
         })}
 
         {/* Zoom toward mouse, rotation stays around board center */}
-        <ZoomToMouse />
+        <ZoomToMouse controlsRef={orbitControlsRef} />
         <OrbitControls
+          ref={orbitControlsRef}
           target={[0, 0, 0]}
           maxPolarAngle={Math.PI / 2.2}
           minDistance={3}
           maxDistance={Math.max(40, GRID_SIZE * CELL_SIZE * 2.5)}
           enablePan={false}
+          enableZoom={false}
         />
       </Canvas>
       </CanvasErrorBoundary>

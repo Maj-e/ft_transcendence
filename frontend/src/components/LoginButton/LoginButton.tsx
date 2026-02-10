@@ -5,7 +5,7 @@ export default function LoginButton() {
   const navigate = useNavigate();
 
   const handleLogin = () => {
-    navigate("/home");
+    window.location.href = "/api/auth/login";
   };
 
   return (

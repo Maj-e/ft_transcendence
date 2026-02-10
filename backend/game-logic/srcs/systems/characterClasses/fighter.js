@@ -1,8 +1,8 @@
 import { BaseClass } from "./BaseClass.js";
 
 export	class Fighter extends BaseClass {
-	constructor() {
-		super(); // Calls baseClass constructor
+	constructor(name) {
+		super(name); // Calls baseClass constructor
 
 		// Fighter initial stats
 		this.str = 7;

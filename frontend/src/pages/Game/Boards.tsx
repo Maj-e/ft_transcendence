@@ -1,9 +1,9 @@
 /**
  * Boards.tsx — 3D game board with cell highlighting.
  *
- * Each cell is a flat box rendered in a medieval grass/stone palette.
- * Supports highlighting sets: movement range (green), attack range (red),
- * selected cell (gold), and hovered cell (lighter shade).
+ * Each cell is a flat box rendered in a medieval stone/earth palette with
+ * natural variation (no strict checkerboard). Supports highlighting sets:
+ * movement range (green), attack range (red), selected (gold), hovered.
  */
 
 import React, { useMemo, useState, useCallback } from 'react';
@@ -38,6 +38,30 @@ function posKey(p: Position): string {
 function setFromPositions(arr: Position[]): Set<string> {
   return new Set(arr.map(posKey));
 }
+
+/**
+ * Simple hash-based pseudo-random for deterministic per-cell variation.
+ * Returns a float ∈ [0, 1).
+ */
+function cellHash(x: number, y: number): number {
+  let h = (x * 374761 + y * 668265) & 0x7fffffff;
+  h = ((h >> 16) ^ h) * 0x45d9f3b;
+  h = ((h >> 16) ^ h) * 0x45d9f3b;
+  h = (h >> 16) ^ h;
+  return (h & 0x7fffffff) / 0x80000000;
+}
+
+/** Natural stone tile palette — eight shades mixed pseudo-randomly. */
+const TILE_PALETTE = [
+  '#4a5a3d', // dark mossy stone
+  '#3e5035', // deep forest stone
+  '#465840', // olive stone
+  '#3a4e38', // dark green-grey
+  '#4f5c44', // warm moss
+  '#435438', // middle green stone
+  '#3c4f3a', // cool forest
+  '#505e48', // light moss stone
+];
 
 /* ──────────────────────────────────────────────
  * Component
@@ -78,12 +102,15 @@ export function Board({
         const isMove = moveSet.has(key);
         const isAttack = attackSet.has(key);
 
-        /* Base color: alternating tile pattern. */
-        const checkerboard = (x + y) % 2 === 0;
-        let color = checkerboard ? THEME.cellLight : THEME.cellDark;
+        /* Natural stone tile — random palette pick per cell (deterministic). */
+        const h = cellHash(x, y);
+        const paletteIdx = Math.floor(h * TILE_PALETTE.length);
+        let color = TILE_PALETTE[paletteIdx];
         let emissive = '#000000';
         let emissiveIntensity = 0;
         let opacity = 1;
+        /* Slight height variation for natural look */
+        const heightVariation = (h - 0.5) * 0.02;
 
         if (isSelected) {
           color = THEME.selectedHighlight;
@@ -106,6 +133,7 @@ export function Board({
             y={y}
             cellSize={cellSize}
             cellHeight={cellHeight}
+            heightOffset={heightVariation}
             offset={offset}
             color={color}
             emissive={emissive}
@@ -133,6 +161,7 @@ interface CellProps {
   y: number;
   cellSize: number;
   cellHeight: number;
+  heightOffset: number;
   offset: number;
   color: string;
   emissive: string;
@@ -148,6 +177,7 @@ const Cell = React.memo(function Cell({
   y,
   cellSize,
   cellHeight,
+  heightOffset,
   offset,
   color,
   emissive,
@@ -159,20 +189,21 @@ const Cell = React.memo(function Cell({
 }: CellProps) {
   return (
     <mesh
-      position={[x * cellSize - offset, -0.5, y * cellSize - offset]}
+      position={[x * cellSize - offset, -0.5 + heightOffset, y * cellSize - offset]}
       castShadow
       receiveShadow
       onClick={(e) => { e.stopPropagation(); onClick(); }}
       onPointerOver={(e) => { e.stopPropagation(); onHover(true); }}
       onPointerOut={() => onHover(false)}
     >
-      <boxGeometry args={[cellSize * 0.98, cellHeight, cellSize * 0.98]} />
+      <boxGeometry args={[cellSize * 0.97, cellHeight, cellSize * 0.97]} />
       <meshStandardMaterial
-        color={isHovered ? '#667766' : color}
+        color={isHovered ? '#6a7a6a' : color}
         emissive={emissive}
         emissiveIntensity={isHovered ? emissiveIntensity + 0.2 : emissiveIntensity}
         transparent={opacity < 1}
         opacity={opacity}
+        flatShading
       />
     </mesh>
   );

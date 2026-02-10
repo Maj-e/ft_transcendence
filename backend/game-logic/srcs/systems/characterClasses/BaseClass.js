@@ -3,8 +3,9 @@
 ** Shared atributes and skills across all game classes
 */
 
-export class BaseClass {
-	constructor() {
+export default class BaseClass {
+	constructor(name) {
+		this._playername = name;
 		//	Stats
 		this.str = 5;	// Strength
 		this.dex = 5;	// Dexterity
@@ -20,6 +21,7 @@ export class BaseClass {
 		this.currentHP = this.maxHP;
 		this.actionPoints = 2;	// Action Points
 		this.magicPoints = 10;	// Magic Points
+		this.hasMoved = false;	// Indicates if the character has moved during their turn
 
 		//	Weapons
 		this.weapon = null;
@@ -115,3 +117,5 @@ export class BaseClass {
 			this.currentHP = this.maxHP;
 	}
 }
+
+export { BaseClass };

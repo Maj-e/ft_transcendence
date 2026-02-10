@@ -14,7 +14,7 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { GamePlayer, CharacterClass, Position } from './types';
+import type { GamePlayer, CharacterClass } from './types';
 import { THEME } from './types';
 import { CLASS_DEFS } from './gameData';
 
@@ -195,14 +195,68 @@ function CharacterModel({ classType, isEnemy, animState, onAnimDone }: Character
     return clone;
   }, [scene, isEnemy]);
 
-  /* Attach procedural weapon to right-hand bone */
+  /* Attach procedural weapon to right-hand bone.
+   * KayKit models may use different bone naming conventions, so we
+   * search through several common names. If none found, we fall back
+   * to a manual search for any bone with "hand" + "r"/"right" in the name.
+   */
   useEffect(() => {
-    const bone = clonedScene.getObjectByName('handslot.r');
-    if (!bone) return;
+    const HAND_BONE_NAMES = [
+      'handslot.r',
+      'HandSlot_R',
+      'Hand_R',
+      'mixamorigRightHand',
+      'RightHand',
+      'right_hand',
+      'hand.R',
+      'hand_r',
+      'Bip01_R_Hand',
+      'J_Bip_R_Hand',
+    ];
+
+    let bone: THREE.Object3D | undefined;
+
+    /* Try exact names first */
+    for (const name of HAND_BONE_NAMES) {
+      bone = clonedScene.getObjectByName(name) ?? undefined;
+      if (bone) break;
+    }
+
+    /* Fallback: traverse the entire tree and look for right-hand-ish bone */
+    if (!bone) {
+      clonedScene.traverse((child: THREE.Object3D) => {
+        if (bone) return;
+        const n = child.name.toLowerCase();
+        if (
+          (child as any).isBone &&
+          (n.includes('hand') || n.includes('wrist')) &&
+          (n.includes('r') || n.includes('right'))
+        ) {
+          bone = child;
+        }
+      });
+    }
+
+    /* Last resort: attach to any bone with "arm" + "r" heuristic */
+    if (!bone) {
+      clonedScene.traverse((child: THREE.Object3D) => {
+        if (bone) return;
+        const n = child.name.toLowerCase();
+        if ((child as any).isBone && n.includes('arm') && (n.includes('r') || n.includes('right'))) {
+          bone = child;
+        }
+      });
+    }
+
+    if (!bone) {
+      console.warn(`[PlayerMesh] No hand bone found for ${classType}. Weapon not attached.`);
+      return;
+    }
+
     const weaponGroup = createWeaponGroup(classType);
     weaponGroup.name = '__weapon__';
     bone.add(weaponGroup);
-    return () => { bone.remove(weaponGroup); };
+    return () => { bone!.remove(weaponGroup); };
   }, [clonedScene, classType]);
 
   /* AnimationMixer bound to the cloned scene */

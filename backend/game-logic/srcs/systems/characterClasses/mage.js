@@ -1,8 +1,8 @@
 import { BaseClass } from "./BaseClass.js";
 
 export class Mage extends BaseClass {
-	constructor() {
-		super(); // Calls baseClass constructor
+	constructor(name) {
+		super(name); // Calls baseClass constructor
 
 		// Mage initial stats
 		this.str = 4;
