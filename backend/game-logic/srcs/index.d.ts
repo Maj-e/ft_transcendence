@@ -43,6 +43,8 @@ export class BaseClass {
     actionPoints: number;
     magicPoints: number;
     hasMoved: boolean;
+    hasCommitted: boolean;
+    bonusActions: number;
     
     // Equipment & abilities
     weapon: any;
@@ -104,3 +106,5 @@ export function getWeapon(id: string): any;
 export function getAllWeapons(): Record<string, any>;
 export function getWeaponIds(): string[];
 export function weaponExists(id: string): boolean;
+export function attackPlayer(attacker: BaseClass, target: BaseClass): boolean;
+export function isTargetWithinWeaponRange(attacker: BaseClass, target: BaseClass, weapon: any): boolean;

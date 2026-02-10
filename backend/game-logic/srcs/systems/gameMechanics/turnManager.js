@@ -1,5 +1,6 @@
 import { rolld20, getManhattanDistance } from './mechanics.js'
 import BaseClass from '../characterClasses/BaseClass.js'
+import { attackPlayer } from './combat.js'
 
 /*
 
@@ -76,6 +77,10 @@ class   TurnManager {
             return { success: false, message: "Player not found" };
         }
 
+        if (player.hasCommitted) {
+            return { success: false, message: "Cannot move after using main action" };
+        }
+
         if (player.hasMoved) {
             return { success: false, message: "Already moved this turn" };
         }
@@ -97,11 +102,6 @@ class   TurnManager {
                 success: false, 
                 message: `Too far (distance: ${distance}, max: ${player.movement})` 
             };
-        }
-        
-        // Check action points
-        if (player.actionPoints <= 0) {
-            return { success: false, message: "No action points remaining" };
         }
         
         // Execute the move
@@ -140,6 +140,7 @@ class   TurnManager {
                 if (!moveResult.success) {
                     return moveResult;
                 }
+                // Move successful, continue to nextTurn()
                 break;
             
             case "changeWeapon":
@@ -158,8 +159,29 @@ class   TurnManager {
                 return { success: true, message: changeResult.message, weapon: changeResult.weapon };
             
             case "attack":
-                //  TO DO
-                break ;
+                if (!action?.targetId) {
+                    return { success: false, message: 'Target ID required' };
+                }
+                const currentPlayer = this.activePlayer
+                if (currentPlayer.hasCommitted) {
+                    return { success: false, message: 'Main action already used this turn' };
+                }
+                //  find target
+                const target = this.players.find(p => p.id === action.targetId);
+                if (!target){
+                    return { success: false, message: 'Target not found' };
+                }
+                //  Cannot attack themselves
+                if (currentPlayer.id === target.id) {
+                    return { success: false, message: 'Cannot attack yourself' };
+                }
+                //  Execute attack
+                const attackSuccess = attackPlayer(currentPlayer, target);
+                if (attackSuccess) {
+                    currentPlayer.hasCommitted = true;
+                    break; // Continue to nextTurn()
+                }
+                return { success: false, message: 'Attack failed' };
             
             case "castSpell":
                 //  TO DO
@@ -170,13 +192,14 @@ class   TurnManager {
 
         }
         this.nextTurn();
-        return { success: true, message: "Action executed", turn: this.turnNumber };
+        return { success: true, message: "Turn completed", turn: this.turnNumber };
     }
 
 
     //  Next player's turn
     nextTurn() {
         this.activePlayer.hasMoved = false; //  movement flag reset
+        this.activePlayer.hasCommitted = false; //  action flag reset
         this.currentIndex++;
         if (this.currentIndex >= this.players.length) {
             this.currentIndex = 0;

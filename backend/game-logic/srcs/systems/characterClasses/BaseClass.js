@@ -24,11 +24,8 @@ export default class BaseClass {
 		this.actionPoints = 2;	// Action Points
 		this.magicPoints = 10;	// Magic Points
 		this.hasMoved = false;	// Indicates if the character has moved during their turn
-
-		//	Weapons
-		this.weapon = null;
-
-		//	Inventory
+		this.hasCommitted = false;	// Indicates if the character has used their main action (attack/spell)
+		this.bonusActions = 0;	// Number of bonus actions available from talents
 		this.inventory = [];
 
 		// Talents
