@@ -28,8 +28,4 @@ export class GameController {
     };
   }
 
-  // @Post('move')
-  // move(@Body() body: {x: number; y: number }) {
-  //   return this.game.move(body.x, body.y);
-  // }
 }
