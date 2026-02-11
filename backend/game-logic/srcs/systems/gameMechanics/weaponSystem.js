@@ -11,14 +11,20 @@ import path from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Resolve data path from package root (backend/game-logic/data/weapons.json)
+// Resolve weapons.json from package root (data/weapons.json)
 // Navigate from srcs/systems/gameMechanics up to package root, then to data
 const weaponsPath = path.resolve(__dirname, '..', '..', '..', 'data', 'weapons.json');
 
 let weapons;
 try {
-    weapons = JSON.parse(readFileSync(weaponsPath, 'utf8'));
+    const weaponsData = readFileSync(weaponsPath, 'utf8');
+    weapons = JSON.parse(weaponsData);
 } catch (error) {
+    if (error.code === 'ENOENT') {
+        throw new Error(`Weapons data file not found at ${weaponsPath}`);
+    } else if (error instanceof SyntaxError) {
+        throw new Error(`Invalid JSON in weapons data file at ${weaponsPath}: ${error.message}`);
+    }
     throw new Error(`Failed to load weapons data from ${weaponsPath}: ${error.message}`);
 }
 
