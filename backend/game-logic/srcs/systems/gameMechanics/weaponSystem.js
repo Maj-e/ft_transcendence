@@ -11,9 +11,16 @@ import path from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Load weapons data automatically when module is imported
-const weaponsPath = path.join(__dirname, '../../../data/weapons.json');
-const weapons = JSON.parse(readFileSync(weaponsPath, 'utf8'));
+// Resolve data path from package root (backend/game-logic/data/weapons.json)
+// Navigate from srcs/systems/gameMechanics up to package root, then to data
+const weaponsPath = path.resolve(__dirname, '..', '..', '..', 'data', 'weapons.json');
+
+let weapons;
+try {
+    weapons = JSON.parse(readFileSync(weaponsPath, 'utf8'));
+} catch (error) {
+    throw new Error(`Failed to load weapons data from ${weaponsPath}: ${error.message}`);
+}
 
 /*
 **	Retrieves a weapon object by ID
