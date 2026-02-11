@@ -244,7 +244,7 @@ class   TurnManager {
         if (!action?.targetId) {
             return { success: false, message: 'Target ID required' };
         }
-        const currentPlayer = this.activePlayer
+        const currentPlayer = this.activePlayer;
         if (currentPlayer.hasCommitted) {
             return { success: false, message: 'Main action already used this turn' };
         }
