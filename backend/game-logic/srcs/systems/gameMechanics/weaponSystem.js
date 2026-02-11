@@ -1,38 +1,48 @@
-let weapons = {};
-
 /*
-**	Loader temporal para desarrollo
+**	Weapon System - Node.js version
+**	Loads weapons data from JSON file and provides access functions
 */
-export async function loadWeapons() {
-	const response = await fetch("/data/weapons.json");
-	weapons = await response.json();
-}
+
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import path from 'path';
+
+// Get current file path (ESM equivalent of __dirname)
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Load weapons data automatically when module is imported
+const weaponsPath = path.join(__dirname, '../../../data/weapons.json');
+const weapons = JSON.parse(readFileSync(weaponsPath, 'utf8'));
 
 /*
-**	retrieves the requested weapon object from the weapons list
-**	and returns it
+**	Retrieves a weapon object by ID
+**	Throws error if weapon doesn't exist
 */
 export function getWeapon(id) {
-    if (!Object.prototype.hasOwnProperty.call(weapons, id)) {
+    if (!weapons[id]) {
         throw new Error(`Weapon with id "${id}" does not exist in weapons registry.`);
     }
     return weapons[id];
 }
 
+/*
+**	Returns all available weapons
+*/
+export function getAllWeapons() {
+    return weapons;
+}
 
 /*
-** Para node usar este loader
+**	Returns array of weapon IDs
 */
+export function getWeaponIds() {
+    return Object.keys(weapons);
+}
 
-// import fs from "fs";
-// import path from "path";
-// import { fileURLToPath } from "url";
-
-// const __filename = fileURLToPath(import.meta.url);
-// const __dirname = path.dirname(__filename);
-
-// export function loadWeapons() {
-// 	const weaponsPath = path.join(__dirname, "../../../data/weapons.json");
-// 	const raw = fs.readFileSync(weaponsPath, "utf8");
-// 	weapons = JSON.parse(raw);
-// }
+/*
+**	Checks if a weapon ID exists
+*/
+export function weaponExists(id) {
+    return !!weapons[id];
+}
