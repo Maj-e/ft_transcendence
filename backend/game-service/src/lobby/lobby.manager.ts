@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { Lobby } from "./lobby.entity";
 import { GameInstance } from "../game/game.instance";
 import { randomUUID } from "crypto";
+import { LobbyPlayer } from "./lobby.types";
 
 @Injectable()
 export class LobbyManager {
@@ -19,7 +20,7 @@ export class LobbyManager {
         return [...this.lobbies.values()].map(l => l.serialize());
     }
 
-    joinLobby(lobbyId: string, player) {
+    joinLobby(lobbyId: string, player: LobbyPlayer) {
         const lobby = this.lobbies.get(lobbyId);
         if (!lobby) throw new Error("Lobby not found");
 
@@ -27,18 +28,31 @@ export class LobbyManager {
         return lobby.serialize();
     }
 
+    selectCharacter(lobbyId: string, playerId: string, characterId: string) {
+        const lobby = this.lobbies.get(lobbyId);
+        if (!lobby) throw new Error("Lobby not found");
+
+        lobby.ensureJoinable();
+
+        lobby.selectCharacter(playerId, characterId);
+        return lobby.serialize();
+    }
+
     setReady(lobbyId: string, playerId: string, ready: boolean) {
         const lobby = this.lobbies.get(lobbyId);
         if (!lobby) throw new Error("Lobby not found");
 
+        lobby.ensureJoinable();
         lobby.setReady(playerId, ready);
         return lobby.serialize();
     }
 
-    startGame(lobbyId: string, players) {
+    startGame(lobbyId: string) {
         const lobby = this.lobbies.get(lobbyId);
         if (!lobby) throw new Error("Lobby not found");
         if (!lobby.canStart()) throw new Error("Players not ready");
+
+        const players = [...lobby.players.values()];
 
         const gameId = randomUUID();
         const game = new GameInstance(gameId, players);

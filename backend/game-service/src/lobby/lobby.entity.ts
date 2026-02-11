@@ -10,11 +10,25 @@ export class Lobby {
         this.id = id;
     }
 
+    ensureJoinable() {
+        if (this.status !== "waiting")
+            throw new Error("Lobby already started");
+    }
+
     addPlayer(player: LobbyPlayer) {
+        this.ensureJoinable();
+
         if (this.players.size >= this.maxPlayers)
             throw new Error("Lobby full");
 
         this.players.set(player.id, player);
+    }
+
+    selectCharacter(playerId: string, characterId: string) {
+        const player = this.players.get(playerId);
+        if (!player) throw new Error("Player not found");
+
+        player.selectedCharacterId = characterId;
     }
 
     removePlayer(playerId: string) {
@@ -26,10 +40,13 @@ export class Lobby {
         if (!p) throw new Error("Player not found");
         p.ready = ready;
     }
-
+    
     canStart() {
         if (this.players.size < 2) return false;
-        return [...this.players.values()].every(p => p.ready);
+
+        return [...this.players.values()].every(
+            p => p.ready && p.selectedCharacterId
+        );
     }
 
     serialize() {
@@ -39,5 +56,9 @@ export class Lobby {
             players: [...this.players.values()],
             count: this.players.size,
         };
+    }
+
+    finish() {
+        this.status = "finished";
     }
 }

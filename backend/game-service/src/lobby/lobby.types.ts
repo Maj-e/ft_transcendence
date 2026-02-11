@@ -6,6 +6,6 @@ export type LobbyStatus =
 export interface LobbyPlayer {
     id: string;
     name: string;
-    characterId?: string;
     ready: boolean;
+    selectedCharacterId?: string;
 }

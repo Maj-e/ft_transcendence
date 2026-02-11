@@ -25,13 +25,19 @@ export class LobbyController {
         });
     }
 
+    @Post("select-character")
+    selectCharacter(
+        @Body() body: { lobbyId: string; playerId: string; characterId: string }) {
+        return this.lobby.selectCharacter(body.lobbyId, body.playerId, body.characterId);
+    }
+
     @Post("ready")
     ready(@Body() body: { lobbyId: string; playerId: string; ready: boolean }) {
         return this.lobby.setReady(body.lobbyId, body.playerId, body.ready);
     }
 
     @Post("start")
-    start(@Body() body: { lobbyId: string; players: any[] }) {
-        return this.lobby.startGame(body.lobbyId, body.players);
+    start(@Body() body: { lobbyId: string }) {
+        return this.lobby.startGame(body.lobbyId);
     }
 }
