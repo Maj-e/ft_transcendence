@@ -1,5 +1,4 @@
 import { BaseClass } from "./BaseClass.js";
-import { getWeapon } from "../gameMechanics/weaponSystem.js";
 
 export class Barbarian extends BaseClass {
 	constructor(name) {
