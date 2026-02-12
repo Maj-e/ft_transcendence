@@ -1,13 +1,17 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Inject } from "@nestjs/common";
 import { Lobby } from "./lobby.entity";
 import { GameInstance } from "../game/game.instance";
 import { randomUUID } from "crypto";
 import { LobbyPlayer } from "./lobby.types";
+import { GameService } from "../game/game.service";
 
 @Injectable()
 export class LobbyManager {
     private lobbies = new Map<string, Lobby>();
-    private games = new Map<string, GameInstance>();
+
+    constructor(
+        @Inject(GameService) private gameService: GameService
+    ) {}
 
     createLobby() {
         const id = randomUUID();
@@ -57,13 +61,14 @@ export class LobbyManager {
         const gameId = randomUUID();
         const game = new GameInstance(gameId, players);
 
-        this.games.set(gameId, game);
+        // Register the game in GameService
+        this.gameService.registerGame(gameId, game);
         lobby.status = "in-game";
 
-        return { gameId };
+        return { gameId, players: players.map(p => ({ id: p.id, name: p.name })) };
     }
 
     getGame(gameId: string) {
-        return this.games.get(gameId);
+        return this.gameService.getGame(gameId);
     }
 }
