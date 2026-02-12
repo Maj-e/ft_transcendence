@@ -4,13 +4,15 @@ import { GameInstance } from "../game/game.instance";
 import { randomUUID } from "crypto";
 import { LobbyPlayer } from "./lobby.types";
 import { GameService } from "../game/game.service";
+import { CharacterService } from "../character/character.service";
 
 @Injectable()
 export class LobbyManager {
     private lobbies = new Map<string, Lobby>();
 
     constructor(
-        @Inject(GameService) private gameService: GameService
+        @Inject(GameService) private gameService: GameService,
+        @Inject(CharacterService) private characterService: CharacterService
     ) {}
 
     createLobby() {
@@ -24,6 +26,14 @@ export class LobbyManager {
         return [...this.lobbies.values()].map(l => l.serialize());
     }
 
+    // // Validar que el personaje existe antes de unirse
+    // async joinLobby(lobbyId: string, player: LobbyPlayer) {
+    //     // Opcional: validar que el characterId existe en BD
+    //     if (player.selectedCharacterId) {
+    //         const char = await this.characterService.findOne(player.selectedCharacterId);
+    //         if (!char) throw new Error('Character not found');
+    //     }
+    
     joinLobby(lobbyId: string, player: LobbyPlayer) {
         const lobby = this.lobbies.get(lobbyId);
         if (!lobby) throw new Error("Lobby not found");

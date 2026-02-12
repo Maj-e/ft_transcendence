@@ -1,0 +1,52 @@
+import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
+
+@Entity('characters')
+export class CharacterEntity {
+  @PrimaryGeneratedColumn()
+  id: number;
+
+  @Column()
+  name: string;
+
+  @Column()
+  className: string;
+
+  @Column()
+  str: number;
+
+  @Column()
+  dex: number;
+
+  @Column()
+  int: number;
+
+  @Column()
+  con: number;
+
+  @Column()
+  melee: number;
+
+  @Column()
+  ranged: number;
+
+  @Column()
+  magic: number;
+
+  @Column()
+  maxHP: number;
+
+  @Column()
+  currentHP: number;
+
+  @Column()
+  magicPoints: number;
+
+  @Column('simple-array')
+  talents: string[];
+
+  @Column('simple-array', { nullable: true })
+  inventory: string[];
+
+    @Column('simple-array', { nullable: true })
+  spells: string[];
+}

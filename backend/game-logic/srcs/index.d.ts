@@ -102,6 +102,9 @@ export class Ranger extends BaseClass {
 
 export const map: number[][];
 
+// Talent System
+export function applyTalents(character: BaseClass): void;
+
 // Weapon System
 export function getWeapon(id: string): any;
 export function getAllWeapons(): Record<string, any>;

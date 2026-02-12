@@ -9,4 +9,5 @@ export { Rogue } from './systems/characterClasses/rogue.js';
 export { Ranger } from './systems/characterClasses/ranger.js';
 export { map } from '../maps/empty_map.js';
 export { getWeapon, getAllWeapons, getWeaponIds, weaponExists } from './systems/gameMechanics/weaponSystem.js';
+export { applyTalents } from './systems/gameMechanics/talentEngine';
 // ... etc

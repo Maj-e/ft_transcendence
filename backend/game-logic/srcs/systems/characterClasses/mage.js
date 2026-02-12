@@ -4,6 +4,8 @@ export class Mage extends BaseClass {
 	constructor(name) {
 		super(name); // Calls baseClass constructor
 
+		this.className = "mage";
+
 		// Mage initial stats
 		this.str = 4;
 		this.dex = 5;

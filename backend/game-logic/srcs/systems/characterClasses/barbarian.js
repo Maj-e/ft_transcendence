@@ -4,6 +4,8 @@ export class Barbarian extends BaseClass {
 	constructor(name) {
 		super(name); // Calls baseClass constructor
 
+		this.className = "barbarian";
+		
 		// Barbarian initial stats
 		this.str = 8;
 		this.dex = 5;

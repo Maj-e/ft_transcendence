@@ -5,6 +5,8 @@ export	class Rogue extends BaseClass {
 	constructor(name) {
 		super(name); // Calls baseClass constructor
 
+		this.className = "rogue";
+
 		// Rogue initial stats
 		this.str = 5;
 		this.dex = 8;

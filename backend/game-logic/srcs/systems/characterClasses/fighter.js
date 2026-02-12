@@ -4,6 +4,8 @@ export	class Fighter extends BaseClass {
 	constructor(name) {
 		super(name); // Calls baseClass constructor
 
+		this.className = "fighter";
+		
 		// Fighter initial stats
 		this.str = 7;
 		this.dex = 5;

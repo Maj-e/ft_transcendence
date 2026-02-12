@@ -2,6 +2,7 @@
   "fighter": [
     {
       "id": "fighter_power_strike",
+      "class": "fighter",
       "name": "Power Strike",
       "type": "passive",
       "cost": 2,
@@ -10,6 +11,7 @@
     },
     {
       "id": "fighter_defender",
+      "class": "fighter",
       "name": "Defender",
       "type": "passive",
       "cost": 3,
@@ -18,6 +20,7 @@
     },
     {
       "id": "fighter_toughness",
+      "class": "fighter",
       "name": "Toughness",
       "type": "passive",
       "cost": 2,
@@ -28,6 +31,7 @@
   "mage": [
     {
       "id": "mage_spell_focus",
+      "class": "mage",
       "name": "Spell Focus",
       "type": "passive",
       "cost": 2,
@@ -36,6 +40,7 @@
     },
     {
       "id": "mage_mana_boost",
+      "class": "mage",
       "name": "Mana Boost",
       "type": "passive",
       "cost": 3,
@@ -44,6 +49,7 @@
     },
     {
       "id": "mage_arcane_resistance",
+      "class": "mage",
       "name": "Arcane Resistance",
       "type": "passive",
       "cost": 2,
@@ -54,6 +60,7 @@
   "rogue": [
     {
       "id": "rogue_backstab",
+      "class": "rogue",
       "name": "Backstab",
       "type": "passive",
       "cost": 2,
@@ -62,6 +69,7 @@
     },
     {
       "id": "rogue_evasion",
+      "class": "rogue",
       "name": "Evasion",
       "type": "passive",
       "cost": 3,
@@ -70,6 +78,7 @@
     },
     {
       "id": "rogue_agility",
+      "class": "rogue",
       "name": "Agility",
       "type": "passive",
       "cost": 2,
@@ -80,6 +89,7 @@
   "ranger": [
     {
       "id": "ranger_marksman",
+      "class": "ranger",
       "name": "Marksman",
       "type": "passive",
       "cost": 2,
@@ -88,6 +98,7 @@
     },
     {
       "id": "ranger_scout",
+      "class": "ranger",
       "name": "Scout",
       "type": "passive",
       "cost": 3,
@@ -96,6 +107,7 @@
     },
     {
       "id": "ranger_hardiness",
+      "class": "ranger",
       "name": "Hardiness",
       "type": "passive",
       "cost": 2,
@@ -106,6 +118,7 @@
   "barbarian": [
     {
       "id": "barbarian_rage",
+      "class": "barbarian",
       "name": "Rage",
       "type": "passive",
       "cost": 2,
@@ -114,6 +127,7 @@
     },
     {
       "id": "barbarian_toughness",
+      "class": "barbarian",
       "name": "Toughness",
       "type": "passive",
       "cost": 3,
@@ -122,6 +136,7 @@
     },
     {
       "id": "barbarian_resilience",
+      "class": "barbarian",
       "name": "Resilience",
       "type": "passive",
       "cost": 2,
