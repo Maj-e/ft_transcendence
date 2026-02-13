@@ -1,8 +1,10 @@
 import "./Landing.css";
+import { useNavigate } from "react-router-dom";
 import LoginButton from "../../components/LoginButton/LoginButton";
 
 export default function Landing() {
   console.log("Rendering Landing page");
+  const navigate = useNavigate();
 
   return (
     <div className="landing-container">
@@ -46,6 +48,25 @@ export default function Landing() {
           <LoginButton />
         </div>
       </div>
+
+      {/* Dev mode button */}
+      <button
+        onClick={() => navigate("/game")}
+        style={{
+          position: "fixed",
+          bottom: "15px",
+          right: "15px",
+          background: "transparent",
+          border: "1px solid rgba(255,255,255,0.3)",
+          color: "rgba(255,255,255,0.5)",
+          padding: "5px 10px",
+          fontSize: "12px",
+          cursor: "pointer",
+          borderRadius: "4px",
+        }}
+      >
+        dev mode
+      </button>
     </div>
   );
 }

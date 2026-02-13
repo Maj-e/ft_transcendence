@@ -2,7 +2,7 @@ import "./LoginButton.css";
 
 export default function LoginButton() {
   const handleLogin = () => {
-    window.location.href = "http://localhost:8080/home";
+    window.location.href = "/api/auth/login";
   };
 
   return (

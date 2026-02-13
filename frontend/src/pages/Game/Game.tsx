@@ -1,259 +1,737 @@
-import { computePath } from "./Actions";
+/**
+ * Game.tsx — Main game orchestrator.
+ *
+ * Phase flow:  nameEntry → classSelect → playing → gameOver
+ *
+ * Manages:
+ *  • GameEngine instance
+ *  • Per-player animation states (idle/walk/attack/hit/death)
+ *  • Cell-by-cell walk lerp
+ *  • Click-vs-drag detection (short click = action, long/drag = orbit camera)
+ *  • Manual player selection (click your character to select, NOT auto-select)
+ *  • Attack options popup on clicking an enemy
+ */
 
-import { Player, PlayerMesh } from "./Player";
-import { handleStart as handleStartExternal } from "./Start";
+import { Canvas } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 
+/* Audio is managed globally by audioManager in App.tsx */
 
+/* Game modules */
+import type {
+  Position,
+  CharacterClass,
+  GamePlayer,
+  GameState,
+  GamePhase,
+  AttackResult,
+} from './types';
+import { THEME, DEFAULT_GRID_SIZE, getMeleeAttack, getRangedAttack, getMagicAttack } from './types';
+import type { AnimState } from './PlayerMesh';
+import { chebyshev } from './Actions';
 
-// (No helper visual components required for square-only mode)
+import { GameEngine } from './GameEngine';
+import { Board } from './Boards';
+import { PlayerMesh } from './PlayerMesh';
+import ClassSelect from './ClassSelect';
+import PanelPlayer from './PanelPlayer';
+import ActionPanel from './ActionPanel';
+import CombatLog from './CombatLog';
+import { TurnBanner, ActionBar, TurnOrder } from './HUD';
 
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
-import { useState, useMemo, useEffect, useRef } from "react";
-import { Board, SquareCellId, CellId } from "./Boards";
+/* ──────────────────────────────────────────────
+ * Constants
+ * ────────────────────────────────────────────── */
 
+const GRID_SIZE = DEFAULT_GRID_SIZE;
+const CELL_SIZE = 1;
+const FOV = 50;
+const NUM_ENEMIES = 3;
+const AI_DELAY_MS = 400;
+/** Max pointer down duration (ms) to count as a "click" vs "drag". */
+const CLICK_THRESHOLD_MS = 200;
+/** Max pointer movement (px) to count as a "click" vs "drag". */
+const CLICK_THRESHOLD_PX = 6;
+/** Time per cell during walk animation (ms). */
+const WALK_CELL_MS = 200;
 
-type PlayerNameFormProps = { onSubmit: (name: string) => void };
+/* ──────────────────────────────────────────────
+ * Grid ↔ World conversion
+ * ────────────────────────────────────────────── */
 
-function PlayerNameForm({ onSubmit }: PlayerNameFormProps) {
-  const [inputValue, setInputValue] = useState("");
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (inputValue.trim()) onSubmit(inputValue.trim());
-  };
-  return (
-    <form onSubmit={handleSubmit} style={{ background: "white", padding: 32, borderRadius: 12, boxShadow: "0 0 16px #ccc", display: "flex", flexDirection: "column", alignItems: "center" }}>
-      <h2 style={{ marginBottom: 16 }}>¡Bienvenido al juego!</h2>
-      <label htmlFor="playerName" style={{ marginBottom: 8 }}>Introduce tu nombre de jugador:</label>
-      <input
-        id="playerName"
-        type="text"
-        value={inputValue}
-        onChange={e => setInputValue(e.target.value)}
-        style={{ padding: 8, fontSize: 18, borderRadius: 6, border: "1px solid #aaa", marginBottom: 16, width: 220 }}
-        autoFocus
-      />
-      <button type="submit" style={{ padding: "8px 24px", fontSize: 18, borderRadius: 6, background: "#b00", color: "white", border: "none" }}>
-        Entrar
-      </button>
-    </form>
-  );
+function gridToWorld(pos: Position): { x: number; z: number } {
+  const offset = (GRID_SIZE * CELL_SIZE) / 2 - CELL_SIZE / 2;
+  return { x: pos.x * CELL_SIZE - offset, z: pos.y * CELL_SIZE - offset };
 }
 
-export default function Game() {
-  const [playerName, setPlayerName] = useState("");
-  const [selectedCell, setSelectedCell] = useState<CellId | null>(null);
-  const [player, setPlayer] = useState<Player | null>(null);
-  const [playerSelected, setPlayerSelected] = useState(false);
-  // Centralized grid parameters
-  const gridSize = 13;
-  const cellSize = 1;
+function angleBetween(from: Position, to: Position): number {
+  return Math.atan2(to.x - from.x, to.y - from.y);
+}
 
-  // Compute camera position so the full board fits in view using FOV and aspect
-  const fov = 50; // degrees
-  const [cameraPos, setCameraPos] = useState<[number, number, number]>(() => [0, 10, 20]);
-  useEffect(() => {
-    function computeAndSet() {
-      const boardSize = gridSize * cellSize;
-      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-      const fovRad = (fov * Math.PI) / 180;
-      // Use only the horizontal fit (side facing the camera) so we don't push the camera
-      // too far back. This treats the board width as the relevant dimension.
-      const fovHRad = 2 * Math.atan(Math.tan(fovRad / 2) * aspect);
-      const dH = (boardSize / 2) / Math.tan(fovHRad / 2);
-      // Reduce margin slightly so the camera is closer and the board appears larger
-      const dRequired = dH * 0.90; // slightly less than exact fit
-      // Place camera a bit above and slightly behind that required distance (closer than before)
-      const y = Math.max(3, dRequired * 0.4);
-      const z = Math.max(7, dRequired * 0.95);
-      setCameraPos([0, y, z]);
-    }
-    computeAndSet();
-    window.addEventListener('resize', computeAndSet);
-    return () => window.removeEventListener('resize', computeAndSet);
-  }, [gridSize, cellSize]);
+/* ──────────────────────────────────────────────
+ * Name entry form
+ * ────────────────────────────────────────────── */
 
-  // Permite deseleccionar si se hace click sobre la ya seleccionada
-  function isSquareCellId(cell: any): cell is SquareCellId {
-    return cell && typeof cell === "object" && "x" in cell && "y" in cell;
-  }
-
-  const handleCellClick = (cell: SquareCellId) => {
-    // ¿Está seleccionada la casilla del jugador?
-    console.log('[handleCellClick] cell:', cell, 'player:', player, 'playerSelected:', playerSelected);
-    let isPlayerCell = false;
-    if (player) {
-      if (player.type === "square" && isSquareCellId(cell) && cell.x === player.cellX && cell.y === player.cellY) {
-        isPlayerCell = true;
-      }
-    }
-    if (playerSelected && player && !isPlayerCell) {
-      // iniciar movimiento animado hacia la nueva casilla
-      if (!player) return;
-      if (!isSquareCellId(cell)) return;
-      if ((player.cellX === cell.x && player.cellY === cell.y) || movingRef.current) {
-        // ya en la misma casilla o ya moviéndose
-        return;
-      }
-      console.log('[handleCellClick] Starting animated move to', cell);
-      const start = { x: player.cellX, y: player.cellY } as SquareCellId;
-      const path = computePath(start, cell, gridSize);
-      if (path.length <= 1) {
-        setPlayerSelected(false);
-        setSelectedCell(null);
-        return;
-      }
-      // Lock movement immediately to avoid races from rapid clicks
-      movingRef.current = true;
-      setAnimatedPos(cellToWorld(start));
-      setMovingPath(path);
-      setPlayerSelected(false);
-      setSelectedCell(null);
-    } else if (isPlayerCell) {
-      // Si ya estaba seleccionado, unclick para deseleccionar
-      if (playerSelected) {
-        console.log('[handleCellClick] Player cell clicked again -> deselect');
-        setPlayerSelected(false);
-        setSelectedCell(null);
-      } else {
-        console.log('[handleCellClick] Player cell selected, enabling movement');
-        setPlayerSelected(true);
-        setSelectedCell(cell);
-      }
-    } else {
-      setPlayerSelected(false);
-      setSelectedCell(cell);
-    }
+function PlayerNameForm({ onSubmit }: { onSubmit: (name: string) => void }) {
+  const [value, setValue] = useState('');
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (value.trim()) onSubmit(value.trim());
   };
-
-  // Animation state for path movement
-  const [movingPath, setMovingPath] = useState<SquareCellId[] | null>(null);
-  const [animatedPos, setAnimatedPos] = useState<[number, number] | null>(null);
-  const movingRef = useRef<boolean>(false);
-  const rafRef = useRef<number | null>(null);
-
-  // helper: convert cell indices to world coords [x, z]
-  function cellToWorld(cell: SquareCellId): [number, number] {
-    const offset = (gridSize * cellSize) / 2 - cellSize / 2;
-    return [cell.x * cellSize - offset, cell.y * cellSize - offset];
-  }
-
-  // Drive the animation when movingPath is set
-  useEffect(() => {
-    console.log('[movement effect] entering effect, movingPath=', movingPath, 'player=', player);
-    if (!movingPath || movingPath.length <= 1) {
-      movingRef.current = false;
-      setAnimatedPos(null);
-      console.log('[movement effect] nothing to do, exiting');
-      return;
-    }
-    movingRef.current = true;
-    const stepMs = 180; // ms per cell
-    let baseTime: number | null = null;
-
-    function frame(now: number) {
-      if (baseTime === null) baseTime = now;
-      if (!movingPath) {
-        console.log('[movement frame] movingPath became null, cancelling');
-        movingRef.current = false;
-        if (rafRef.current) cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-        return;
-      }
-      const elapsed = now - (baseTime as number);
-      const totalSteps = movingPath.length - 1;
-      const totalDuration = totalSteps * stepMs;
-      // debug
-      //console.log('[movement frame] elapsed', elapsed, 'totalDuration', totalDuration);
-      if (elapsed >= totalDuration) {
-        // finish: set player to final cell
-        const last = movingPath[movingPath.length - 1];
-        console.log('[movement frame] finishing movement at', last);
-        setPlayer((prev) => prev ? { ...prev, cellX: last.x, cellY: last.y } : prev);
-        setAnimatedPos(cellToWorld(last));
-        setMovingPath(null);
-        movingRef.current = false;
-        if (rafRef.current) cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-        return;
-      }
-      const stepIndex = Math.floor(elapsed / stepMs);
-      const t = (elapsed - stepIndex * stepMs) / stepMs;
-      if (stepIndex < 0 || stepIndex + 1 >= movingPath.length) {
-        console.warn('[movement frame] stepIndex out of range', { stepIndex, movingPathLength: movingPath.length, elapsed, totalDuration, baseTime });
-        // Safely finish movement to last cell
-        const lastSafe = movingPath[movingPath.length - 1];
-        setPlayer((prev) => prev ? { ...prev, cellX: lastSafe.x, cellY: lastSafe.y } : prev);
-        setAnimatedPos(cellToWorld(lastSafe));
-        setMovingPath(null);
-        movingRef.current = false;
-        if (rafRef.current) cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-        return;
-      }
-      const a = movingPath[stepIndex];
-      const b = movingPath[stepIndex + 1];
-      if (!a || !b) {
-        console.warn('[movement frame] missing a/b', { stepIndex, a, b, movingPath });
-        // defensive fallback: cancel animation
-        setMovingPath(null);
-        movingRef.current = false;
-        if (rafRef.current) cancelAnimationFrame(rafRef.current);
-        rafRef.current = null;
-        return;
-      }
-      const wa = cellToWorld(a);
-      const wb = cellToWorld(b);
-      const ix = wa[0] * (1 - t) + wb[0] * t;
-      const iz = wa[1] * (1 - t) + wb[1] * t;
-      // debug occasionally
-      if (stepIndex % 3 === 0) console.log('[movement frame] step', stepIndex, 't', t.toFixed(2), 'a', a, 'b', b);
-      setAnimatedPos([ix, iz]);
-      // When crossing the integer boundary, update logical player cell so other logic sees position
-      if (t > 0.5) {
-        // optimistic update to midway cell
-        setPlayer((prev) => prev ? { ...prev, cellX: b.x, cellY: b.y } : prev);
-      } else {
-        setPlayer((prev) => prev ? { ...prev, cellX: a.x, cellY: a.y } : prev);
-      }
-      rafRef.current = requestAnimationFrame(frame);
-    }
-
-    rafRef.current = requestAnimationFrame(frame);
-    return () => {
-      console.log('[movement effect] cleanup: cancelling RAF and clearing movingRef');
-      movingRef.current = false;
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      rafRef.current = null;
-    };
-  }, [movingPath]);
-
-
-  const handleStart = (name: string) => {
-    const result = handleStartExternal(name, gridSize);
-    setPlayerName(result.playerName);
-    setSelectedCell(result.selectedCell);
-    setPlayer(result.player);
-  };
-
   return (
-    <div style={{ width: "100vw", height: "100vh", backgroundColor: "blue", display: "flex", justifyContent: "center", alignItems: "center" }}>
-      <div style={{ width: 800, height: 500, border: "2px solid #222", borderRadius: 10, background: "#eee", boxShadow: "0 0 10px #aaa", display: "flex", justifyContent: "center", alignItems: "center" }}>
-        {!playerName ? (
-          <PlayerNameForm onSubmit={handleStart} />
-        ) : (
-          <Canvas camera={{ position: cameraPos, fov }} shadows style={{ background: '#cce6ff' }} onPointerMissed={() => { setPlayerSelected(false); setSelectedCell(null); }}>
-            <ambientLight intensity={0.7} />
-            <directionalLight position={[10, 20, 10]} intensity={1.2} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
-            <>
-              <Board size={gridSize} cellSize={cellSize} selectedCell={selectedCell as SquareCellId | null} onCellClick={handleCellClick} />
-              {player && <PlayerMesh player={player} size={gridSize} cellSize={cellSize} animatedPos={animatedPos} />}
-            </>
-            <OrbitControls target={[0, 0, 0]} maxPolarAngle={Math.PI / 2.2} minDistance={2} maxDistance={Math.max(60, gridSize * cellSize * 3)} /*zoomToCursor={true}*/ />
-          </Canvas>
-        )}
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: THEME.bgGradient, fontFamily: "'Segoe UI', sans-serif" }}>
+      <form onSubmit={handleSubmit} style={{ background: THEME.panelBg, border: `1px solid ${THEME.panelBorder}`, borderRadius: 14, padding: '40px 48px', boxShadow: THEME.panelShadow, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+        <h1 style={{ color: THEME.gold, fontSize: 28, fontWeight: 700, margin: 0, letterSpacing: 2 }}>⚔ Arena of Legends</h1>
+        <p style={{ color: THEME.textSecondary, fontSize: 13, margin: 0 }}>Enter your name, hero.</p>
+        <input type="text" value={value} onChange={(e) => setValue(e.target.value)} placeholder="Your name..." autoFocus style={{ padding: '10px 16px', fontSize: 16, borderRadius: 8, border: `1px solid ${THEME.panelBorder}`, background: 'rgba(0,0,0,0.3)', color: THEME.parchment, width: 240, outline: 'none', textAlign: 'center' }} />
+        <button type="submit" disabled={!value.trim()} style={{ padding: '10px 36px', background: value.trim() ? `linear-gradient(135deg, ${THEME.gold}, ${THEME.goldLight})` : '#444', border: 'none', borderRadius: 8, color: THEME.bg, fontSize: 15, fontWeight: 700, cursor: value.trim() ? 'pointer' : 'not-allowed', letterSpacing: 1 }}>Continue</button>
+      </form>
     </div>
   );
 }
 
+/* ──────────────────────────────────────────────
+ * Camera
+ * ────────────────────────────────────────────── */
+
+function computeCameraPos(): [number, number, number] {
+  const boardSize = GRID_SIZE * CELL_SIZE;
+  const aspect = typeof window !== 'undefined' ? window.innerWidth / Math.max(1, window.innerHeight) : 1.6;
+  const fovRad = (FOV * Math.PI) / 180;
+  const fovHRad = 2 * Math.atan(Math.tan(fovRad / 2) * aspect);
+  const dH = (boardSize / 2) / Math.tan(fovHRad / 2);
+  const d = dH * 0.85;
+  return [0, Math.max(4, d * 0.45), Math.max(8, d * 0.9)];
+}
+
+/* ──────────────────────────────────────────────
+ * Per-player animation tracking
+ * ────────────────────────────────────────────── */
+
+interface PlayerAnim {
+  animState: AnimState;
+  /** Animated world position during walk. */
+  worldPos: { x: number; z: number };
+  /** Direction the model faces (radians). */
+  facingAngle: number;
+}
+
+/* ══════════════════════════════════════════════
+ * MAIN COMPONENT
+ * ══════════════════════════════════════════════ */
+
+export default function Game() {
+  /* Phase */
+  const [phase, setPhase] = useState<GamePhase>('nameEntry');
+  const [playerName, setPlayerName] = useState('');
+
+  /* Engine */
+  const engineRef = useRef<GameEngine | null>(null);
+  const [gameState, setGameState] = useState<GameState | null>(null);
+
+  /* UI state */
+  const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
+  const [actionTarget, setActionTarget] = useState<GamePlayer | null>(null);
+  const [aiTurnActive, setAiTurnActive] = useState(false);
+  /** True while a walk/attack animation is playing — blocks input. */
+  const [animBusy, setAnimBusy] = useState(false);
+
+  /* Per-player animation state map: playerId → PlayerAnim */
+  const [playerAnims, setPlayerAnims] = useState<Record<number, PlayerAnim>>({});
+
+  /* Click-vs-drag tracking */
+  const pointerDown = useRef<{ time: number; x: number; y: number } | null>(null);
+
+  /* Camera */
+  const [cameraPos, setCameraPos] = useState<[number, number, number]>(computeCameraPos);
+  useEffect(() => {
+    const h = () => setCameraPos(computeCameraPos());
+    window.addEventListener('resize', h);
+    return () => window.removeEventListener('resize', h);
+  }, []);
+
+  /* ── Derived ── */
+
+  const humanPlayer = useMemo(() =>
+    gameState?.players.find((p) => !p.isAI && p.alive) ?? null,
+    [gameState],
+  );
+
+  const currentPlayer = useMemo(() => {
+    if (!gameState) return null;
+    const alive = gameState.players.filter((p) => p.alive);
+    return alive[gameState.currentTurnIndex % alive.length] ?? null;
+  }, [gameState]);
+
+  const isPlayerTurn = Boolean(currentPlayer && humanPlayer && currentPlayer.id === humanPlayer.id);
+  const isGameOver = gameState?.phase === 'gameOver';
+
+  /* ── Init anim state for a set of players ── */
+  const initAnims = useCallback((players: GamePlayer[]) => {
+    const map: Record<number, PlayerAnim> = {};
+    for (const p of players) {
+      const w = gridToWorld(p.position);
+      map[p.id] = { animState: 'idle', worldPos: w, facingAngle: 0 };
+    }
+    setPlayerAnims(map);
+  }, []);
+
+  /* ── Ranges (only when human selected and it's their turn) ── */
+  const moveCells = useMemo(() => {
+    if (!engineRef.current || !humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
+    return engineRef.current.getMovementRange(humanPlayer.id);
+  }, [gameState, humanPlayer, isPlayerTurn, selectedPlayerId]);
+
+  const attackCells = useMemo(() => {
+    if (!engineRef.current || !humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
+    return engineRef.current.getAttackRange(humanPlayer.id);
+  }, [gameState, humanPlayer, isPlayerTurn, selectedPlayerId]);
+
+  /* ── Engine callback ── */
+  const onEngineStateChange = useCallback((state: GameState) => {
+    setGameState(state);
+  }, []);
+
+  /* ──────────────────────────────────────────
+   * WALK ANIMATION (cell-by-cell lerp)
+   * ────────────────────────────────────────── */
+
+  const animateWalk = useCallback((playerId: number, from: Position, to: Position): Promise<void> => {
+    return new Promise((resolve) => {
+      const startWorld = gridToWorld(from);
+      const endWorld = gridToWorld(to);
+      const angle = angleBetween(from, to);
+      const startTime = performance.now();
+
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [playerId]: { animState: 'walk', worldPos: startWorld, facingAngle: angle },
+      }));
+
+      function step() {
+        const elapsed = performance.now() - startTime;
+        const t = Math.min(1, elapsed / WALK_CELL_MS);
+        const wx = startWorld.x + (endWorld.x - startWorld.x) * t;
+        const wz = startWorld.z + (endWorld.z - startWorld.z) * t;
+
+        setPlayerAnims((prev) => ({
+          ...prev,
+          [playerId]: { ...prev[playerId], worldPos: { x: wx, z: wz } },
+        }));
+
+        if (t < 1) {
+          requestAnimationFrame(step);
+        } else {
+          setPlayerAnims((prev) => ({
+            ...prev,
+            [playerId]: { ...prev[playerId], animState: 'idle', worldPos: endWorld },
+          }));
+          resolve();
+        }
+      }
+      requestAnimationFrame(step);
+    });
+  }, []);
+
+  /* ──────────────────────────────────────────
+   * ATTACK ANIMATION
+   * ────────────────────────────────────────── */
+
+  const animateAttack = useCallback((attackerId: number, targetId: number, attackerPos: Position, targetPos: Position, isRanged: boolean): Promise<void> => {
+    return new Promise((resolve) => {
+      const angle = angleBetween(attackerPos, targetPos);
+      const animType: AnimState = isRanged ? 'attack_ranged' : 'attack_melee';
+
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [attackerId]: { ...prev[attackerId], animState: animType, facingAngle: angle },
+      }));
+
+      /* After a delay, play hit animation on target */
+      setTimeout(() => {
+        setPlayerAnims((prev) => ({
+          ...prev,
+          [targetId]: { ...prev[targetId], animState: 'hit' },
+        }));
+      }, 300);
+
+      /* Resolve after animations play out */
+      setTimeout(() => {
+        setPlayerAnims((prev) => ({
+          ...prev,
+          [attackerId]: { ...prev[attackerId], animState: 'idle' },
+          [targetId]: { ...prev[targetId], animState: 'idle' },
+        }));
+        resolve();
+      }, 800);
+    });
+  }, []);
+
+  /* ──────────────────────────────────────────
+   * MOVE with animation
+   * ────────────────────────────────────────── */
+
+  const doAnimatedMove = useCallback(async (playerId: number, target: Position) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const player = engine.state.players.find((p) => p.id === playerId);
+    if (!player) return;
+
+    const from = { ...player.position };
+    const result = engine.movePlayer(playerId, target);
+    if (!result.success) return;
+
+    setAnimBusy(true);
+
+    /* Walk cell-by-cell: compute straight path in grid steps */
+    const dx = target.x - from.x;
+    const dy = target.y - from.y;
+    const steps = Math.max(Math.abs(dx), Math.abs(dy));
+    let prev = from;
+    for (let i = 1; i <= steps; i++) {
+      const next: Position = {
+        x: Math.round(from.x + (dx * i) / steps),
+        y: Math.round(from.y + (dy * i) / steps),
+      };
+      await animateWalk(playerId, prev, next);
+      prev = next;
+    }
+
+    setGameState(engine.getSnapshot());
+    setAnimBusy(false);
+  }, [animateWalk]);
+
+  /* ──────────────────────────────────────────
+   * ATTACK with animation
+   * ────────────────────────────────────────── */
+
+  const doAnimatedAttack = useCallback(async (attackerId: number, targetId: number, skill: 'melee' | 'ranged' | 'magic') => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    const attacker = engine.state.players.find((p) => p.id === attackerId);
+    const target = engine.state.players.find((p) => p.id === targetId);
+    if (!attacker || !target) return;
+
+    setAnimBusy(true);
+
+    const isRanged = skill === 'ranged' || skill === 'magic';
+    await animateAttack(attackerId, targetId, attacker.position, target.position, isRanged);
+
+    /* Execute the actual attack in the engine */
+    engine.attackPlayer(attackerId, targetId);
+    setGameState(engine.getSnapshot());
+
+    /* If target died, play death animation */
+    const updatedTarget = engine.state.players.find((p) => p.id === targetId);
+    if (updatedTarget && !updatedTarget.alive) {
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [targetId]: { ...prev[targetId], animState: 'death' },
+      }));
+    }
+
+    setAnimBusy(false);
+  }, [animateAttack]);
+
+  /* ──────────────────────────────────────────
+   * Start game
+   * ────────────────────────────────────────── */
+
+  const startGame = useCallback((classType: CharacterClass) => {
+    const engine = new GameEngine(GRID_SIZE);
+    engine.onStateChange(onEngineStateChange);
+    engine.addPlayer(playerName, classType, false);
+    engine.spawnEnemies(NUM_ENEMIES);
+    engine.startGame();
+    engineRef.current = engine;
+    const snap = engine.getSnapshot();
+    setGameState(snap);
+    initAnims(snap.players);
+    setPhase('playing');
+  }, [playerName, onEngineStateChange, initAnims]);
+
+  /* ──────────────────────────────────────────
+   * AI turn loop (with walk animation)
+   * ────────────────────────────────────────── */
+
+  const runAITurns = useCallback(async () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+
+    setAiTurnActive(true);
+    setAnimBusy(true);
+    let guard = 0;
+
+    while (guard < 20) {
+      guard++;
+      const cur = engine.getCurrentPlayer();
+      if (!cur || !cur.isAI || engine.state.phase === 'gameOver') break;
+
+      /* AI takes actions step-by-step with animations */
+      while (cur.actionPoints > 0 && cur.alive && engine.state.phase === 'playing') {
+        const prevPos = { ...cur.position };
+        const acted = aiTryAttackWithAnim(engine, cur) || aiTryMoveWithAnim(engine, cur);
+        if (!acted) break;
+
+        /* Animate the action */
+        if (cur.position.x !== prevPos.x || cur.position.y !== prevPos.y) {
+          /* A move happened */
+          const dx = cur.position.x - prevPos.x;
+          const dy = cur.position.y - prevPos.y;
+          const steps = Math.max(Math.abs(dx), Math.abs(dy));
+          let prev = prevPos;
+          for (let i = 1; i <= steps; i++) {
+            const next: Position = {
+              x: Math.round(prevPos.x + (dx * i) / steps),
+              y: Math.round(prevPos.y + (dy * i) / steps),
+            };
+            await animateWalk(cur.id, prev, next);
+            prev = next;
+          }
+        }
+
+        setGameState(engine.getSnapshot());
+        await sleep(AI_DELAY_MS);
+      }
+
+      engine.endTurn();
+      setGameState(engine.getSnapshot());
+
+      /* Init anim for new player's turn */
+      const nextPlayer = engine.getCurrentPlayer();
+      if (nextPlayer) {
+        setPlayerAnims((prev) => {
+          const w = gridToWorld(nextPlayer.position);
+          return { ...prev, [nextPlayer.id]: { ...prev[nextPlayer.id], worldPos: w, animState: 'idle' } };
+        });
+      }
+    }
+
+    setAiTurnActive(false);
+    setAnimBusy(false);
+    setGameState(engine.getSnapshot());
+  }, [animateWalk]);
+
+  /* AI helpers without engine's built-in AI (so we can animate moves) */
+  function aiTryAttackWithAnim(engine: GameEngine, ai: GamePlayer): boolean {
+    if (ai.alreadyAttacked || ai.actionPoints < 1 || !ai.weapon) return false;
+    const targets = engine.getValidTargets(ai.id);
+    if (targets.length === 0) return false;
+    targets.sort((a, b) => a.currentHP - b.currentHP);
+    const target = targets[0];
+
+    const isRanged = ai.weapon.type === 'ranged' || ai.weapon.attack_skill === 'magic';
+    const angle = angleBetween(ai.position, target.position);
+
+    /* Set attack anim (will play during the delay) */
+    setPlayerAnims((prev) => ({
+      ...prev,
+      [ai.id]: { ...prev[ai.id], animState: isRanged ? 'attack_ranged' : 'attack_melee', facingAngle: angle },
+    }));
+
+    engine.attackPlayer(ai.id, target.id);
+
+    /* Check for death */
+    const updatedTarget = engine.state.players.find((p) => p.id === target.id);
+    if (updatedTarget && !updatedTarget.alive) {
+      setPlayerAnims((prev) => ({ ...prev, [target.id]: { ...prev[target.id], animState: 'death' } }));
+    } else {
+      setPlayerAnims((prev) => ({ ...prev, [target.id]: { ...prev[target.id], animState: 'hit' } }));
+    }
+
+    return true;
+  }
+
+  function aiTryMoveWithAnim(engine: GameEngine, ai: GamePlayer): boolean {
+    if (ai.actionPoints < 1) return false;
+    const enemies = engine.state.players.filter((p) => p.alive && !p.isAI);
+    if (enemies.length === 0) return false;
+    enemies.sort((a, b) => chebyshev(ai.position, a.position) - chebyshev(ai.position, b.position));
+    const nearestEnemy = enemies[0];
+    if (ai.weapon && chebyshev(ai.position, nearestEnemy.position) <= ai.weapon.range) return false;
+
+    const moveRange = engine.getMovementRange(ai.id);
+    if (moveRange.length === 0) return false;
+
+    /* Find best step toward nearest enemy */
+    let bestPos: Position | null = null;
+    let bestDist = Infinity;
+    for (const cell of moveRange) {
+      const d = chebyshev(cell, nearestEnemy.position);
+      if (d < bestDist) { bestDist = d; bestPos = cell; }
+    }
+    if (!bestPos) return false;
+
+    engine.movePlayer(ai.id, bestPos);
+    return true;
+  }
+
+  /* Trigger AI turns when it's an AI's turn */
+  useEffect(() => {
+    if (!currentPlayer || !gameState || isGameOver || aiTurnActive) return;
+    if (currentPlayer.isAI) runAITurns();
+  }, [currentPlayer?.id, isGameOver]);
+
+  /* ──────────────────────────────────────────
+   * Player actions
+   * ────────────────────────────────────────── */
+
+  const handleEndTurn = useCallback(() => {
+    if (!engineRef.current || !isPlayerTurn || animBusy) return;
+    setActionTarget(null);
+    setSelectedPlayerId(null);
+    engineRef.current.endTurn();
+    setGameState(engineRef.current.getSnapshot());
+  }, [isPlayerTurn, animBusy]);
+
+  /* ──────────────────────────────────────────
+   * Click-vs-drag detection on the canvas
+   * ────────────────────────────────────────── */
+
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+    pointerDown.current = { time: Date.now(), x: e.clientX, y: e.clientY };
+  }, []);
+
+  /** Returns true if the last pointer down→up was a "click" (short + no drag). */
+  const wasClick = useCallback((e: React.PointerEvent): boolean => {
+    if (!pointerDown.current) return false;
+    const dt = Date.now() - pointerDown.current.time;
+    const dx = Math.abs(e.clientX - pointerDown.current.x);
+    const dy = Math.abs(e.clientY - pointerDown.current.y);
+    pointerDown.current = null;
+    return dt < CLICK_THRESHOLD_MS && dx < CLICK_THRESHOLD_PX && dy < CLICK_THRESHOLD_PX;
+  }, []);
+
+  /* Cell click (from Board) — only if it was a short click */
+  const handleCellClick = useCallback((cell: Position) => {
+    const engine = engineRef.current;
+    if (!engine || !humanPlayer || !isPlayerTurn || aiTurnActive || animBusy) return;
+
+    /* If player isn't selected yet, clicking own cell selects */
+    if (cell.x === humanPlayer.position.x && cell.y === humanPlayer.position.y) {
+      setSelectedPlayerId(humanPlayer.id);
+      setActionTarget(null);
+      return;
+    }
+
+    /* If player not selected, ignore cell clicks */
+    if (selectedPlayerId !== humanPlayer.id) return;
+
+    /* Check if clicked on another player → show action panel */
+    const clickedPlayer = engine.getPlayerAt(cell);
+    if (clickedPlayer && clickedPlayer.id !== humanPlayer.id) {
+      setActionTarget(clickedPlayer);
+      return;
+    }
+
+    /* Empty cell → try to move with animation */
+    doAnimatedMove(humanPlayer.id, cell);
+    setActionTarget(null);
+  }, [humanPlayer, isPlayerTurn, aiTurnActive, animBusy, selectedPlayerId, doAnimatedMove]);
+
+  /* Player mesh click */
+  const handlePlayerMeshClick = useCallback((player: GamePlayer) => {
+    const engine = engineRef.current;
+    if (!engine || !humanPlayer || aiTurnActive || animBusy) return;
+
+    if (player.id === humanPlayer.id) {
+      /* Click own character → select / deselect */
+      setSelectedPlayerId((prev) => prev === humanPlayer.id ? null : humanPlayer.id);
+      setActionTarget(null);
+    } else if (player.alive && isPlayerTurn && selectedPlayerId === humanPlayer.id) {
+      /* Click enemy while selected → show attack options */
+      setActionTarget(player);
+    } else if (player.alive) {
+      /* Not player turn → just show info */
+      setActionTarget(player);
+    }
+  }, [humanPlayer, aiTurnActive, animBusy, isPlayerTurn, selectedPlayerId]);
+
+  /* Handle attack from action panel */
+  const handleAttack = useCallback(async (skill: 'melee' | 'ranged' | 'magic') => {
+    if (!engineRef.current || !humanPlayer || !actionTarget || !isPlayerTurn) return;
+    setActionTarget(null);
+    await doAnimatedAttack(humanPlayer.id, actionTarget.id, skill);
+  }, [humanPlayer, actionTarget, isPlayerTurn, doAnimatedAttack]);
+
+  const handleRestart = useCallback(() => {
+    engineRef.current = null;
+    setGameState(null);
+    setSelectedPlayerId(null);
+    setActionTarget(null);
+    setPlayerAnims({});
+    setPhase('classSelect');
+  }, []);
+
+  /* Can the human attack the target and with what skills? */
+  const attackOptions = useMemo(() => {
+    if (!engineRef.current || !humanPlayer || !actionTarget || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
+    const validTargets = engineRef.current.getValidTargets(humanPlayer.id);
+    const canHit = validTargets.some((t) => t.id === actionTarget.id);
+    if (!canHit) return [];
+
+    const weapon = humanPlayer.weapon;
+    if (!weapon) return [];
+
+    /* Build available attack options based on weapon + stats */
+    const options: { label: string; skill: 'melee' | 'ranged' | 'magic'; bonus: number; description: string }[] = [];
+
+    if (weapon.attack_skill === 'melee') {
+      options.push({
+        label: `${weapon.name} Strike`,
+        skill: 'melee',
+        bonus: getMeleeAttack(humanPlayer),
+        description: `Melee attack (d20+${getMeleeAttack(humanPlayer)} vs AC, d6+STR mod damage)`,
+      });
+    }
+    if (weapon.attack_skill === 'ranged') {
+      options.push({
+        label: `${weapon.name} Shot`,
+        skill: 'ranged',
+        bonus: getRangedAttack(humanPlayer),
+        description: `Ranged attack (d20+${getRangedAttack(humanPlayer)} vs AC, d6+DEX mod damage)`,
+      });
+    }
+    if (weapon.attack_skill === 'magic') {
+      options.push({
+        label: `${weapon.name} Blast`,
+        skill: 'magic',
+        bonus: getMagicAttack(humanPlayer),
+        description: `Magic attack (d20+${getMagicAttack(humanPlayer)} vs AC, d6+INT mod damage)`,
+      });
+    }
+
+    return options;
+  }, [humanPlayer, actionTarget, isPlayerTurn, selectedPlayerId, gameState]);
+
+  /* ──────────────────────────────────────────
+   * RENDER
+   * ────────────────────────────────────────── */
+
+  if (phase === 'nameEntry') {
+    return <PlayerNameForm onSubmit={(name) => { setPlayerName(name); setPhase('classSelect'); }} />;
+  }
+  if (phase === 'classSelect') {
+    return <ClassSelect playerName={playerName} onSelect={startGame} />;
+  }
+
+  const players = gameState?.players ?? [];
+  const alivePlayers = players.filter((p) => p.alive);
+  const selectedCell = selectedPlayerId === humanPlayer?.id ? humanPlayer?.position ?? null : null;
+
+  return (
+    <div
+      style={{ width: '100vw', height: '100vh', background: THEME.bg, display: 'flex', position: 'relative', overflow: 'hidden', fontFamily: "'Segoe UI', sans-serif" }}
+      onPointerDown={handlePointerDown}
+    >
+      {/* Left sidebar */}
+      <div style={{ position: 'absolute', top: 52, left: 12, zIndex: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <PanelPlayer player={humanPlayer} />
+        <TurnOrder players={players} currentPlayerId={currentPlayer?.id ?? null} />
+      </div>
+
+      {/* 3D Canvas */}
+      <Canvas
+        camera={{ position: cameraPos, fov: FOV }}
+        shadows
+        style={{ background: '#0d0a06', flex: 1 }}
+      >
+        <ambientLight intensity={0.5} />
+        <directionalLight position={[10, 20, 10]} intensity={1.4} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
+        <hemisphereLight args={['#b0a080', '#2d2d1a', 0.4]} />
+
+        <Board
+          gridSize={GRID_SIZE}
+          cellSize={CELL_SIZE}
+          selectedCell={selectedCell}
+          moveCells={moveCells}
+          attackCells={attackCells}
+          onCellClick={handleCellClick}
+        />
+
+        {alivePlayers.map((p) => {
+          const anim = playerAnims[p.id];
+          return (
+            <PlayerMesh
+              key={p.id}
+              player={p}
+              gridSize={GRID_SIZE}
+              cellSize={CELL_SIZE}
+              isSelected={p.id === selectedPlayerId}
+              isCurrentTurn={p.id === currentPlayer?.id}
+              animatedPos={anim?.worldPos}
+              facingAngle={anim?.facingAngle ?? 0}
+              animState={anim?.animState ?? 'idle'}
+              onClick={() => handlePlayerMeshClick(p)}
+            />
+          );
+        })}
+
+        <OrbitControls
+          target={[0, 0, 0]}
+          maxPolarAngle={Math.PI / 2.2}
+          minDistance={3}
+          maxDistance={Math.max(40, GRID_SIZE * CELL_SIZE * 2.5)}
+        />
+      </Canvas>
+
+      {/* Right sidebar: Combat log */}
+      <div style={{ position: 'absolute', top: 52, right: 12, zIndex: 20 }}>
+        <CombatLog entries={gameState?.log ?? []} />
+      </div>
+
+      {/* HUD: Turn banner */}
+      <TurnBanner
+        currentPlayer={currentPlayer}
+        turnNumber={gameState?.turnNumber ?? 0}
+        isPlayerTurn={isPlayerTurn}
+        isGameOver={isGameOver}
+        winner={gameState?.winner ?? null}
+      />
+
+      {/* HUD: Action bar */}
+      <ActionBar
+        isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
+        isGameOver={isGameOver}
+        onEndTurn={handleEndTurn}
+        onRestart={handleRestart}
+        selectedPlayerId={selectedPlayerId}
+        humanPlayer={humanPlayer}
+      />
+
+      {/* Action panel with attack options */}
+      {actionTarget && (
+        <ActionPanel
+          target={actionTarget}
+          canAttack={attackOptions.length > 0}
+          onAttack={() => {
+            if (attackOptions.length > 0) handleAttack(attackOptions[0].skill);
+          }}
+          onClose={() => setActionTarget(null)}
+          screenPos={null}
+          attackOptions={attackOptions}
+          onAttackWithSkill={handleAttack}
+        />
+      )}
+
+      {/* AI turn overlay */}
+      {aiTurnActive && (
+        <div style={{ position: 'absolute', bottom: 60, left: '50%', transform: 'translateX(-50%)', background: 'rgba(30,20,10,0.85)', border: `1px solid ${THEME.panelBorder}`, borderRadius: 8, padding: '8px 20px', color: '#ff8888', fontSize: 13, fontWeight: 600, zIndex: 25, letterSpacing: 0.5 }}>
+          Enemy is thinking...
+        </div>
+      )}
+
+      {/* Select hint when not selected */}
+      {isPlayerTurn && !selectedPlayerId && !aiTurnActive && !animBusy && (
+        <div style={{ position: 'absolute', bottom: 80, left: '50%', transform: 'translateX(-50%)', background: 'rgba(30,20,10,0.85)', border: `1px solid ${THEME.panelBorder}`, borderRadius: 8, padding: '8px 20px', color: THEME.gold, fontSize: 13, fontWeight: 600, zIndex: 25, letterSpacing: 0.5, animation: 'pulse 2s infinite' }}>
+          Click your character to select
+        </div>
+      )}
+    </div>
+  );
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}

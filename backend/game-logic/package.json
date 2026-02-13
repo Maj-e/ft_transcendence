@@ -1,0 +1,21 @@
+{
+  "name": "@game/logic",
+  "version": "1.0.0",
+  "description": "",
+  "main": "srcs/index.js",
+  "types": "srcs/index.d.ts",
+  "files": [
+    "srcs/**/*"
+  ],
+  "scripts": {
+    "dev": "live-server --open=index.html"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "live-server": "^1.2.2",
+    "typescript": "^5.9.3"
+  }
+}

@@ -81,3 +81,8 @@ proxy/letsencrypt/*
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+
+# =========================================
+# Cosas mías
+# =========================================
+docs/DOCUJUAN.MD
