@@ -11,10 +11,12 @@ async function bootstrap() {
     credentials: true,
   });
 
-  const port = Number(process.env.PORT) || 3000;
+  const port = Number(process.env.GATEWAY_PORT) || Number(process.env.PORT) || 3000;
   await app.listen(port);
 
   console.log(`[gateway] NestJS listening on :${port}`);
+  console.log(`[gateway] Monitor URL: ${process.env.MONITOR_SERVICE_URL ?? 'http://monitor:3000 (default)'}`);
+  console.log(`[gateway] Prueba URL: ${process.env.PRUEBA_SERVICE_URL ?? 'http://prueba:3000 (default)'}`);
 }
 
 void bootstrap();

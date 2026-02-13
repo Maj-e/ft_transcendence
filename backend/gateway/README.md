@@ -36,7 +36,9 @@ backend/gateway/
 ## 🔍 Détails des Composants
 
 ### `main.ts`
+
 **Rôle:** Bootstrap de l'application NestJS
+
 - Crée l'application avec `NestFactory.create()`
 - Active CORS pour le frontend
 - Démarre le serveur sur le port configuré (défaut: 3000)
@@ -50,7 +52,9 @@ async function bootstrap() {
 ```
 
 ### `app.module.ts`
+
 **Rôle:** Module racine qui configure l'application
+
 - Déclare les controllers (HealthController)
 - Déclare les providers (services et middleware)
 - Configure le middleware proxy pour `/api/*`
@@ -65,20 +69,24 @@ export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(ProxyMiddleware)
-      .exclude({ path: '/api/health', method: RequestMethod.GET })
-      .forRoutes({ path: '/api/*', method: RequestMethod.ALL });
+      .exclude({ path: "/api/health", method: RequestMethod.GET })
+      .forRoutes({ path: "/api/*", method: RequestMethod.ALL });
   }
 }
 ```
 
 ### `controllers/health.controller.ts`
+
 **Rôle:** Endpoint de santé du gateway
+
 - Route: `GET /api/health`
 - Retourne: `{ status, service, timestamp }`
 - Utilisé pour vérifier que le gateway est actif
 
 ### `services/registry.service.ts`
+
 **Rôle:** Registry centralisé des microservices
+
 - **Injectable:** Peut être injecté dans d'autres composants
 - **Données:** Liste de 8 services avec basePath et target
 - **Méthodes:**
@@ -87,27 +95,39 @@ export class AppModule implements NestModule {
   - `getServicesMap()`: Map pour le proxy WebSocket
 
 **Services enregistrés:**
+
 ```typescript
 [
-  { key: 'users', basePath: '/api/users', target: 'http://users:3000' },
-  { key: 'auth', basePath: '/api/auth', target: 'http://auth:3000' },
-  { key: 'chat', basePath: '/api/chat', target: 'http://chat:3000' },
-  { key: 'game', basePath: '/api/game', target: 'http://game:3000' },
-  { key: 'dashboard', basePath: '/api/dashboard', target: 'http://dashboard:3000' },
-  { key: 'notification', basePath: '/api/notification', target: 'http://notification:3000' },
-  { key: 'monitor', basePath: '/api/monitor', target: 'http://monitor:3000' },
-  { key: 'prueba', basePath: '/api/prueba', target: 'http://prueba:3000' },
-]
+  { key: "users", basePath: "/api/users", target: "http://users:3000" },
+  { key: "auth", basePath: "/api/auth", target: "http://auth:3000" },
+  { key: "chat", basePath: "/api/chat", target: "http://chat:3000" },
+  { key: "game", basePath: "/api/game", target: "http://game:3000" },
+  {
+    key: "dashboard",
+    basePath: "/api/dashboard",
+    target: "http://dashboard:3000",
+  },
+  {
+    key: "notification",
+    basePath: "/api/notification",
+    target: "http://notification:3000",
+  },
+  { key: "monitor", basePath: "/api/monitor", target: "http://monitor:3000" },
+  { key: "prueba", basePath: "/api/prueba", target: "http://prueba:3000" },
+];
 ```
 
 ### `services/monitor.service.ts`
+
 **Rôle:** Client pour envoyer des événements au service monitor
+
 - **Injectable:** Utilisé par le ProxyMiddleware
 - **Méthode:** `sendEvent(input)` - envoie un événement au monitor
 - **Timeout:** 1.5 secondes
 - **Fail-silent:** N'interrompt jamais les requêtes si monitor est down
 
 **Exemple d'événement:**
+
 ```typescript
 {
   type: 'audit',
@@ -118,7 +138,9 @@ export class AppModule implements NestModule {
 ```
 
 ### `middleware/proxy.middleware.ts`
+
 **Rôle:** Middleware central qui proxie toutes les requêtes vers les services
+
 - **Utilise:** `http-proxy-middleware` pour le proxying
 - **Injection:** Utilise `RegistryService` et `MonitorService`
 - **Features:**
@@ -131,6 +153,7 @@ export class AppModule implements NestModule {
   - ✅ Gestion d'erreurs (502 Bad Gateway)
 
 **Flow:**
+
 ```
 1. Requête arrive → /api/users/123
 2. Middleware cherche le service: matchService('/api/users/123')
@@ -173,34 +196,40 @@ Client reçoit la réponse
 ## 🎯 Avantages de cette Architecture
 
 ### 1. **Séparation des Responsabilités**
+
 - **Controllers:** Endpoints directs du gateway
 - **Services:** Logique réutilisable (registry, monitor)
 - **Middleware:** Logique transversale (proxy)
 
 ### 2. **Dependency Injection**
+
 ```typescript
 export class ProxyMiddleware {
   constructor(
-    private readonly registryService: RegistryService,  // ← Injection auto
-    private readonly monitorService: MonitorService,    // ← Injection auto
+    private readonly registryService: RegistryService, // ← Injection auto
+    private readonly monitorService: MonitorService, // ← Injection auto
   ) {}
 }
 ```
+
 - Pas de `new` manuel
 - Facilite les tests (mocks)
 - Cycle de vie géré par NestJS
 
 ### 3. **Type Safety**
+
 - TypeScript strict partout
 - Interfaces pour les données
 - Autocomplete dans l'IDE
 
 ### 4. **Extensibilité**
+
 Facile d'ajouter:
+
 - **Guards:** Pour l'authentification
   ```typescript
   @UseGuards(AuthGuard)
-  export class HealthController { }
+  export class HealthController {}
   ```
 - **Interceptors:** Pour le logging/transformation
   ```typescript
@@ -212,8 +241,9 @@ Facile d'ajouter:
   ```
 
 ### 5. **Testabilité**
+
 ```typescript
-describe('RegistryService', () => {
+describe("RegistryService", () => {
   let service: RegistryService;
 
   beforeEach(async () => {
@@ -223,8 +253,8 @@ describe('RegistryService', () => {
     service = module.get<RegistryService>(RegistryService);
   });
 
-  it('should match service', () => {
-    expect(service.matchService('/api/users')).toBeDefined();
+  it("should match service", () => {
+    expect(service.matchService("/api/users")).toBeDefined();
   });
 });
 ```
@@ -232,7 +262,9 @@ describe('RegistryService', () => {
 ## 🔧 Configuration
 
 ### Variables d'Environnement
+
 Toutes les URLs de services peuvent être configurées:
+
 ```bash
 PORT=3000
 USERS_SERVICE_URL=http://users:3000
@@ -246,12 +278,13 @@ PRUEBA_SERVICE_URL=http://prueba:3000
 ```
 
 ### TypeScript Config
+
 ```json
 {
-  "experimentalDecorators": true,    // Pour @Injectable, @Controller, etc.
-  "emitDecoratorMetadata": true,     // Pour l'injection de dépendances
-  "strict": true,                    // Type checking strict
-  "skipLibCheck": true               // Ignore node_modules types
+  "experimentalDecorators": true, // Pour @Injectable, @Controller, etc.
+  "emitDecoratorMetadata": true, // Pour l'injection de dépendances
+  "strict": true, // Type checking strict
+  "skipLibCheck": true // Ignore node_modules types
 }
 ```
 

@@ -6,7 +6,7 @@ This guide explains the core concepts of NestJS used in the migration of the **f
 
 ## 1. 📦 Modules (`@Module`)
 
-**Concept:** 
+**Concept:**
 A Module is a mechanism to group related components (controllers, services, etc.) together. Every NestJS application has at least one root module (usually `AppModule`).
 
 **In our Gateway (`app.module.ts`):**
@@ -31,12 +31,11 @@ Controllers are responsible for handling incoming **requests** and returning **r
 We defined a controller to handle the `/api/health` route.
 
 ```typescript
-@Controller('api') // Base route prefix
+@Controller("api") // Base route prefix
 export class HealthController {
-  
-  @Get('health')   // Listens for GET /api/health
+  @Get("health") // Listens for GET /api/health
   getHealth() {
-    return { status: 'ok' }; // Automatically returns JSON
+    return { status: "ok" }; // Automatically returns JSON
   }
 }
 ```
@@ -49,8 +48,9 @@ export class HealthController {
 Services contain the **business logic**. They are marked with `@Injectable()`, which means NestJS can manage them and "inject" them into other classes that need them.
 
 **In our Gateway:**
-*   **RegistryService:** Holds the logic for finding which microservice corresponds to a URL.
-*   **MonitorService:** Holds the logic for sending logs to the Monitor service via `fetch`.
+
+- **RegistryService:** Holds the logic for finding which microservice corresponds to a URL.
+- **MonitorService:** Holds the logic for sending logs to the Monitor service via `fetch`.
 
 ```typescript
 @Injectable()
@@ -74,7 +74,7 @@ The middleware needs the `RegistryService` to know where to route traffic. We do
 export class ProxyMiddleware {
   // NestJS sees this type and automatically passes the instance!
   constructor(private readonly registryService: RegistryService) {}
-  
+
   use(req, res, next) {
     // We can use this.registryService immediately
     const service = this.registryService.matchService(req.path);
@@ -91,6 +91,7 @@ Middleware is code that runs **before** the request hits the route handler (Cont
 
 **In our Gateway (`proxy.middleware.ts`):**
 We use middleware to intercept all requests starting with `/api/*`.
+
 1.  It checks the path.
 2.  It uses `http-proxy-middleware` to forward the request to the correct microservice (like `users` or `game`).
 3.  It bypasses the normal Controller if it finds a match.
@@ -102,9 +103,9 @@ We use middleware to intercept all requests starting with `/api/*`.
 **Concept:**
 You see `@` everywhere (e.g., `@Injectable`, `@Controller`, `@Get`). These are **Decorators**. They add metadata to classes or methods so NestJS knows what to do with them.
 
-*   `@Controller('users')`: "This class handles routes starting with /users".
-*   `@Injectable()`: "This class can be injected as a dependency".
-*   `@Get()`: "This method handles HTTP GET requests".
+- `@Controller('users')`: "This class handles routes starting with /users".
+- `@Injectable()`: "This class can be injected as a dependency".
+- `@Get()`: "This method handles HTTP GET requests".
 
 ---
 
@@ -112,6 +113,6 @@ You see `@` everywhere (e.g., `@Injectable`, `@Controller`, `@Get`). These are *
 
 1.  **Request** comes in (`GET /api/users/me`).
 2.  **Middleware** (`ProxyMiddleware`) sees the request.
-    *   It uses **DI** to ask `RegistryService`: "Where does `/api/users` go?"
-    *   It forwards the request to `http://users:3000/me`.
+    - It uses **DI** to ask `RegistryService`: "Where does `/api/users` go?"
+    - It forwards the request to `http://users:3000/me`.
 3.  **Controller** (`HealthController`) is only used if the request is specifically `/api/health`.

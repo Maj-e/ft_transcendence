@@ -5,7 +5,7 @@ export default defineConfig({
 	plugins: [react()],
 	server: {
 			host: true,
-			port: 80,
+			port: Number(process.env.FRONTEND_PORT) || 5173,
 			hmr: false,
 			/*hmr: {
 				protocol: 'wss',
