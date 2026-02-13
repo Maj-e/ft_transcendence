@@ -2,6 +2,7 @@ import "./Landing.css";
 import { useNavigate } from "react-router-dom";
 import LoginButton from "../../components/LoginButton/LoginButton";
 
+
 export default function Landing() {
   console.log("Rendering Landing page");
   const navigate = useNavigate();
