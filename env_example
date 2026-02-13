@@ -35,13 +35,11 @@ GAME_SERVICE_URL=http://game:3000
 DASHBOARD_SERVICE_URL=http://dashboard:3000
 NOTIFICATION_SERVICE_URL=http://notification:3000
 MONITOR_SERVICE_URL=http://monitor:3000
-PRUEBA_SERVICE_URL=http://prueba:3000
 
 # ============================================
 # Microservices Ports (for local development)
 # ============================================
 HEALTH_SERVICE_PORT=3001
-PRUEBA_SERVICE_PORT=3002
 MONITOR_SERVICE_PORT=3003
 USERS_SERVICE_PORT=3004
 AUTH_SERVICE_PORT=3005

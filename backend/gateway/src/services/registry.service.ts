@@ -49,11 +49,6 @@ export class RegistryService {
         basePath: '/api/monitor',
         target: env.MONITOR_SERVICE_URL ?? 'http://monitor:3000',
       },
-      {
-        key: 'prueba',
-        basePath: '/api/prueba',
-        target: env.PRUEBA_SERVICE_URL ?? 'http://prueba:3000',
-      },
     ];
   }
 
