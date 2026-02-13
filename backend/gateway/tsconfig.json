@@ -3,10 +3,15 @@
 		"target": "ES2020",
 		"module": "commonjs",
 		"lib": ["ES2020"],
-		"types": ["node"],        // <- esto es clave
+		"types": ["node"],
 		"moduleResolution": "node",
 		"esModuleInterop": true,
-		"strict": true
+		"strict": true,
+		"experimentalDecorators": true,
+		"emitDecoratorMetadata": true,
+		"skipLibCheck": true,
+		"outDir": "./dist"
 	},
-	"include": ["src"]
+	"include": ["src"],
+	"exclude": ["node_modules", "dist", "src/old"]
 }
