@@ -2,7 +2,7 @@
 ** Base Player Character Class.
 ** Shared atributes and skills across all game classes
 */
-import { Stats } from "../../../models/Character";
+//import { Stats } from "../../../models/Character";
 import { getWeapon } from '../gameMechanics/weaponSystem.js';
 
 export default class BaseClass {

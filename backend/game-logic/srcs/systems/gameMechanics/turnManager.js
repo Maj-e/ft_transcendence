@@ -195,7 +195,7 @@ class   TurnManager {
 
 
     //  Next player's turn
-    nextTurn() {
+    nextTurn() {        
         this.activePlayer.hasMoved = false; //  movement flag reset
         this.activePlayer.hasCommitted = false; //  action flag reset
         
@@ -212,6 +212,7 @@ class   TurnManager {
             attempts++;
         } while (this.activePlayer.isDead && attempts < maxAttempts);
         
+        
         // If all players are dead, game over
         if (attempts >= maxAttempts && this.activePlayer.isDead) {
             console.log('Game Over: All players are dead');
@@ -225,9 +226,24 @@ class   TurnManager {
             map: this.map,
             turnNumber: this.turnNumber,
             activePlayerId: this.players.length > 0 ? this.activePlayer.id : null,
+            activePlayer: this.activePlayer ? {
+                id: this.activePlayer.id,
+                name: this.activePlayer.name,
+                className: this.activePlayer.className,
+                position: this.activePlayer.position,
+                maxHP: this.activePlayer.maxHP,
+                currentHP: this.activePlayer.currentHP,
+                movement: this.activePlayer.movement,
+                weapon: this.activePlayer.weapon,
+                str: this.activePlayer.str,
+                dex: this.activePlayer.dex,
+                int: this.activePlayer.int,
+                con: this.activePlayer.con,
+            } : null,
             players: this.players.map(p => ({
                 id: p.id,
                 name: p.name,
+                className: p.className,
                 position: p.position,
                 maxHP: p.maxHP,
                 currentHP: p.currentHP,
@@ -235,6 +251,10 @@ class   TurnManager {
                 weapon: p.weapon,
                 inventory: p.inventory,
                 isDead: p.isDead,
+                str: p.str,
+                dex: p.dex,
+                int: p.int,
+                con: p.con,
             })),
         };
     }

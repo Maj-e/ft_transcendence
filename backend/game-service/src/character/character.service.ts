@@ -14,7 +14,14 @@ import {
 } from '@game/logic';
 
 
-interface CharacterInput {
+interface CreateCharacterInput {
+  name: string;
+  className: string;
+  userId: string;
+  initialTalents?: string[];
+}
+
+interface CharacterInstanceInput {
   name: string;
   className: string;
   initialTalents?: string[];
@@ -27,7 +34,7 @@ export class CharacterService {
     private readonly characterRepo: Repository<CharacterEntity>,
   ) {}
 
-  createCharacterInstance(input: CharacterInput): BaseClass {
+  createCharacterInstance(input: CharacterInstanceInput): BaseClass {
     let character: BaseClass;
 
     switch (input.className.toLowerCase()) {
@@ -49,10 +56,11 @@ export class CharacterService {
     return character;
   }
 
-  async saveCharacter(character: BaseClass): Promise<CharacterEntity> {
+  async saveCharacter(character: BaseClass, userId: string): Promise<CharacterEntity> {
     const entity = this.characterRepo.create({
       name: character.name,
       className: character.className,
+      userId,
       str: character.str,
       dex: character.dex,
       int: character.int,
@@ -69,5 +77,49 @@ export class CharacterService {
     });
 
     return this.characterRepo.save(entity);
+  }
+
+  async create(input: CreateCharacterInput): Promise<CharacterEntity> {
+      const character = this.createCharacterInstance(input);
+      return this.saveCharacter(character, input.userId);
+  }
+
+  async findOne(id: string): Promise<CharacterEntity | null> {
+    return this.characterRepo.findOneBy({ id });
+  }
+
+  async findByUserId(userId: string): Promise<CharacterEntity[]> {
+    return this.characterRepo.find({ where: { userId } });
+  }
+
+  async update (id: string, updates: Partial<CharacterEntity>): Promise<CharacterEntity> {
+    await this.characterRepo.update(id, updates);
+    const updated = await this.findOne(id);
+    if (!updated) throw new Error('Character not found');
+    return updated;
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.characterRepo.delete(id);
+  }
+
+  async toBaseClass(characterId: string): Promise<BaseClass> {
+    const entity = await this.findOne(characterId);
+    if (!entity) throw new Error('Character not found');
+
+    const character = this.createCharacterInstance({
+      name: entity.name,
+      className: entity.className,
+      initialTalents: entity.talents
+    });
+    character.str = entity.str;
+    character.dex = entity.dex;
+    character.con = entity.con;
+    character.int = entity.int;
+    character.currentHP = entity.currentHP;
+    character.inventory = entity.inventory || [];
+    character.spells = entity.spells || [];
+
+    return character;
   }
 }

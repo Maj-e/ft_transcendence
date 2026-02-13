@@ -2,14 +2,17 @@ import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity('characters')
 export class CharacterEntity {
-  @PrimaryGeneratedColumn()
-  id: number;
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
 
   @Column()
   name: string;
 
   @Column()
   className: string;
+
+  @Column()
+  userId: string;
 
   @Column()
   str: number;
