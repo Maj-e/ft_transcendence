@@ -52,6 +52,10 @@ class AudioManager {
     return this.isMuted;
   }
 
+  getVolume(): number {
+    return this.volume;
+  }
+
   setVolume(vol: number): void {
     this.volume = Math.max(0, Math.min(1, vol));
     if (this.currentAudio) {
