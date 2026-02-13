@@ -6,10 +6,10 @@ export default function Navbar() {
   const location = useLocation();
 
   const navItems = [
-    { path: "/home", label: "Home" },
-    { path: "/game", label: "Game" },
-    { path: "/stats", label: "Stats" },
-    { path: "/monitor", label: "Monitor" },
+    { path: "/home", label: "Home", icon: "Home" },
+    { path: "/game", label: "Game", icon: "Game" },
+    { path: "/stats", label: "Stats", icon: "Stats" },
+    { path: "/monitor", label: "Monitor", icon: "Monitor" },
   ];
 
   return (
@@ -18,9 +18,10 @@ export default function Navbar() {
         <button
           key={item.path}
           onClick={() => navigate(item.path)}
-          className={`nav-btn ${location.pathname === item.path ? "active" : ""}`}
+          className={`nav-circle ${location.pathname === item.path ? "active" : ""}`}
+          title={item.label}
         >
-          {item.label}
+          <span className="nav-label">{item.label}</span>
         </button>
       ))}
     </nav>

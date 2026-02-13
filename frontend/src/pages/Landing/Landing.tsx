@@ -76,8 +76,8 @@ export default function Landing() {
           <h2 className="credit-title">Project by</h2>
 
           <div className="students-grid" role="list">
-            <div className="student" role="listitem">Chanin</div>
             <div className="student" role="listitem">Jmondon</div>
+            <div className="student" role="listitem">Chanin</div>
             <div className="student" role="listitem">Mjeannin</div>
             <div className="student" role="listitem">Hgamiz-G</div>
           </div>
