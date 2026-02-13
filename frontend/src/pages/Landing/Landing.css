@@ -1,5 +1,5 @@
 .landing-container {
-    height: 100vh;
+    min-height: 100vh;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -7,7 +7,7 @@
     background-color: #000;
     color: white;
     font-family: 'Courier New', Courier, monospace;
-    overflow: hidden;
+    overflow: visible;
     position: relative;
 }
 
@@ -241,4 +241,32 @@
 .action-buttons {
     position: relative;
     z-index: 10;
+}
+
+.landing-more {
+    background: #000; /* keep background black */
+    color: #fff;
+    padding: 6rem 1.5rem;
+    text-align: center;
+    border-top: 1px solid rgba(255,255,255,0.04);
+}
+.landing-more-inner {
+    max-width: 900px;
+    margin: 0 auto;
+}
+.landing-more p {
+    font-size: 1.25rem;
+    line-height: 1.6;
+    opacity: 0.95;
+}
+.landing-more .small-note {
+    margin-top: 1rem;
+    font-size: 0.9rem;
+    opacity: 0.7;
+}
+.landing-more .students {
+    margin-top: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    font-size: 1.05rem;
 }

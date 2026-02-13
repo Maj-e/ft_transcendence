@@ -8,7 +8,8 @@ export default function Landing() {
   const navigate = useNavigate();
 
   return (
-    <div className="landing-container">
+    <>
+      <div className="landing-container">
       {/* Animated circles background */}
       <div className="circles-container">
         {/* Center dot */}
@@ -68,6 +69,17 @@ export default function Landing() {
       >
         dev mode
       </button>
-    </div>
+      </div>
+
+      <div className="landing-more">
+        <div className="landing-more-inner">
+          <p>
+            This project was created by four students from 42 for Transcendence.
+          </p>
+          <p className="students">Chanin, Jmondon, Mjeannin and Hgamiz-G</p>
+          <p className="small-note">Scroll up to return to the landing view.</p>
+        </div>
+      </div>
+    </>
   );
 }
