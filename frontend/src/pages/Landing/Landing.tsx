@@ -73,11 +73,28 @@ export default function Landing() {
 
       <div className="landing-more">
         <div className="landing-more-inner">
-          <p>
-            This project was created by four students from 42 for Transcendence.
+          <h2 className="credit-title">Project by</h2>
+
+          <div className="students-grid" role="list">
+            <div className="student" role="listitem">Chanin</div>
+            <div className="student" role="listitem">Jmondon</div>
+            <div className="student" role="listitem">Mjeannin</div>
+            <div className="student" role="listitem">Hgamiz-G</div>
+          </div>
+
+          <p className="summary">
+            42RPG is a small multiplayer game built to fulfill the Transcendence project
+            objectives. It showcases core gameplay mechanics, matchmaking, and real-time
+            interactions implemented by the student team.
           </p>
-          <p className="students">Chanin, Jmondon, Mjeannin and Hgamiz-G</p>
-          <p className="small-note">Scroll up to return to the landing view.</p>
+          <p className="small-note">If you're not from 42 you can</p>
+          <button
+            className="btn-enter demo-button"
+            onClick={() => navigate("/game")}
+            aria-label="Try the demo"
+          >
+            Try the demo
+          </button>
         </div>
       </div>
     </>
