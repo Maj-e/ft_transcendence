@@ -10,6 +10,7 @@ import {
 	type MonitorEventInput,
 } from "../../lib/api";
 import "./Monitor.css";
+import Navbar from "../../components/Navbar/Navbar";
 
 type StreamStatus = "connecting" | "open" | "error";
 
@@ -122,6 +123,7 @@ export default function Monitor() {
 
 	return (
 		<div className="monitor-page">
+			<Navbar />
 			<header className="monitor-header">
 				<div>
 					<p className="monitor-eyebrow">Monitor transversal</p>

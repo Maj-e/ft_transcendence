@@ -39,6 +39,7 @@ import PanelPlayer from './PanelPlayer';
 import ActionPanel from './ActionPanel';
 import CombatLog from './CombatLog';
 import { TurnBanner, ActionBar, TurnOrder } from './HUD';
+import { useNavigate } from 'react-router-dom';
 
 /* ──────────────────────────────────────────────
  * Constants
@@ -122,6 +123,8 @@ interface PlayerAnim {
  * ══════════════════════════════════════════════ */
 
 export default function Game() {
+  const navigate = useNavigate();
+  
   /* Phase */
   const [phase, setPhase] = useState<GamePhase>('nameEntry');
   const [playerName, setPlayerName] = useState('');
@@ -625,6 +628,25 @@ export default function Game() {
       style={{ width: '100vw', height: '100vh', background: THEME.bg, display: 'flex', position: 'relative', overflow: 'hidden', fontFamily: "'Segoe UI', sans-serif" }}
       onPointerDown={handlePointerDown}
     >
+      {/* Dev mode button */}
+      <button
+        onClick={() => navigate('/home')}
+        style={{
+          position: 'fixed',
+          bottom: '15px',
+          right: '15px',
+          zIndex: 9999,
+          background: 'transparent',
+          border: '1px solid rgba(255,255,255,0.3)',
+          color: 'rgba(255,255,255,0.5)',
+          padding: '5px 10px',
+          fontSize: '12px',
+          cursor: 'pointer',
+          borderRadius: '4px',
+        }}
+      >
+        dev mode
+      </button>
       {/* Left sidebar */}
       <div style={{ position: 'absolute', top: 52, left: 12, zIndex: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <PanelPlayer player={humanPlayer} />

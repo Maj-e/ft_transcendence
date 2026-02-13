@@ -51,7 +51,7 @@ export default function Landing() {
 
       {/* Dev mode button */}
       <button
-        onClick={() => navigate("/game")}
+        onClick={() => navigate("/home")}
         style={{
           position: "fixed",
           bottom: "15px",
