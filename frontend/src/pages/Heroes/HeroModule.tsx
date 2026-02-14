@@ -24,7 +24,7 @@ const HERO_LIST: DisplayHero[] = Object.values(CLASS_DEFS).map((c: ClassDefiniti
   defaultTalent: c.defaultTalent,
 }));
 
-export default function HeroModule() {
+export default function HeroModule({ onSelect }: { onSelect?: (classType: string) => void }) {
   const [index, setIndex] = useState(0);
   const hero = HERO_LIST[index];
 
@@ -41,9 +41,17 @@ export default function HeroModule() {
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
+  // notify parent of selection change
+  useEffect(() => {
+    if (onSelect) onSelect(hero.id);
+  }, [hero.id, onSelect]);
+
   return (
     <div className="hero-module">
-      <button className="hero-nav hero-prev" onClick={prev} aria-label="Previous hero">◀</button>
+      <div className="hero-controls">
+        <button className="hero-nav hero-prev" onClick={prev} aria-label="Previous hero">◀</button>
+        <button className="hero-nav hero-next" onClick={next} aria-label="Next hero">▶</button>
+      </div>
 
       <div className="hero-card">
         <div className="hero-viewport" aria-hidden>
@@ -63,7 +71,7 @@ export default function HeroModule() {
         </div>
       </div>
 
-      <button className="hero-nav hero-next" onClick={next} aria-label="Next hero">▶</button>
+      
     </div>
   );
 }
