@@ -1,15 +1,16 @@
 .navbar{
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
-  justify-content: center;
   gap: 12px;
-  padding: 10px 12px;
-  background: rgba(0,0,0,0.5);
+  padding: 8px 14px;
+  background: rgba(255,255,255,0.03);
   backdrop-filter: blur(6px);
-  border-bottom: 2px solid #fff; /* visible white line under navbar */
+  border-radius: 999px; /* capsule shape */
+  box-shadow: 0 6px 20px rgba(0,0,0,0.55);
+  border: 1px solid rgba(255,255,255,0.06);
   z-index: 100;
 }
 
