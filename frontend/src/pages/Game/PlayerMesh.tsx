@@ -70,7 +70,7 @@ interface CharacterModelProps {
   onAnimDone?: () => void;
 }
 
-function CharacterModel({ classType, isEnemy, animState, onAnimDone }: CharacterModelProps) {
+export function CharacterModel({ classType, isEnemy, animState, onAnimDone }: CharacterModelProps) {
   const { scene } = useGLTF(MODEL_URLS[classType]);
   const { animations: generalAnims } = useGLTF(ANIM_GENERAL_URL);
   const { animations: moveAnims }    = useGLTF(ANIM_MOVEMENT_URL);
