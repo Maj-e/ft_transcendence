@@ -42,9 +42,14 @@ export class BaseClass {
     currentHP: number;
     actionPoints: number;
     magicPoints: number;
+    hasMoved: boolean;
+    hasCommitted: boolean;
+    bonusActions: number;
+    isDead: boolean;
     
     // Equipment & abilities
     weapon: any;
+    inventory: string[];  // Array of weapon IDs
     talents: any[];
     buffs: Array<{ id: any; remaining: number }>;
     spells: any[];
@@ -76,6 +81,7 @@ export class BaseClass {
     addSpell(id: any): void;
     takeDamage(amount: number): void;
     heal(amount: number): void;
+    equipWeapon(weaponId: string): { success: boolean; message: string; weapon?: any };
 }
 
 export class Mage extends BaseClass {
@@ -95,3 +101,11 @@ export class Ranger extends BaseClass {
 }
 
 export const map: number[][];
+
+// Weapon System
+export function getWeapon(id: string): any;
+export function getAllWeapons(): Record<string, any>;
+export function getWeaponIds(): string[];
+export function weaponExists(id: string): boolean;
+export function attackPlayer(attacker: BaseClass, target: BaseClass): boolean;
+export function isTargetWithinWeaponRange(attacker: BaseClass, target: BaseClass, weapon: any): boolean;

@@ -3,6 +3,8 @@
 ** Shared atributes and skills across all game classes
 */
 
+import { getWeapon } from '../gameMechanics/weaponSystem.js';
+
 export default class BaseClass {
 	constructor(name) {
 		this._playername = name;
@@ -22,9 +24,9 @@ export default class BaseClass {
 		this.actionPoints = 2;	// Action Points
 		this.magicPoints = 10;	// Magic Points
 		this.hasMoved = false;	// Indicates if the character has moved during their turn
-
-		//	Weapons
-		this.weapon = null;
+		this.hasCommitted = false;	// Indicates if the character has used their main action (attack/spell)
+		this.bonusActions = 0;	// Number of bonus actions available from talents
+		this.inventory = [];
 
 		// Talents
 		this.talents = [];
@@ -35,6 +37,9 @@ export default class BaseClass {
 		// Spells
 		this.spells = [];
 		this.cooldowns = {};
+
+		//	Flag for character death
+		this.isDead = false;
 	}
 
 	//	Modifiers
@@ -82,6 +87,10 @@ export default class BaseClass {
 
 	get name() { return this._playername ?? "Unknown"; }
 
+	get currentWeapon() {
+		return this.weapon;
+	}
+
 	addTalent(talentId) {
 		this.talents.push(talentId);
 	}
@@ -103,8 +112,10 @@ export default class BaseClass {
 
 		this.currentHP -= amount;
 
-		if (this.currentHP < 0)
+		if (this.currentHP <= 0) {
 			this.currentHP = 0;
+			this.isDead = true;  // Mark character as dead
+		}
 	}
 
 	heal(amount) {
@@ -115,6 +126,22 @@ export default class BaseClass {
 
 		if (this.currentHP > this.maxHP)
 			this.currentHP = this.maxHP;
+	}
+
+	equipWeapon(weaponId) {
+		// Verify weapon is in inventory
+		if (!this.inventory.includes(weaponId)) {
+			return { success: false, message: "Weapon not in inventory" };
+		}
+		
+		// Get weapon data
+		try {
+			const weaponData = getWeapon(weaponId);
+			this.weapon = weaponData;
+			return { success: true, message: "Weapon equipped", weapon: weaponData };
+		} catch (error) {
+			return { success: false, message: error.message };
+		}
 	}
 }
 

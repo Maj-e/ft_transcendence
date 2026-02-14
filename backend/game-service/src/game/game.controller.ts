@@ -21,15 +21,11 @@ export class GameController {
     const { playerId, action } = body;
     const result = this.game.performAction(playerId, action);
 
-    //  Always return updated state
+    //  Return result directly with game state embedded
     return {
-      result,
+      ...result,
       gameState: this.game.getState(),
     };
   }
 
-  // @Post('move')
-  // move(@Body() body: {x: number; y: number }) {
-  //   return this.game.move(body.x, body.y);
-  // }
 }
