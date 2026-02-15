@@ -107,10 +107,18 @@ export interface GamePlayer {
   maxHP: number;
   currentHP: number;
 
+  /* Movement */
+  movement: number;
+
   /* Equipment & abilities */
   weapon: Weapon | null;
+  inventory: string[];  // weapon IDs the player owns
   talents: string[];
   buffs: ActiveBuff[];
+
+  /* Turn flags (match backend hasMoved/hasCommitted) */
+  hasMoved: boolean;
+  hasCommitted: boolean;
 
   /* Status */
   alive: boolean;
@@ -165,7 +173,9 @@ export interface MoveResult {
  * 6. GAME STATE
  * ────────────────────────────────────────────── */
 
-export type GamePhase = 'nameEntry' | 'classSelect' | 'playing' | 'gameOver';
+export type GamePhase = 'nameEntry' | 'modeSelect' | 'classSelect' | 'lobby' | 'playing' | 'gameOver';
+
+export type GameMode = 'local' | 'online';
 
 export interface CombatLogEntry {
   id: number;
@@ -236,8 +246,8 @@ export const THEME = {
   } as Record<CharacterClass, string>,
 } as const;
 
-/** Default grid size for the game board. */
-export const DEFAULT_GRID_SIZE = 15;
+/** Default grid size for the game board (matches backend 20×20). */
+export const DEFAULT_GRID_SIZE = 20;
 
 /** Action points per turn. */
 export const DEFAULT_AP = 2;

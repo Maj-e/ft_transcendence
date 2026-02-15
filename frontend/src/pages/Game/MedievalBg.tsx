@@ -1,14 +1,12 @@
 /**
- * MedievalBg.tsx — Richly detailed procedural medieval arena.
+ * MedievalBg.tsx — Procedural medieval arena with KayKit-style flat shading.
  *
- * Low-poly KayKit-style flat-shaded environment surrounding the game board.
- * Includes: castle walls with merlons, corner towers with windows, gate arch,
- * scattered props (barrels, crates, weapon racks, market stalls, hay bales,
- * well, training dummies), banners, torches, cobblestone paths, trees, bushes,
- * and atmospheric fog/lighting.
+ * Castle walls, corner towers, gates, torches, banners, scattered props
+ * (barrels, crates, weapon racks, hay bales, training dummies), trees, bushes,
+ * and green grass ground.
  */
 
-import { useRef } from 'react';
+import { useRef, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 
@@ -77,7 +75,6 @@ function Tower({ position, roofColor = C.roof }: { position: [number, number, nu
         <cylinderGeometry args={[1.15, 1.15, 0.4, 8]} />
         <FM color={C.stoneLight} />
       </mesh>
-      {/* Merlons */}
       {Array.from({ length: 8 }).map((_, i) => {
         const a = (i / 8) * Math.PI * 2;
         return (
@@ -87,17 +84,14 @@ function Tower({ position, roofColor = C.roof }: { position: [number, number, nu
           </mesh>
         );
       })}
-      {/* Conical roof */}
       <mesh position={[0, 3.6, 0]} castShadow>
         <coneGeometry args={[1.2, 1.8, 8]} />
         <FM color={roofColor} />
       </mesh>
-      {/* Roof tip */}
       <mesh position={[0, 4.65, 0]}>
         <sphereGeometry args={[0.08, 6, 6]} />
         <FM color={C.gold} emissive={C.gold} emissiveIntensity={0.3} />
       </mesh>
-      {/* Window slits */}
       {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((a, i) => (
         <mesh key={i} position={[Math.cos(a) * 1.01, 1.2, Math.sin(a) * 1.01]} rotation={[0, -a, 0]}>
           <boxGeometry args={[0.08, 0.35, 0.05]} />
@@ -109,7 +103,7 @@ function Tower({ position, roofColor = C.roof }: { position: [number, number, nu
   );
 }
 
-function Wall({ from, to, height = 2.8 }: { from: [number, number]; to: [number, number]; height?: number }) {
+function Wall({ from, to, height = 3.2 }: { from: [number, number]; to: [number, number]; height?: number }) {
   const dx = to[0] - from[0];
   const dz = to[1] - from[1];
   const length = Math.sqrt(dx * dx + dz * dz);
@@ -246,10 +240,6 @@ function Bush({ position, scale = 1 }: { position: [number, number, number]; sca
         <sphereGeometry args={[0.18, 6, 5]} />
         <FM color={C.leavesLight} />
       </mesh>
-      <mesh position={[-0.12, 0.1, -0.08]} castShadow>
-        <sphereGeometry args={[0.2, 6, 5]} />
-        <FM color={C.leavesDark} />
-      </mesh>
     </group>
   );
 }
@@ -258,10 +248,6 @@ function WeaponRack({ position, rotation = 0 }: { position: [number, number, num
   return (
     <group position={position} rotation={[0, rotation, 0]}>
       <mesh position={[0, 0.5, 0]} castShadow>
-        <boxGeometry args={[0.6, 0.06, 0.12]} />
-        <FM color={C.wood} />
-      </mesh>
-      <mesh position={[0, 0.2, 0]}>
         <boxGeometry args={[0.6, 0.06, 0.12]} />
         <FM color={C.wood} />
       </mesh>
@@ -278,10 +264,6 @@ function WeaponRack({ position, rotation = 0 }: { position: [number, number, num
           <mesh>
             <boxGeometry args={[0.02, 0.35, 0.008]} />
             <FM color="#c0c0d0" />
-          </mesh>
-          <mesh position={[0, -0.2, 0]}>
-            <boxGeometry args={[0.06, 0.02, 0.02]} />
-            <FM color={C.gold} />
           </mesh>
         </group>
       ))}
@@ -307,60 +289,6 @@ function TrainingDummy({ position, rotation = 0 }: { position: [number, number, 
       <mesh position={[0, 1.0, 0]} castShadow>
         <sphereGeometry args={[0.1, 6, 6]} />
         <FM color={C.hay} />
-      </mesh>
-    </group>
-  );
-}
-
-function Well({ position }: { position: [number, number, number] }) {
-  return (
-    <group position={position}>
-      <mesh position={[0, 0.15, 0]} castShadow>
-        <cylinderGeometry args={[0.35, 0.4, 0.5, 8]} />
-        <FM color={C.stone} />
-      </mesh>
-      <mesh position={[0, 0.05, 0]}>
-        <cylinderGeometry args={[0.28, 0.28, 0.05, 8]} />
-        <FM color={C.water} />
-      </mesh>
-      <mesh position={[-0.3, 0.7, 0]} castShadow>
-        <boxGeometry args={[0.05, 1.0, 0.05]} />
-        <FM color={C.wood} />
-      </mesh>
-      <mesh position={[0.3, 0.7, 0]} castShadow>
-        <boxGeometry args={[0.05, 1.0, 0.05]} />
-        <FM color={C.wood} />
-      </mesh>
-      <mesh position={[0, 1.2, 0]}>
-        <boxGeometry args={[0.7, 0.05, 0.05]} />
-        <FM color={C.wood} />
-      </mesh>
-      <mesh position={[0, 0.8, 0]}>
-        <cylinderGeometry args={[0.06, 0.05, 0.1, 6]} />
-        <FM color={C.woodDark} />
-      </mesh>
-    </group>
-  );
-}
-
-function MarketStall({ position, rotation = 0, color = C.fabric }: {
-  position: [number, number, number]; rotation?: number; color?: string;
-}) {
-  return (
-    <group position={position} rotation={[0, rotation, 0]}>
-      {[[-0.4, 0, -0.25], [0.4, 0, -0.25], [-0.4, 0, 0.25], [0.4, 0, 0.25]].map(([x, _, z], i) => (
-        <mesh key={i} position={[x, 0.6, z]} castShadow>
-          <cylinderGeometry args={[0.03, 0.035, 1.5, 6]} />
-          <FM color={C.wood} />
-        </mesh>
-      ))}
-      <mesh position={[0, 0.35, 0]} castShadow>
-        <boxGeometry args={[0.9, 0.06, 0.55]} />
-        <FM color={C.plank} />
-      </mesh>
-      <mesh position={[0, 1.35, 0]} castShadow>
-        <boxGeometry args={[1.0, 0.04, 0.65]} />
-        <meshStandardMaterial color={color} side={THREE.DoubleSide} flatShading />
       </mesh>
     </group>
   );
@@ -405,10 +333,6 @@ function Banner({ position, color = C.fabric }: { position: [number, number, num
         <planeGeometry args={[0.6, 0.8]} />
         <meshStandardMaterial color={color} side={THREE.DoubleSide} flatShading />
       </mesh>
-      <mesh position={[0.3, 0.8, 0]}>
-        <coneGeometry args={[0.15, 0.35, 3]} />
-        <meshStandardMaterial color={color} side={THREE.DoubleSide} flatShading />
-      </mesh>
       <mesh position={[0, 1.8, 0]}>
         <sphereGeometry args={[0.05, 6, 6]} />
         <FM color={C.gold} emissive={C.gold} emissiveIntensity={0.4} />
@@ -418,7 +342,7 @@ function Banner({ position, color = C.fabric }: { position: [number, number, num
 }
 
 /* ═══════════════════════════════════════
- * GROUND & TERRAIN
+ * GROUND
  * ═══════════════════════════════════════ */
 
 function ArenaGround({ boardSize }: { boardSize: number }) {
@@ -426,21 +350,11 @@ function ArenaGround({ boardSize }: { boardSize: number }) {
 
   return (
     <group>
-      {/* Large outer grass */}
-      <mesh position={[0, -0.55, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[boardSize * 4, boardSize * 4]} />
-        <meshStandardMaterial color={C.grass} />
+      {/* Wide green grass field */}
+      <mesh position={[0, -0.58, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <circleGeometry args={[boardSize * 2, 32]} />
+        <meshStandardMaterial color={C.grassDark} />
       </mesh>
-      {/* Lighter grass patches */}
-      {[
-        [-8, -0.53, -10], [10, -0.53, 8], [-12, -0.53, 6], [7, -0.53, -12],
-        [14, -0.53, -5], [-6, -0.53, 14], [-15, -0.53, -8], [12, -0.53, 12],
-      ].map(([x, y, z], i) => (
-        <mesh key={i} position={[x, y, z]} rotation={[-Math.PI / 2, i * 0.7, 0]} receiveShadow>
-          <circleGeometry args={[1.5 + (i % 3) * 0.5, 6]} />
-          <meshStandardMaterial color={i % 2 === 0 ? C.grassLight : C.grassDark} />
-        </mesh>
-      ))}
       {/* Arena dirt floor */}
       <mesh position={[0, -0.52, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[boardSize + 2.5, boardSize + 2.5]} />
@@ -473,7 +387,62 @@ function ArenaGround({ boardSize }: { boardSize: number }) {
 
 export default function MedievalBg({ boardSize }: { boardSize: number }) {
   const half = boardSize / 2;
-  const wd = half + 5;
+  const wd = half + 5; // wall distance
+
+  /* Seeded pseudo-random for consistent decoration placement */
+  const decorations = useMemo(() => {
+    let seed = 42;
+    function seededRandom() {
+      seed = (seed * 16807 + 0) % 2147483647;
+      return (seed - 1) / 2147483646;
+    }
+
+    const minR = half + 1.5;
+    const maxR = wd - 1.5;
+
+    function randomArenaPos(r?: number): [number, number, number] {
+      const side = Math.floor(seededRandom() * 4);
+      const offset = minR + seededRandom() * (maxR - minR);
+      const along = (seededRandom() - 0.5) * 2 * (wd - 1.5);
+      switch (side) {
+        case 0: return [along, r ?? -0.3, -offset];
+        case 1: return [along, r ?? -0.3, offset];
+        case 2: return [-offset, r ?? -0.3, along];
+        default: return [offset, r ?? -0.3, along];
+      }
+    }
+
+    const barrels: [number, number, number][] = [];
+    for (let i = 0; i < 8; i++) barrels.push(randomArenaPos());
+
+    const crates: { pos: [number, number, number]; rot: number }[] = [];
+    for (let i = 0; i < 6; i++) crates.push({ pos: randomArenaPos(), rot: seededRandom() * Math.PI });
+
+    const hays: { pos: [number, number, number]; rot: number }[] = [];
+    for (let i = 0; i < 4; i++) hays.push({ pos: randomArenaPos(), rot: seededRandom() * Math.PI });
+
+    const racks: { pos: [number, number, number]; rot: number }[] = [];
+    for (let i = 0; i < 3; i++) racks.push({ pos: randomArenaPos(-0.15), rot: seededRandom() * Math.PI * 2 });
+
+    const dummies: { pos: [number, number, number]; rot: number }[] = [];
+    for (let i = 0; i < 3; i++) dummies.push({ pos: randomArenaPos(-0.15), rot: seededRandom() * Math.PI * 2 });
+
+    const trees: { pos: [number, number, number]; scale: number }[] = [];
+    for (let i = 0; i < 14; i++) {
+      const angle = seededRandom() * Math.PI * 2;
+      const dist = wd + 2 + seededRandom() * 5;
+      trees.push({ pos: [Math.cos(angle) * dist, -0.3, Math.sin(angle) * dist], scale: 0.7 + seededRandom() * 0.6 });
+    }
+
+    const bushes: { pos: [number, number, number]; scale: number }[] = [];
+    for (let i = 0; i < 10; i++) {
+      const angle = seededRandom() * Math.PI * 2;
+      const dist = wd + 0.5 + seededRandom() * 3;
+      bushes.push({ pos: [Math.cos(angle) * dist, -0.35, Math.sin(angle) * dist], scale: 0.6 + seededRandom() * 0.5 });
+    }
+
+    return { barrels, crates, hays, racks, dummies, trees, bushes };
+  }, [half, wd]);
 
   return (
     <group>
@@ -485,27 +454,39 @@ export default function MedievalBg({ boardSize }: { boardSize: number }) {
       <Tower position={[-wd, 1.7, wd]} roofColor={C.roofDark} />
       <Tower position={[wd, 1.7, wd]} roofColor={C.roof} />
 
-      {/* Walls */}
-      <Wall from={[-wd, -wd]} to={[wd, -wd]} />
-      <Wall from={[-wd, wd]}  to={[wd, wd]} />
-      <Wall from={[-wd, -wd]} to={[-wd, wd]} />
-      <Wall from={[wd, -wd]}  to={[wd, wd]} />
+      {/* Mid-wall towers */}
+      <Tower position={[0, 1.7, -wd]} roofColor={C.roof} />
+      <Tower position={[0, 1.7, wd]} roofColor={C.roofDark} />
+      <Tower position={[-wd, 1.7, 0]} roofColor={C.roof} />
+      <Tower position={[wd, 1.7, 0]} roofColor={C.roofDark} />
+
+      {/* Walls — all 4 sides */}
+      <Wall from={[-wd, -wd]} to={[wd, -wd]} height={3.2} />
+      <Wall from={[-wd, wd]} to={[wd, wd]} height={3.2} />
+      <Wall from={[-wd, -wd]} to={[-wd, wd]} height={3.2} />
+      <Wall from={[wd, -wd]} to={[wd, wd]} height={3.2} />
 
       {/* Gates */}
       <Gate position={[0, 0, -wd]} rotation={0} />
       <Gate position={[0, 0, wd]} rotation={Math.PI} />
+      <Gate position={[-wd, 0, 0]} rotation={Math.PI / 2} />
+      <Gate position={[wd, 0, 0]} rotation={-Math.PI / 2} />
 
-      {/* Banners along walls */}
-      <Banner position={[-half - 2, 1.2, -wd + 0.5]} color={C.fabric} />
-      <Banner position={[half + 2, 1.2, -wd + 0.5]} color={C.fabricBlue} />
-      <Banner position={[-half - 2, 1.2, wd - 0.5]} color={C.fabricGreen} />
-      <Banner position={[half + 2, 1.2, wd - 0.5]} color={C.fabricGold} />
-      <Banner position={[-wd + 0.5, 1.2, -half]} color={C.fabricBlue} />
-      <Banner position={[-wd + 0.5, 1.2, half]} color={C.fabric} />
-      <Banner position={[wd - 0.5, 1.2, -half]} color={C.fabricGold} />
-      <Banner position={[wd - 0.5, 1.2, half]} color={C.fabricGreen} />
+      {/* Banners */}
+      {[
+        [-half - 2, 1.2, -wd + 0.5, C.fabric],
+        [half + 2, 1.2, -wd + 0.5, C.fabricBlue],
+        [-half - 2, 1.2, wd - 0.5, C.fabricGreen],
+        [half + 2, 1.2, wd - 0.5, C.fabricGold],
+        [-wd + 0.5, 1.2, -half, C.fabricBlue],
+        [-wd + 0.5, 1.2, half, C.fabric],
+        [wd - 0.5, 1.2, -half, C.fabricGold],
+        [wd - 0.5, 1.2, half, C.fabricGreen],
+      ].map(([x, y, z, c], i) => (
+        <Banner key={`bn-${i}`} position={[x as number, y as number, z as number]} color={c as string} />
+      ))}
 
-      {/* Torches around arena */}
+      {/* Torches around the arena */}
       {[
         [half + 1.8, 0, 0], [-half - 1.8, 0, 0],
         [0, 0, half + 1.8], [0, 0, -half - 1.8],
@@ -515,74 +496,14 @@ export default function MedievalBg({ boardSize }: { boardSize: number }) {
         <Torch key={`at${i}`} position={[x, y, z]} />
       ))}
 
-      {/* Wall torches */}
-      {[
-        [-wd + 0.7, 1.5, -3], [-wd + 0.7, 1.5, 3],
-        [wd - 0.7, 1.5, -3], [wd - 0.7, 1.5, 3],
-        [-3, 1.5, -wd + 0.7], [3, 1.5, -wd + 0.7],
-        [-3, 1.5, wd - 0.7], [3, 1.5, wd - 0.7],
-      ].map(([x, y, z], i) => (
-        <Torch key={`wt${i}`} position={[x, y, z]} />
-      ))}
-
-      {/* Barrels */}
-      <Barrel position={[-wd + 1.5, -0.3, -wd + 1.8]} />
-      <Barrel position={[-wd + 1.8, -0.3, -wd + 1.5]} />
-      <Barrel position={[-wd + 1.6, 0.1, -wd + 1.6]} />
-      <Barrel position={[wd - 1.5, -0.3, wd - 1.8]} />
-      <Barrel position={[wd - 1.8, -0.3, wd - 1.5]} />
-      <Barrel position={[-half - 2.5, -0.3, 0]} />
-      <Barrel position={[-half - 2.8, -0.3, 0.3]} />
-
-      {/* Crates */}
-      <Crate position={[wd - 1.5, -0.3, -wd + 2]} rotation={0.3} />
-      <Crate position={[wd - 1.8, -0.3, -wd + 2.3]} rotation={0.8} />
-      <Crate position={[wd - 1.6, 0.05, -wd + 2.1]} rotation={1.2} />
-      <Crate position={[half + 2.2, -0.3, 0.5]} rotation={0.5} />
-
-      {/* Hay Bales */}
-      <HayBale position={[-wd + 2, -0.3, wd - 2]} rotation={0.4} />
-      <HayBale position={[-wd + 2.4, -0.3, wd - 1.8]} rotation={1.2} />
-      <HayBale position={[half + 2, -0.3, -2]} rotation={0.7} />
-
-      {/* Weapon Racks */}
-      <WeaponRack position={[-half - 2.5, -0.15, -3]} rotation={Math.PI / 2} />
-      <WeaponRack position={[half + 2.5, -0.15, 3]} rotation={-Math.PI / 2} />
-
-      {/* Training Dummies */}
-      <TrainingDummy position={[-half - 3, -0.15, 2]} rotation={Math.PI / 4} />
-      <TrainingDummy position={[half + 3, -0.15, -2]} rotation={-Math.PI / 3} />
-
-      {/* Well */}
-      <Well position={[half + 3, -0.2, half + 3]} />
-
-      {/* Market Stalls */}
-      <MarketStall position={[-half - 3.5, -0.1, -half - 2]} rotation={Math.PI / 4} color={C.fabric} />
-      <MarketStall position={[half + 3.5, -0.1, half + 2]} rotation={-Math.PI / 4} color={C.fabricBlue} />
-
-      {/* Trees outside walls */}
-      {[
-        [-wd - 2, -0.3, -wd - 2], [wd + 2, -0.3, -wd - 3], [-wd - 3, -0.3, wd + 2],
-        [wd + 3, -0.3, wd + 2], [-wd - 4, -0.3, 0], [wd + 4, -0.3, 0],
-        [0, -0.3, -wd - 3], [0, -0.3, wd + 3],
-        [-wd - 2, -0.3, -3], [-wd - 2, -0.3, 4],
-        [wd + 2, -0.3, -4], [wd + 2, -0.3, 3],
-      ].map(([x, y, z], i) => (
-        <Tree key={`t${i}`} position={[x, y, z]} scale={0.8 + (i % 4) * 0.15} />
-      ))}
-
-      {/* Bushes */}
-      {[
-        [-wd - 1, -0.35, -2], [wd + 1, -0.35, 2],
-        [-3, -0.35, -wd - 1], [4, -0.35, wd + 1],
-        [-wd - 1.5, -0.35, wd + 1], [wd + 1.5, -0.35, -wd - 1],
-        [-wd + 2, -0.35, 0], [wd - 2, -0.35, 0],
-      ].map(([x, y, z], i) => (
-        <Bush key={`b${i}`} position={[x, y, z]} scale={0.7 + (i % 3) * 0.15} />
-      ))}
-
-      {/* Fog / atmosphere */}
-      <fog attach="fog" args={['#1a1510', 20, boardSize * 4]} />
+      {/* Decorations */}
+      {decorations.barrels.map((pos, i) => <Barrel key={`rb-${i}`} position={pos} />)}
+      {decorations.crates.map((c, i) => <Crate key={`rc-${i}`} position={c.pos} rotation={c.rot} />)}
+      {decorations.hays.map((h, i) => <HayBale key={`rh-${i}`} position={h.pos} rotation={h.rot} />)}
+      {decorations.racks.map((r, i) => <WeaponRack key={`rk-${i}`} position={r.pos} rotation={r.rot} />)}
+      {decorations.dummies.map((d, i) => <TrainingDummy key={`td-${i}`} position={d.pos} rotation={d.rot} />)}
+      {decorations.trees.map((t, i) => <Tree key={`rt-${i}`} position={t.pos} scale={t.scale} />)}
+      {decorations.bushes.map((b, i) => <Bush key={`rbu-${i}`} position={b.pos} scale={b.scale} />)}
     </group>
   );
 }

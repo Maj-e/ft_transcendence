@@ -53,6 +53,7 @@ import type {
   GamePlayer,
   GameState,
   GamePhase,
+  GameMode,
   AttackResult,
 } from './types';
 import { THEME, DEFAULT_GRID_SIZE, getMeleeAttack, getRangedAttack, getMagicAttack } from './types';
@@ -71,6 +72,9 @@ import { TurnBanner, ActionBar, TurnOrder } from './HUD';
 import Collapsible from './Collapsible';
 import ChatPanel from './ChatPanel';
 import MedievalBg from './MedievalBg';
+import WeaponsPanel from './WeaponsPanel';
+import LobbyScreen from './LobbyScreen';
+import { useMultiplayer } from './useMultiplayer';
 
 /* ──────────────────────────────────────────────
  * Constants
@@ -89,15 +93,11 @@ const CLICK_THRESHOLD_PX = 6;
 const WALK_CELL_MS = 200;
 
 /* ──────────────────────────────────────────────
- * ZoomToMouse — makes the scroll wheel zoom toward the pointer
- * while keeping OrbitControls rotation centered on the board.
+ * SimpleZoom — scroll wheel zooms toward board center (0,0,0).
  * ────────────────────────────────────────────── */
 
-function ZoomToMouse({ controlsRef }: { controlsRef: React.RefObject<any> }) {
+function SimpleZoom({ controlsRef }: { controlsRef: React.RefObject<any> }) {
   const { camera, gl } = useThree();
-  const raycaster = useMemo(() => new THREE.Raycaster(), []);
-  const mouse = useMemo(() => new THREE.Vector2(), []);
-  const plane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.5), []);
 
   useEffect(() => {
     const canvas = gl.domElement;
@@ -106,17 +106,6 @@ function ZoomToMouse({ controlsRef }: { controlsRef: React.RefObject<any> }) {
       const controls = controlsRef.current;
       if (!controls) return;
 
-      /* Convert mouse to NDC */
-      const rect = canvas.getBoundingClientRect();
-      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(mouse, camera);
-
-      /* Intersect ground plane to find where mouse points */
-      const intersection = new THREE.Vector3();
-      if (!raycaster.ray.intersectPlane(plane, intersection)) return;
-
-      /* Zoom: scale distance-to-target */
       const zoomIn = e.deltaY < 0;
       const zoomFactor = zoomIn ? 0.88 : 1.12;
 
@@ -126,20 +115,13 @@ function ZoomToMouse({ controlsRef }: { controlsRef: React.RefObject<any> }) {
       const maxDist = Math.max(40, GRID_SIZE * CELL_SIZE * 2.5);
       const newDist = THREE.MathUtils.clamp(dist * zoomFactor, 3, maxDist);
 
-      /* Shift OrbitControls target toward mouse intersection */
-      const shiftFactor = zoomIn ? 0.12 : -0.06;
-      target.x += (intersection.x - target.x) * shiftFactor;
-      target.z += (intersection.z - target.z) * shiftFactor;
-
-      /* Reposition camera keeping same direction from new target */
       dir.normalize().multiplyScalar(newDist);
       camera.position.copy(target).add(dir);
-
       controls.update();
     };
     canvas.addEventListener('wheel', handler, { passive: false });
     return () => canvas.removeEventListener('wheel', handler);
-  }, [camera, gl, raycaster, mouse, plane, controlsRef]);
+  }, [camera, gl, controlsRef]);
 
   return null;
 }
@@ -213,10 +195,15 @@ export default function Game() {
   /* Phase */
   const [phase, setPhase] = useState<GamePhase>('nameEntry');
   const [playerName, setPlayerName] = useState('');
+  const [gameMode, setGameMode] = useState<GameMode>('local');
+  const [selectedClass, setSelectedClass] = useState<CharacterClass>('fighter');
 
   /* Engine */
   const engineRef = useRef<GameEngine | null>(null);
   const [gameState, setGameState] = useState<GameState | null>(null);
+
+  /* Multiplayer */
+  const [mpState, mpActions] = useMultiplayer();
 
   /* UI state */
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
@@ -239,6 +226,9 @@ export default function Game() {
   const [rightOpen, setRightOpen] = useState(true);
   const [chatOpen, setChatOpen] = useState(false);
 
+  /* Default camera position for recenter */
+  const defaultCameraPos = useMemo(() => computeCameraPos(), []);
+  
   /* Camera */
   const [cameraPos, setCameraPos] = useState<[number, number, number]>(computeCameraPos);
   useEffect(() => {
@@ -247,12 +237,89 @@ export default function Game() {
     return () => window.removeEventListener('resize', h);
   }, []);
 
+  /* ── Sync server state → local gameState for online mode ── */
+  useEffect(() => {
+    if (gameMode !== 'online' || phase !== 'playing') return;
+    const ss = mpState.serverState;
+    if (!ss || !ss.players) return;
+
+    const serverPlayers: GamePlayer[] = ss.players.map((sp: any) => ({
+      id: sp.id,
+      name: sp.name,
+      position: sp.position ?? { x: 0, y: 0 },
+      classType: (sp.classType ?? 'fighter') as CharacterClass,
+      isAI: false,
+      actionPoints: sp.actionPoints ?? 1,
+      defaultActionPoints: 1,
+      alreadyAttacked: sp.hasCommitted ?? false,
+      str: sp.str ?? 5,
+      dex: sp.dex ?? 5,
+      con: sp.con ?? 5,
+      int: sp.int ?? 5,
+      melee: sp.melee ?? 0,
+      ranged: sp.ranged ?? 0,
+      magic: sp.magic ?? 0,
+      maxHP: sp.maxHP ?? 20,
+      currentHP: sp.currentHP ?? 20,
+      movement: sp.movement ?? 6,
+      weapon: sp.weapon ?? null,
+      inventory: sp.inventory ?? [],
+      talents: sp.talents ?? [],
+      buffs: sp.buffs ?? [],
+      hasMoved: sp.hasMoved ?? false,
+      hasCommitted: sp.hasCommitted ?? false,
+      alive: sp.alive ?? !sp.isDead,
+      magicPoints: sp.magicPoints ?? 0,
+      maxMagicPoints: sp.maxMagicPoints ?? 0,
+      spells: sp.spells ?? [],
+      cooldowns: sp.cooldowns ?? {},
+    }));
+
+    const alivePlayers = serverPlayers.filter((p) => p.alive);
+    const activeId = ss.activePlayerId;
+    const currentIdx = alivePlayers.findIndex((p) => p.id === activeId);
+    const onlyOneAlive = alivePlayers.length <= 1 && serverPlayers.length > 1;
+
+    const gs: GameState = {
+      players: serverPlayers,
+      map: ss.map ?? [],
+      currentTurnIndex: currentIdx >= 0 ? currentIdx : 0,
+      turnNumber: ss.turnNumber ?? 1,
+      phase: onlyOneAlive ? 'gameOver' : 'playing',
+      winner: onlyOneAlive ? alivePlayers[0] ?? null : null,
+      log: [],
+      logIdCounter: 0,
+    };
+    setGameState(gs);
+
+    /* Update anim positions from server — snap to server's authoritative positions */
+    setPlayerAnims((prev) => {
+      const next = { ...prev };
+      for (const p of serverPlayers) {
+        const w = gridToWorld(p.position);
+        if (!next[p.id]) {
+          next[p.id] = { animState: p.alive ? 'idle' : 'death', worldPos: w, facingAngle: 0 };
+        } else {
+          /* Update position from server, keep anim state */
+          next[p.id] = { ...next[p.id], worldPos: w };
+        }
+      }
+      return next;
+    });
+  }, [mpState.serverState, gameMode, phase]);
+
   /* ── Derived ── */
 
-  const humanPlayer = useMemo(() =>
-    gameState?.players.find((p) => !p.isAI && p.alive) ?? null,
-    [gameState],
-  );
+  const humanPlayer = useMemo(() => {
+    if (!gameState) return null;
+    if (gameMode === 'online') {
+      /* In online mode, find the player matching our server-assigned ID */
+      return gameState.players.find(
+        (p) => p.id === mpState.playerId && p.alive,
+      ) ?? null;
+    }
+    return gameState.players.find((p) => !p.isAI && p.alive) ?? null;
+  }, [gameState, gameMode, mpState.playerId]);
 
   const currentPlayer = useMemo(() => {
     if (!gameState) return null;
@@ -273,16 +340,81 @@ export default function Game() {
     setPlayerAnims(map);
   }, []);
 
+  /* ── Auto-transition: non-host sees started=true during lobby polling ── */
+  useEffect(() => {
+    if (gameMode !== 'online' || phase !== 'lobby') return;
+    const ss = mpState.serverState;
+    if (!ss?.started) return;
+    /* Server says game has started — transition to playing */
+    const sp = ss.players ?? [];
+    const fakePlayers: GamePlayer[] = sp.map((p: any) => ({
+      id: p.id,
+      name: p.name,
+      position: p.position ?? { x: 0, y: 0 },
+      classType: (p.classType ?? 'fighter') as CharacterClass,
+      isAI: false,
+      actionPoints: 1, defaultActionPoints: 1, alreadyAttacked: false,
+      str: 5, dex: 5, con: 5, int: 5, melee: 0, ranged: 0, magic: 0,
+      maxHP: 20, currentHP: 20, movement: 6, weapon: null, inventory: [],
+      talents: [], buffs: [], hasMoved: false, hasCommitted: false,
+      alive: true, magicPoints: 0, maxMagicPoints: 0, spells: [], cooldowns: {},
+    }));
+    initAnims(fakePlayers);
+    setPhase('playing');
+  }, [mpState.serverState, gameMode, phase, initAnims]);
+
   /* ── Ranges (only when human selected and it's their turn) ── */
   const moveCells = useMemo(() => {
-    if (!engineRef.current || !humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
+    if (!humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
+    if (humanPlayer.hasMoved || humanPlayer.hasCommitted) return [];
+
+    if (gameMode === 'online' && gameState) {
+      /* Compute movement range client-side from server data */
+      const range = humanPlayer.movement ?? 6;
+      const cells: Position[] = [];
+      const occupied = new Set(gameState.players.filter(p => p.alive).map(p => `${p.position.x},${p.position.y}`));
+      for (let x = 0; x < GRID_SIZE; x++) {
+        for (let y = 0; y < GRID_SIZE; y++) {
+          if (manhattan(humanPlayer.position, { x, y }) <= range && !occupied.has(`${x},${y}`)) {
+            cells.push({ x, y });
+          }
+        }
+      }
+      return cells;
+    }
+
+    if (!engineRef.current) return [];
     return engineRef.current.getMovementRange(humanPlayer.id);
-  }, [gameState, humanPlayer, isPlayerTurn, selectedPlayerId]);
+  }, [gameState, humanPlayer, isPlayerTurn, selectedPlayerId, gameMode]);
 
   const attackCells = useMemo(() => {
-    if (!engineRef.current || !humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
+    if (!humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
+    if (humanPlayer.hasCommitted || humanPlayer.alreadyAttacked) return [];
+
+    if (gameMode === 'online' && gameState) {
+      /* Show cells where enemies are within weapon range */
+      const weapon = humanPlayer.weapon;
+      const range = weapon?.range ?? 1;
+      return gameState.players
+        .filter((p: GamePlayer) => p.alive && p.id !== humanPlayer.id)
+        .filter((p: GamePlayer) => chebyshev(humanPlayer.position, p.position) <= range)
+        .map((p: GamePlayer) => p.position);
+    }
+
+    if (!engineRef.current) return [];
     return engineRef.current.getAttackRange(humanPlayer.id);
-  }, [gameState, humanPlayer, isPlayerTurn, selectedPlayerId]);
+  }, [gameState, humanPlayer, isPlayerTurn, selectedPlayerId, gameMode]);
+
+  /* ── Camera recenter ── */
+  const handleRecenterCamera = useCallback(() => {
+    const controls = orbitControlsRef.current;
+    if (!controls) return;
+    const cam = controls.object;
+    const pos = computeCameraPos();
+    cam.position.set(pos[0], pos[1], pos[2]);
+    controls.target.set(0, 0, 0);
+    controls.update();
+  }, []);
 
   /* ── Engine callback ── */
   const onEngineStateChange = useCallback((state: GameState) => {
@@ -369,6 +501,22 @@ export default function Game() {
    * ────────────────────────────────────────── */
 
   const doAnimatedMove = useCallback(async (playerId: number, target: Position) => {
+    if (gameMode === 'online') {
+      /* Online: send move action to server, animation handled by state sync */
+      setAnimBusy(true);
+      const player = gameState?.players.find((p) => p.id === playerId);
+      if (player) {
+        const from = { ...player.position };
+        const path = orthogonalPath(from, target);
+        for (let i = 1; i < path.length; i++) {
+          await animateWalk(playerId, path[i - 1], path[i]);
+        }
+      }
+      await mpActions.sendAction({ type: 'move', x: target.x, y: target.y });
+      setAnimBusy(false);
+      return;
+    }
+
     const engine = engineRef.current;
     if (!engine) return;
     const player = engine.state.players.find((p) => p.id === playerId);
@@ -388,13 +536,27 @@ export default function Game() {
 
     setGameState(engine.getSnapshot());
     setAnimBusy(false);
-  }, [animateWalk]);
+  }, [animateWalk, gameMode, gameState, mpActions]);
 
   /* ──────────────────────────────────────────
    * ATTACK with animation
    * ────────────────────────────────────────── */
 
   const doAnimatedAttack = useCallback(async (attackerId: number, targetId: number, skill: 'melee' | 'ranged' | 'magic') => {
+    if (gameMode === 'online') {
+      /* Online: play local animation then send attack to server */
+      const attacker = gameState?.players.find((p) => p.id === attackerId);
+      const target = gameState?.players.find((p) => p.id === targetId);
+      if (!attacker || !target) return;
+
+      setAnimBusy(true);
+      const isRanged = skill === 'ranged' || skill === 'magic';
+      await animateAttack(attackerId, targetId, attacker.position, target.position, isRanged);
+      await mpActions.sendAction({ type: 'attack', targetId });
+      setAnimBusy(false);
+      return;
+    }
+
     const engine = engineRef.current;
     if (!engine) return;
     const attacker = engine.state.players.find((p) => p.id === attackerId);
@@ -420,13 +582,19 @@ export default function Game() {
     }
 
     setAnimBusy(false);
-  }, [animateAttack]);
+  }, [animateAttack, gameMode, gameState, mpActions]);
 
   /* ──────────────────────────────────────────
    * Start game
    * ────────────────────────────────────────── */
 
   const startGame = useCallback((classType: CharacterClass) => {
+    setSelectedClass(classType);
+    if (gameMode === 'online') {
+      /* In online mode, transition to lobby instead of starting locally */
+      setPhase('lobby');
+      return;
+    }
     const engine = new GameEngine(GRID_SIZE);
     engine.onStateChange(onEngineStateChange);
     engine.addPlayer(playerName, classType, false);
@@ -437,7 +605,21 @@ export default function Game() {
     setGameState(snap);
     initAnims(snap.players);
     setPhase('playing');
-  }, [playerName, onEngineStateChange, initAnims]);
+  }, [playerName, gameMode, onEngineStateChange, initAnims]);
+
+  /* ── Weapon change handler (free action) ── */
+  const handleChangeWeapon = useCallback((weaponId: string) => {
+    if (!humanPlayer || !isPlayerTurn) return;
+
+    if (gameMode === 'online') {
+      mpActions.sendAction({ type: 'changeWeapon', weaponId });
+      return;
+    }
+
+    if (!engineRef.current) return;
+    engineRef.current.changeWeapon(humanPlayer.id, weaponId);
+    setGameState(engineRef.current.getSnapshot());
+  }, [humanPlayer, isPlayerTurn, gameMode, mpActions]);
 
   /* ──────────────────────────────────────────
    * AI turn loop (with walk animation)
@@ -457,7 +639,7 @@ export default function Game() {
       if (!cur || !cur.isAI || engine.state.phase === 'gameOver') break;
 
       /* AI takes actions step-by-step with animations */
-      while (cur.actionPoints > 0 && cur.alive && engine.state.phase === 'playing') {
+      while (!cur.hasCommitted && cur.alive && engine.state.phase === 'playing') {
         const prevPos = { ...cur.position };
         const acted = aiTryAttackWithAnim(engine, cur) || aiTryMoveWithAnim(engine, cur);
         if (!acted) break;
@@ -494,7 +676,7 @@ export default function Game() {
 
   /* AI helpers without engine's built-in AI (so we can animate moves) */
   function aiTryAttackWithAnim(engine: GameEngine, ai: GamePlayer): boolean {
-    if (ai.alreadyAttacked || ai.actionPoints < 1 || !ai.weapon) return false;
+    if (ai.alreadyAttacked || ai.hasCommitted || !ai.weapon) return false;
     const targets = engine.getValidTargets(ai.id);
     if (targets.length === 0) return false;
     targets.sort((a, b) => a.currentHP - b.currentHP);
@@ -523,7 +705,7 @@ export default function Game() {
   }
 
   function aiTryMoveWithAnim(engine: GameEngine, ai: GamePlayer): boolean {
-    if (ai.actionPoints < 1) return false;
+    if (ai.hasMoved || ai.hasCommitted) return false;
     const enemies = engine.state.players.filter((p) => p.alive && !p.isAI);
     if (enemies.length === 0) return false;
     enemies.sort((a, b) => manhattan(ai.position, a.position) - manhattan(ai.position, b.position));
@@ -546,23 +728,31 @@ export default function Game() {
     return true;
   }
 
-  /* Trigger AI turns when it's an AI's turn */
+  /* Trigger AI turns when it's an AI's turn (local mode only) */
   useEffect(() => {
+    if (gameMode === 'online') return;
     if (!currentPlayer || !gameState || isGameOver || aiTurnActive) return;
     if (currentPlayer.isAI) runAITurns();
-  }, [currentPlayer?.id, isGameOver]);
+  }, [currentPlayer?.id, isGameOver, gameMode]);
 
   /* ──────────────────────────────────────────
    * Player actions
    * ────────────────────────────────────────── */
 
   const handleEndTurn = useCallback(() => {
-    if (!engineRef.current || !isPlayerTurn || animBusy) return;
+    if (!isPlayerTurn || animBusy) return;
     setActionTarget(null);
     setSelectedPlayerId(null);
+
+    if (gameMode === 'online') {
+      mpActions.sendAction({ type: 'endTurn' });
+      return;
+    }
+
+    if (!engineRef.current) return;
     engineRef.current.endTurn();
     setGameState(engineRef.current.getSnapshot());
-  }, [isPlayerTurn, animBusy]);
+  }, [isPlayerTurn, animBusy, gameMode, mpActions]);
 
   /* ──────────────────────────────────────────
    * Click-vs-drag detection on the canvas
@@ -584,8 +774,7 @@ export default function Game() {
 
   /* Cell click (from Board) — only if it was a short click */
   const handleCellClick = useCallback((cell: Position) => {
-    const engine = engineRef.current;
-    if (!engine || !humanPlayer || !isPlayerTurn || aiTurnActive || animBusy) return;
+    if (!humanPlayer || !isPlayerTurn || aiTurnActive || animBusy) return;
 
     /* If player isn't selected yet, clicking own cell selects */
     if (cell.x === humanPlayer.position.x && cell.y === humanPlayer.position.y) {
@@ -597,6 +786,24 @@ export default function Game() {
     /* If player not selected, ignore cell clicks */
     if (selectedPlayerId !== humanPlayer.id) return;
 
+    if (gameMode === 'online' && gameState) {
+      /* Online: check if clicked on another player → show action panel */
+      const clickedPlayer = gameState.players.find(
+        (p) => p.alive && p.position.x === cell.x && p.position.y === cell.y,
+      );
+      if (clickedPlayer && clickedPlayer.id !== humanPlayer.id) {
+        setActionTarget(clickedPlayer);
+        return;
+      }
+      /* Empty cell → try to move */
+      doAnimatedMove(humanPlayer.id, cell);
+      setActionTarget(null);
+      return;
+    }
+
+    const engine = engineRef.current;
+    if (!engine) return;
+
     /* Check if clicked on another player → show action panel */
     const clickedPlayer = engine.getPlayerAt(cell);
     if (clickedPlayer && clickedPlayer.id !== humanPlayer.id) {
@@ -607,12 +814,11 @@ export default function Game() {
     /* Empty cell → try to move with animation */
     doAnimatedMove(humanPlayer.id, cell);
     setActionTarget(null);
-  }, [humanPlayer, isPlayerTurn, aiTurnActive, animBusy, selectedPlayerId, doAnimatedMove]);
+  }, [humanPlayer, isPlayerTurn, aiTurnActive, animBusy, selectedPlayerId, doAnimatedMove, gameMode, gameState]);
 
   /* Player mesh click */
   const handlePlayerMeshClick = useCallback((player: GamePlayer) => {
-    const engine = engineRef.current;
-    if (!engine || !humanPlayer || aiTurnActive || animBusy) return;
+    if (!humanPlayer || aiTurnActive || animBusy) return;
 
     if (player.id === humanPlayer.id) {
       /* Click own character → select / deselect */
@@ -629,25 +835,36 @@ export default function Game() {
 
   /* Handle attack from action panel */
   const handleAttack = useCallback(async (skill: 'melee' | 'ranged' | 'magic') => {
-    if (!engineRef.current || !humanPlayer || !actionTarget || !isPlayerTurn) return;
+    if (!humanPlayer || !actionTarget || !isPlayerTurn) return;
+    if (gameMode !== 'online' && !engineRef.current) return;
     setActionTarget(null);
     await doAnimatedAttack(humanPlayer.id, actionTarget.id, skill);
-  }, [humanPlayer, actionTarget, isPlayerTurn, doAnimatedAttack]);
+  }, [humanPlayer, actionTarget, isPlayerTurn, doAnimatedAttack, gameMode]);
 
   const handleRestart = useCallback(() => {
+    if (gameMode === 'online') mpActions.disconnect();
     engineRef.current = null;
     setGameState(null);
     setSelectedPlayerId(null);
     setActionTarget(null);
     setPlayerAnims({});
     setPhase('classSelect');
-  }, []);
+  }, [gameMode, mpActions]);
 
   /* Can the human attack the target and with what skills? */
   const attackOptions = useMemo(() => {
-    if (!engineRef.current || !humanPlayer || !actionTarget || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
-    const validTargets = engineRef.current.getValidTargets(humanPlayer.id);
-    const canHit = validTargets.some((t) => t.id === actionTarget.id);
+    if (!humanPlayer || !actionTarget || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
+
+    /* Check if target is in weapon range */
+    let canHit = false;
+    if (gameMode === 'online') {
+      const weapon = humanPlayer.weapon;
+      const range = weapon?.range ?? 1;
+      canHit = chebyshev(humanPlayer.position, actionTarget.position) <= range;
+    } else if (engineRef.current) {
+      const validTargets = engineRef.current.getValidTargets(humanPlayer.id);
+      canHit = validTargets.some((t) => t.id === actionTarget.id);
+    }
     if (!canHit) return [];
 
     const weapon = humanPlayer.weapon;
@@ -681,7 +898,7 @@ export default function Game() {
     }
 
     /* Add available spells as attack options for mages */
-    if (humanPlayer.spells && humanPlayer.spells.length > 0) {
+    if (humanPlayer.spells && humanPlayer.spells.length > 0 && engineRef.current) {
       const available = engineRef.current.getAvailableSpells(humanPlayer.id);
       for (const spellId of available) {
         const spell = SPELLS[spellId];
@@ -698,16 +915,17 @@ export default function Game() {
     }
 
     return options;
-  }, [humanPlayer, actionTarget, isPlayerTurn, selectedPlayerId, gameState]);
+  }, [humanPlayer, actionTarget, isPlayerTurn, selectedPlayerId, gameState, gameMode]);
 
-  /* Available self-cast spells (heal, buff, teleport) */
+  /* Available self-cast spells (heal, buff, teleport) — local mode only for now */
   const selfSpells = useMemo(() => {
+    if (gameMode === 'online') return [];
     if (!engineRef.current || !humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
     const available = engineRef.current.getAvailableSpells(humanPlayer.id);
     return available
       .map((sid) => SPELLS[sid])
       .filter((s) => s && (s.target === 'self'));
-  }, [humanPlayer, isPlayerTurn, selectedPlayerId, gameState]);
+  }, [humanPlayer, isPlayerTurn, selectedPlayerId, gameState, gameMode]);
 
   const handleSelfSpell = useCallback((spellId: string) => {
     if (!engineRef.current || !humanPlayer) return;
@@ -720,10 +938,84 @@ export default function Game() {
    * ────────────────────────────────────────── */
 
   if (phase === 'nameEntry') {
-    return <PlayerNameForm onSubmit={(name) => { setPlayerName(name); setPhase('classSelect'); }} />;
+    return <PlayerNameForm onSubmit={(name) => { setPlayerName(name); setPhase('modeSelect'); }} />;
   }
+
+  if (phase === 'modeSelect') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: THEME.bgGradient, fontFamily: "'Segoe UI', sans-serif", gap: 24 }}>
+        <div style={{ background: THEME.panelBg, border: `1px solid ${THEME.panelBorder}`, borderRadius: 14, padding: '40px 48px', boxShadow: THEME.panelShadow, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
+          <h1 style={{ color: THEME.gold, fontSize: 26, fontWeight: 700, margin: 0, letterSpacing: 2 }}>⚔ Choose Mode</h1>
+          <p style={{ color: THEME.textSecondary, fontSize: 13, margin: 0 }}>Welcome, <span style={{ color: THEME.parchment }}>{playerName}</span></p>
+          <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
+            <button
+              onClick={() => { setGameMode('local'); setPhase('classSelect'); }}
+              style={{ padding: '16px 32px', background: 'linear-gradient(135deg, #4a7c59, #2d5a3f)', border: `1px solid #5a9a6a`, borderRadius: 10, color: '#e8f5e9', fontSize: 15, fontWeight: 700, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, transition: 'transform 0.15s', minWidth: 140 }}
+              onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.05)'}
+              onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+            >
+              <span style={{ fontSize: 28 }}>🏰</span>
+              <span>Play Local</span>
+              <span style={{ fontSize: 10, opacity: 0.7, fontWeight: 400 }}>vs AI opponents</span>
+            </button>
+            <button
+              onClick={() => { setGameMode('online'); setPhase('classSelect'); }}
+              style={{ padding: '16px 32px', background: 'linear-gradient(135deg, #5a4a7c, #3f2d5a)', border: `1px solid #7a5a9a`, borderRadius: 10, color: '#e8e0f5', fontSize: 15, fontWeight: 700, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, transition: 'transform 0.15s', minWidth: 140 }}
+              onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.05)'}
+              onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+            >
+              <span style={{ fontSize: 28 }}>⚔️</span>
+              <span>Play Online</span>
+              <span style={{ fontSize: 10, opacity: 0.7, fontWeight: 400 }}>multiplayer battle</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (phase === 'classSelect') {
     return <ClassSelect playerName={playerName} onSelect={startGame} />;
+  }
+
+  if (phase === 'lobby') {
+    return (
+      <LobbyScreen
+        playerName={playerName}
+        selectedClass={selectedClass}
+        lobbyPlayers={mpState.lobbyPlayers}
+        gameId={mpState.gameId}
+        status={mpState.status}
+        error={mpState.error}
+        onCreateRoom={() => mpActions.createGame(playerName, selectedClass)}
+        onJoinRoom={(roomId) => mpActions.joinGame(roomId, playerName, selectedClass)}
+        onStartGame={async () => {
+          /* Start the game on the server — keep polling for state updates */
+          const ok = await mpActions.startGame();
+          if (!ok) return;
+          /* Init anims from the current server players */
+          const sp = mpState.serverState?.players ?? mpState.lobbyPlayers;
+          const fakePlayers: GamePlayer[] = sp.map((p: any) => ({
+            id: p.id,
+            name: p.name,
+            position: p.position ?? { x: 0, y: 0 },
+            classType: (p.classType ?? 'fighter') as CharacterClass,
+            isAI: false,
+            actionPoints: 1, defaultActionPoints: 1, alreadyAttacked: false,
+            str: 5, dex: 5, con: 5, int: 5, melee: 0, ranged: 0, magic: 0,
+            maxHP: 20, currentHP: 20, movement: 6, weapon: null, inventory: [],
+            talents: [], buffs: [], hasMoved: false, hasCommitted: false,
+            alive: true, magicPoints: 0, maxMagicPoints: 0, spells: [], cooldowns: {},
+          }));
+          initAnims(fakePlayers);
+          setPhase('playing');
+        }}
+        onBack={() => {
+          mpActions.disconnect();
+          setPhase('classSelect');
+        }}
+      />
+    );
   }
 
   const players = gameState?.players ?? [];
@@ -761,6 +1053,17 @@ export default function Game() {
         <Collapsible title="Player Stats" defaultOpen={true}>
           <PanelPlayer player={humanPlayer} />
         </Collapsible>
+
+        {/* Weapon inventory & switching */}
+        {humanPlayer && (
+          <Collapsible title="Weapons" defaultOpen={true}>
+            <WeaponsPanel
+              player={humanPlayer}
+              isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
+              onChangeWeapon={handleChangeWeapon}
+            />
+          </Collapsible>
+        )}
 
         {/* Self-spells quick-cast */}
         {selfSpells.length > 0 && (
@@ -854,8 +1157,8 @@ export default function Game() {
           );
         })}
 
-        {/* Zoom toward mouse, rotation stays around board center */}
-        <ZoomToMouse controlsRef={orbitControlsRef} />
+        {/* Zoom centered on board */}
+        <SimpleZoom controlsRef={orbitControlsRef} />
         <OrbitControls
           ref={orbitControlsRef}
           target={[0, 0, 0]}
@@ -911,6 +1214,35 @@ export default function Game() {
         humanPlayer={humanPlayer}
       />
 
+      {/* Camera recenter button */}
+      <button
+        onClick={handleRecenterCamera}
+        title="Recenter camera"
+        style={{
+          position: 'absolute',
+          bottom: 14,
+          right: 14,
+          zIndex: 30,
+          width: 40,
+          height: 40,
+          borderRadius: '50%',
+          border: `1px solid ${THEME.panelBorder}`,
+          background: THEME.panelBg,
+          color: THEME.gold,
+          fontSize: 20,
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.5)',
+          transition: 'background 0.15s, transform 0.15s',
+        }}
+        onMouseEnter={e => { e.currentTarget.style.background = 'rgba(196,163,90,0.2)'; e.currentTarget.style.transform = 'scale(1.1)'; }}
+        onMouseLeave={e => { e.currentTarget.style.background = THEME.panelBg; e.currentTarget.style.transform = 'scale(1)'; }}
+      >
+        ⌖
+      </button>
+
       {/* Action panel with attack options */}
       {actionTarget && (
         <ActionPanel
@@ -936,7 +1268,7 @@ export default function Game() {
       {/* Select hint when not selected */}
       {isPlayerTurn && !selectedPlayerId && !aiTurnActive && !animBusy && (
         <div style={{ position: 'absolute', bottom: 80, left: '50%', transform: 'translateX(-50%)', background: 'rgba(30,20,10,0.85)', border: `1px solid ${THEME.panelBorder}`, borderRadius: 8, padding: '8px 20px', color: THEME.gold, fontSize: 13, fontWeight: 600, zIndex: 25, letterSpacing: 0.5, animation: 'pulse 2s infinite' }}>
-          Click your character to select
+          Click your character to select — Move first, then attack
         </div>
       )}
     </div>

@@ -74,7 +74,7 @@ function createPlayer(
   isAI: boolean,
 ): GamePlayer {
   const def = CLASS_DEFS[classType];
-  const weapon = WEAPONS[def.defaultWeapon] ?? null;
+  const primaryWeapon = WEAPONS[def.defaultWeapons[0]] ?? null;
 
   const base: GamePlayer = {
     id: nextPlayerId++,
@@ -98,9 +98,14 @@ function createPlayer(
     maxHP: 15 + def.con * 2,
     currentHP: 15 + def.con * 2,
 
-    weapon,
+    movement: 6 + (def.dex - 5),
+
+    weapon: primaryWeapon,
+    inventory: [...def.defaultWeapons],
     talents: [def.defaultTalent],
     buffs: [],
+    hasMoved: false,
+    hasCommitted: false,
     alive: true,
 
     magicPoints: classType === 'mage' ? 10 : 0,
@@ -295,10 +300,10 @@ export class GameEngine {
     return !this.getPlayerAt(pos);
   }
 
-  /** All cells this player can move to (Manhattan ≤ movement, empty, within AP). */
+  /** All cells this player can move to (Manhattan ≤ movement, empty, not yet moved/committed). */
   getMovementRange(playerId: number): Position[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
-    if (!p || !p.alive || p.actionPoints < 1) return [];
+    if (!p || !p.alive || p.hasMoved || p.hasCommitted) return [];
     const range = getMovement(p);
     const result: Position[] = [];
     for (let x = 0; x < this.gridSize; x++) {
@@ -312,10 +317,10 @@ export class GameEngine {
     return result;
   }
 
-  /** All cells within weapon range. */
+  /** All cells within weapon range (only if not already committed). */
   getAttackRange(playerId: number): Position[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
-    if (!p || !p.alive || !p.weapon || p.actionPoints < 1 || p.alreadyAttacked) return [];
+    if (!p || !p.alive || !p.weapon || p.hasCommitted || p.alreadyAttacked) return [];
     const range = p.weapon.range;
     const result: Position[] = [];
     for (let x = 0; x < this.gridSize; x++) {
@@ -332,7 +337,7 @@ export class GameEngine {
   /** Enemy players within weapon range. */
   getValidTargets(playerId: number): GamePlayer[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
-    if (!p || !p.alive || !p.weapon || p.actionPoints < 1 || p.alreadyAttacked) return [];
+    if (!p || !p.alive || !p.weapon || p.hasCommitted || p.alreadyAttacked) return [];
     const range = p.weapon.range;
     return this.state.players.filter(
       (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && chebyshev(p.position, t.position) <= range,
@@ -349,7 +354,8 @@ export class GameEngine {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive) return { success: false, reason: 'Player not found or dead.' };
     if (!this.isPlayerTurn(playerId)) return { success: false, reason: 'Not your turn.' };
-    if (p.actionPoints < 1) return { success: false, reason: 'No action points left.' };
+    if (p.hasMoved) return { success: false, reason: 'Already moved this turn.' };
+    if (p.hasCommitted) return { success: false, reason: 'Already committed an action (cannot move after attacking).' };
     if (target.x < 0 || target.y < 0 || target.x >= this.gridSize || target.y >= this.gridSize)
       return { success: false, reason: 'Out of bounds.' };
     if (!this.isEmptyCell(target)) return { success: false, reason: 'Cell occupied.' };
@@ -359,7 +365,7 @@ export class GameEngine {
 
     const from = { ...p.position };
     p.position = { ...target };
-    p.actionPoints -= 1;
+    p.hasMoved = true;
     this.log(`${p.name} moves from (${from.x},${from.y}) to (${target.x},${target.y})`, 'move');
     this.emit();
     return { success: true, path: [from, target] };
@@ -374,7 +380,7 @@ export class GameEngine {
     const target = this.state.players.find((pl) => pl.id === targetId);
     if (!attacker || !target || !attacker.alive || !target.alive) return null;
     if (!this.isPlayerTurn(attackerId)) return null;
-    if (attacker.actionPoints < 1 || attacker.alreadyAttacked) return null;
+    if (attacker.hasCommitted || attacker.alreadyAttacked) return null;
     if (!attacker.weapon) return null;
 
     /* Range check. */
@@ -443,8 +449,14 @@ export class GameEngine {
       this.log(`${attacker.name} misses ${target.name} (${roll}+${attackMod}=${total} vs AC ${defense})`, 'miss');
     }
 
-    attacker.actionPoints -= 1;
+    attacker.hasCommitted = true;
     attacker.alreadyAttacked = true;
+
+    /* On hit, auto-end turn (matching backend behaviour). */
+    if (result.hit && this.state.phase !== 'gameOver') {
+      this.endTurn();
+    }
+
     this.emit();
     return result;
   }
@@ -502,6 +514,8 @@ export class GameEngine {
       rebuildStats(next);
       next.actionPoints = next.defaultActionPoints;
       next.alreadyAttacked = false;
+      next.hasMoved = false;
+      next.hasCommitted = false;
       /* Tick spell cooldowns */
       for (const key of Object.keys(next.cooldowns)) {
         next.cooldowns[key] = Math.max(0, next.cooldowns[key] - 1);
@@ -545,7 +559,7 @@ export class GameEngine {
     if (!ai || !ai.isAI || !ai.alive) return;
 
     /* try: attack → move → attack cycle until AP is 0 */
-    while (ai.actionPoints > 0 && ai.alive && this.state.phase === 'playing') {
+    while (!ai.hasCommitted && ai.alive && this.state.phase === 'playing') {
       const acted = this.aiTryAttack(ai) || this.aiTryMove(ai);
       if (!acted) break;
       this.emit();
@@ -560,7 +574,7 @@ export class GameEngine {
 
   /** AI: try to attack the nearest enemy in range. */
   private aiTryAttack(ai: GamePlayer): boolean {
-    if (ai.alreadyAttacked || ai.actionPoints < 1 || !ai.weapon) return false;
+    if (ai.alreadyAttacked || ai.hasCommitted || !ai.weapon) return false;
     const targets = this.getValidTargets(ai.id);
     if (targets.length === 0) return false;
 
@@ -572,7 +586,7 @@ export class GameEngine {
 
   /** AI: move toward the nearest enemy. */
   private aiTryMove(ai: GamePlayer): boolean {
-    if (ai.actionPoints < 1) return false;
+    if (ai.hasMoved || ai.hasCommitted) return false;
     const enemies = this.state.players.filter((p) => p.alive && !p.isAI);
     if (enemies.length === 0) return false;
 
@@ -622,6 +636,25 @@ export class GameEngine {
   }
 
   /* ── Utility ── */
+
+  /**
+   * Change the player's equipped weapon (free action — does not consume AP or flags).
+   * The weapon must be in the player's inventory.
+   */
+  changeWeapon(playerId: number, weaponId: string): boolean {
+    const p = this.state.players.find((pl) => pl.id === playerId);
+    if (!p || !p.alive) return false;
+    if (!p.inventory.includes(weaponId)) return false;
+    const weapon = WEAPONS[weaponId];
+    if (!weapon) return false;
+    if (p.weapon?.id === weaponId) return false; // already equipped
+
+    const oldName = p.weapon?.name ?? 'nothing';
+    p.weapon = weapon;
+    this.log(`${p.name} switches from ${oldName} to ${weapon.name}`, 'system');
+    this.emit();
+    return true;
+  }
 
   /** Apply a buff to a player (e.g., from a consumable or skill). */
   applyBuff(playerId: number, buffId: string): void {
@@ -757,6 +790,7 @@ export class GameEngine {
       players: this.state.players.map((p) => ({
         ...p,
         position: { ...p.position },
+        inventory: [...p.inventory],
         buffs: p.buffs.map((b) => ({ ...b })),
       })),
       log: [...this.state.log],

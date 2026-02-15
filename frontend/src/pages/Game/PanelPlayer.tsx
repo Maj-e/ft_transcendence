@@ -205,8 +205,31 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
         <MPBar current={player.magicPoints} max={player.maxMagicPoints} />
       )}
 
-      {/* AP */}
-      <APPips current={player.actionPoints} max={player.defaultActionPoints} />
+      {/* Turn Actions Status */}
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4 }}>
+        <span style={{
+          padding: '2px 8px',
+          borderRadius: 4,
+          fontSize: 10,
+          fontWeight: 600,
+          background: !player.hasMoved ? 'rgba(90,196,120,0.15)' : 'rgba(80,80,80,0.15)',
+          border: `1px solid ${!player.hasMoved ? '#5ac47855' : '#55555555'}`,
+          color: !player.hasMoved ? '#7ed89a' : '#666',
+        }}>
+          Move {player.hasMoved ? '✓' : '○'}
+        </span>
+        <span style={{
+          padding: '2px 8px',
+          borderRadius: 4,
+          fontSize: 10,
+          fontWeight: 600,
+          background: !player.hasCommitted ? 'rgba(196,90,90,0.15)' : 'rgba(80,80,80,0.15)',
+          border: `1px solid ${!player.hasCommitted ? '#c45a5a55' : '#55555555'}`,
+          color: !player.hasCommitted ? '#d88a7e' : '#666',
+        }}>
+          Action {player.hasCommitted ? '✓' : '○'}
+        </span>
+      </div>
 
       {/* Base stats */}
       <div style={sectionTitle}>Base Stats</div>

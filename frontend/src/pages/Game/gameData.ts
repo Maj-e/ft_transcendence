@@ -29,8 +29,8 @@ export interface ClassDefinition {
   melee: number;
   ranged: number;
   magic: number;
-  /** Default weapon ID assigned on creation. */
-  defaultWeapon: string;
+  /** Default weapon IDs assigned on creation. */
+  defaultWeapons: string[];
   /** Default talent ID assigned on creation. */
   defaultTalent: string;
   /** Display color for UI. */
@@ -50,7 +50,7 @@ export const CLASS_DEFS: Record<CharacterClass, ClassDefinition> = {
     description: 'A versatile warrior with balanced offense and defense. High strength and constitution make him tough to kill.',
     str: 7, dex: 5, con: 7, int: 4,
     melee: 2, ranged: 0, magic: 0,
-    defaultWeapon: 'one_handed_sword',
+    defaultWeapons: ['two_handed_sword', 'dagger'],
     defaultTalent: 'fighter_power_strike',
     color: '#6b8cae',
     modelFile: 'Knight.glb',
@@ -61,7 +61,7 @@ export const CLASS_DEFS: Record<CharacterClass, ClassDefinition> = {
     description: 'A skilled marksman who excels at ranged combat. High dexterity grants superior dodge and movement speed.',
     str: 5, dex: 7, con: 5, int: 5,
     melee: 0, ranged: 2, magic: 0,
-    defaultWeapon: 'bow',
+    defaultWeapons: ['bow', 'one_handed_sword'],
     defaultTalent: 'ranger_marksman',
     color: '#5a8a4a',
     modelFile: 'Ranger.glb',
@@ -72,7 +72,7 @@ export const CLASS_DEFS: Record<CharacterClass, ClassDefinition> = {
     description: 'A mystical spellcaster with devastating magic attacks. High intelligence but fragile in close combat.',
     str: 4, dex: 5, con: 4, int: 8,
     melee: 0, ranged: 0, magic: 2,
-    defaultWeapon: 'wand',
+    defaultWeapons: ['staff', 'dagger'],
     defaultTalent: 'mage_spell_focus',
     color: '#8a6abf',
     modelFile: 'Mage.glb',
@@ -83,7 +83,7 @@ export const CLASS_DEFS: Record<CharacterClass, ClassDefinition> = {
     description: 'A swift and deadly assassin. Highest dexterity grants excellent dodge and initiative. Decent at melee and ranged.',
     str: 5, dex: 8, con: 4, int: 5,
     melee: 1, ranged: 1, magic: 0,
-    defaultWeapon: 'dagger',
+    defaultWeapons: ['one_handed_sword', 'dagger'],
     defaultTalent: 'rogue_backstab',
     color: '#aa5555',
     modelFile: 'Rogue_Hooded.glb',
@@ -94,7 +94,7 @@ export const CLASS_DEFS: Record<CharacterClass, ClassDefinition> = {
     description: 'A ferocious berserker with the highest melee damage. Raw strength compensates for lack of finesse.',
     str: 8, dex: 5, con: 6, int: 3,
     melee: 3, ranged: 0, magic: 0,
-    defaultWeapon: 'two_handed_sword',
+    defaultWeapons: ['two_handed_axe', 'dagger'],
     defaultTalent: 'barbarian_rage',
     color: '#c47a30',
     modelFile: 'Barbarian.glb',
@@ -129,32 +129,41 @@ export const WEAPONS: Record<string, Weapon> = {
     attack_skill: 'melee',
     animation_key: 'attack_sword_2h',
   },
+  two_handed_axe: {
+    id: 'two_handed_axe',
+    name: 'Two-Handed Axe',
+    type: 'melee',
+    handedness: 'two',
+    range: 1,
+    attack_skill: 'melee',
+    animation_key: 'attack_sword_2h',
+  },
+  staff: {
+    id: 'staff',
+    name: 'Staff',
+    type: 'melee',
+    handedness: 'two',
+    range: 1,
+    attack_skill: 'melee',
+    animation_key: 'attack_sword_1h',
+  },
   bow: {
     id: 'bow',
     name: 'Bow',
     type: 'ranged',
     handedness: 'two',
-    range: 8,
+    range: 10,
     attack_skill: 'ranged',
     animation_key: 'attack_bow',
   },
   dagger: {
     id: 'dagger',
     name: 'Dagger',
-    type: 'melee',
-    handedness: 'one',
-    range: 1,
-    attack_skill: 'melee',
-    animation_key: 'attack_dagger',
-  },
-  wand: {
-    id: 'wand',
-    name: 'Wand',
     type: 'ranged',
     handedness: 'one',
     range: 4,
-    attack_skill: 'magic',
-    animation_key: 'attack_magic',
+    attack_skill: 'ranged',
+    animation_key: 'throw',
   },
 };
 

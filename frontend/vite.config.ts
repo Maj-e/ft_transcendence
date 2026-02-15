@@ -7,6 +7,7 @@ export default defineConfig({
 			host: true,
 			port: 80,
 			hmr: false,
+			allowedHosts: true,
 			/*hmr: {
 				protocol: 'wss',
 				host: 'localhost',
