@@ -78,6 +78,50 @@ services:
     depends_on:
       - gateway
 
+  # ── Users DB (PostgreSQL) ──────────────────────────────────────────────────
+  users-db:
+    image: postgres:16-alpine
+    container_name: users-db
+    environment:
+      - POSTGRES_USER=${USERS_DB_USER:-users}
+      - POSTGRES_PASSWORD=${USERS_DB_PASSWORD:-users_secret}
+      - POSTGRES_DB=${USERS_DB_NAME:-users_db}
+    volumes:
+      - users-db-data:/var/lib/postgresql/data
+    networks:
+      - service-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${USERS_DB_USER:-users} -d ${USERS_DB_NAME:-users_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Users Service ────────────────────────────────────────────────────────
+  users:
+    build:
+      context: ./backend/services/users
+      dockerfile: Dockerfile.dev
+    container_name: users
+    volumes:
+      - ./backend/services/users:/app
+      - ./shared:/app/shared
+      - /app/node_modules
+    environment:
+      - PORT=3000
+      - DB_HOST=users-db
+      - DB_PORT=5432
+      - DB_USER=${USERS_DB_USER:-users}
+      - DB_PASSWORD=${USERS_DB_PASSWORD:-users_secret}
+      - DB_NAME=${USERS_DB_NAME:-users_db}
+      - DB_SYNC=true
+      - DB_LOGGING=false
+    networks:
+      - backend-net
+      - service-net
+    depends_on:
+      users-db:
+        condition: service_healthy
+
   prueba:
     build:
       context: ./backend/services/prueba
@@ -88,6 +132,10 @@ services:
       - /app/node_modules
     networks:
       - service-net
+
+volumes:
+  users-db-data:
+    name: users-db-data
       
 networks:
   frontend-net:

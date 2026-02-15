@@ -145,18 +145,14 @@ export class AuthService {
   }
 
   /**
-   * Crea o actualiza un usuario en la base de datos
-   * NOTA: Esta función debe comunicarse con el Users Service
+   * Busca o crea un usuario delegando al Users Service.
+   * Envía los datos de 42 + rpgStats iniciales vía HTTP POST.
+   * El Users Service decide si crear o actualizar.
    */
   async findOrCreateUser(ftData: FtUserData): Promise<User> {
-    // TODO: Implementar comunicación con Users Service
-    // Por ahora, creamos un usuario temporal en memoria
-    
-    const now = new Date();
     const rpgStats = this.calculateInitialRpgStats(ftData);
-    
-    const user: User = {
-      id: crypto.randomUUID(),
+
+    const payload = {
       ftId: ftData.id,
       login: ftData.login,
       email: ftData.email,
@@ -165,20 +161,43 @@ export class AuthService {
       role: ftData.isStaff ? UserRole.ADMIN : UserRole.PLAYER,
       rpgStats,
       ftData,
-      createdAt: now,
-      updatedAt: now,
-      lastLoginAt: now,
     };
 
-    // Cuando el Users Service esté listo, esto será:
-    // const existingUser = await this.usersClient.findByFtId(ftData.id);
-    // if (existingUser) {
-    //   return this.usersClient.updateLastLogin(existingUser.id, ftData);
-    // }
-    // return this.usersClient.create(user);
+    const url = `${authConfig.usersServiceUrl}/find-or-create`;
 
-    console.log(`[auth] User authenticated: ${user.login} (${user.id})`);
-    return user;
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorBody = await response.text();
+        console.error(`[auth] Users Service error (${response.status}):`, errorBody);
+        throw new InternalServerErrorException({
+          code: AuthErrorCode.USER_DATA_FETCH_FAILED,
+          message: "Failed to persist user via Users Service",
+        });
+      }
+
+      const user = (await response.json()) as User;
+      console.log(`[auth] User authenticated via Users Service: ${user.login} (${user.id})`);
+      return user;
+    } catch (error: any) {
+      if (error?.status) throw error; // Re-throw NestJS exceptions
+      console.error("[auth] Users Service unreachable:", error.message);
+      throw new InternalServerErrorException({
+        code: AuthErrorCode.USER_DATA_FETCH_FAILED,
+        message: "Users Service is unavailable",
+      });
+    }
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -186,19 +205,14 @@ export class AuthService {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Genera un JWT interno para el usuario
-   * NOTA: Incluimos todos los datos del usuario en el JWT temporalmente
-   * mientras no hay base de datos. En producción, solo el ID y se busca en BD.
+   * Genera un JWT interno para el usuario.
+   * El payload es ligero — los datos completos se obtienen del Users Service.
    */
   generateJwt(user: User): string {
     const payload: JwtPayload = {
       sub: user.id,
       login: user.login,
       role: user.role,
-      displayName: user.displayName,
-      imageUrl: user.imageUrl,
-      rpgStats: user.rpgStats,
-      ftData: user.ftData,
     };
 
     return this.jwtService.sign(payload);
