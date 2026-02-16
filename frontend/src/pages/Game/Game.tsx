@@ -46,6 +46,8 @@ class CanvasErrorBoundary extends React.Component<
   }
 }
 
+/* Audio is managed globally by audioManager in App.tsx */
+
 /* Game modules */
 import type {
   Position,
@@ -195,6 +197,8 @@ interface PlayerAnim {
  * ══════════════════════════════════════════════ */
 
 export default function Game() {
+  const navigate = useNavigate();
+  
   /* Phase */
   const [phase, setPhase] = useState<GamePhase>('nameEntry');
   const [playerName, setPlayerName] = useState('');

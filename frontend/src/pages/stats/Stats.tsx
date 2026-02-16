@@ -3,6 +3,7 @@
 import "./Stats.css";
 import { getHealth } from "../../lib/api";
 import { useState } from "react";
+import Navbar from "../../components/Navbar/Navbar";
 
 export default function Stats() {
     console.log("Rendering Stats page");
@@ -28,6 +29,7 @@ export default function Stats() {
 
     return (
         <div className="stats-container">
+            <Navbar />
             <h1>Microservices Status</h1>
             <button onClick={checkServices}>Check Services</button>
             <ul>
