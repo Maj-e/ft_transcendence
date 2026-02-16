@@ -1,14 +1,18 @@
-.home {
-	display: flex;
-	justify-content: center;
-	align-items: center;
-	height: 100vh;
-	background-color: #f3f4f6;
-	/* gris claro */
+.home-container {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  background: radial-gradient(ellipse at center, #1a1a2e 0%, #0f0f1a 60%, #050510 100%);
+  color: #e8d5b0;
+  font-family: 'Segoe UI', sans-serif;
+  gap: 32px;
+  padding: 24px;
 }
 
-.home__hero {
-	text-align: center;
+.home-hero {
+  text-align: center;
 }
 
 .home__actions {

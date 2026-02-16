@@ -73,9 +73,10 @@ export function getDistance(a, b) {
 		throw new Error('getDistance: position coordinates must be finite numbers');
 	}
 	
+	// Manhattan distance — consistent with movement calculation
 	const dx = Math.abs(a.position.x - b.position.x);
 	const dy = Math.abs(a.position.y - b.position.y);
-	return Math.max(dx, dy);
+	return dx + dy;
 }
 
 /*
@@ -102,4 +103,27 @@ export function getManhattanDistance(a, b) {
 	const dx = Math.abs(posA.x - posB.x);
 	const dy = Math.abs(posA.y - posB.y);
 	return dx + dy;
+}
+
+/*
+**	Returns Chebyshev (chessboard) distance — max(|dx|, |dy|).
+**	Allows diagonal movement at the same cost as orthogonal.
+**	Accepts same parameter formats as getManhattanDistance.
+*/
+export function getChebyshevDistance(a, b) {
+	const posA = a.position || a;
+	const posB = b.position || b;
+
+	if (!posA || !posB) {
+		throw new Error('getChebyshevDistance: invalid parameters');
+	}
+
+	if (typeof posA.x !== 'number' || typeof posA.y !== 'number' ||
+		typeof posB.x !== 'number' || typeof posB.y !== 'number') {
+		throw new Error('getChebyshevDistance: x and y must be numbers');
+	}
+
+	const dx = Math.abs(posA.x - posB.x);
+	const dy = Math.abs(posA.y - posB.y);
+	return Math.max(dx, dy);
 }

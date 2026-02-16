@@ -107,47 +107,27 @@ export async function getMonitorStats(): Promise<MonitorStats>
 	return (await res.json()) as MonitorStats;
 }
 
-/* Game API helpers */
+/* Game API helpers — will connect to real game backend when available */
 export type GameCreateResponse = { gameId: string; map: number[][] };
 export async function createGame(size: number): Promise<GameCreateResponse> {
-	try {
-		const res = await fetch(buildUrl(`/api/game/create`), {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ mapSize: size }),
-		});
-		if (!res.ok) throw new Error("Create game failed");
-		return (await res.json()) as GameCreateResponse;
-	} catch (err) {
-		// Fallback to frontend mock
-		try {
-			const mod = await import("./socket");
-			return mod.createMockGame(size) as GameCreateResponse;
-		} catch (e) {
-			throw err;
-		}
-	}
+	const res = await fetch(buildUrl(`/api/game/create`), {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ mapSize: size }),
+	});
+	if (!res.ok) throw new Error("Create game failed");
+	return (await res.json()) as GameCreateResponse;
 }
 
 export type JoinGameResponse = { player: any; gameState?: any };
 export async function joinGame(gameId: string, input: { name: string; class?: string }): Promise<JoinGameResponse> {
-	try {
-		const res = await fetch(buildUrl(`/api/game/${encodeURIComponent(gameId)}/join`), {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(input),
-		});
-		if (!res.ok) throw new Error("Join game failed");
-		return (await res.json()) as JoinGameResponse;
-	} catch (err) {
-		// Fallback to frontend mock
-		try {
-			const mod = await import("./socket");
-			return mod.joinMockGame(gameId, input) as JoinGameResponse;
-		} catch (e) {
-			throw err;
-		}
-	}
+	const res = await fetch(buildUrl(`/api/game/${encodeURIComponent(gameId)}/join`), {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(input),
+	});
+	if (!res.ok) throw new Error("Join game failed");
+	return (await res.json()) as JoinGameResponse;
 }
 
 export async function createMonitorEvent(input: MonitorEventInput): Promise<MonitorEvent>

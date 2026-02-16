@@ -16,7 +16,7 @@ import {
   getMagicAttack,
   getInitiative,
 } from './types';
-import { CLASS_DEFS, TALENTS, BUFFS } from './gameData';
+import { CLASS_DEFS, TALENTS, BUFFS, SPELLS } from './gameData';
 
 /* ──────────────────────────────────────────────
  * Types
@@ -31,15 +31,12 @@ interface PanelPlayerProps {
  * ────────────────────────────────────────────── */
 
 const panelStyle: React.CSSProperties = {
-  background: THEME.panelBg,
-  border: `1px solid ${THEME.panelBorder}`,
-  borderRadius: 10,
   padding: 14,
-  width: 220,
-  boxShadow: THEME.panelShadow,
+  width: '100%',
+  boxSizing: 'border-box' as const,
   fontFamily: "'Segoe UI', sans-serif",
   color: THEME.textPrimary,
-  fontSize: 12,
+  fontSize: 'clamp(10px, 1.1vw, 12px)',
   overflow: 'hidden',
 };
 
@@ -74,6 +71,27 @@ function HPBar({ current, max }: { current: number; max: number }) {
           height: '100%',
           background: color,
           borderRadius: 5,
+          transition: 'width 0.4s ease',
+        }} />
+      </div>
+    </div>
+  );
+}
+
+function MPBar({ current, max }: { current: number; max: number }) {
+  const pct = Math.max(0, Math.min(1, current / max));
+  return (
+    <div style={{ marginTop: 4 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
+        <span style={{ fontWeight: 600, color: '#6688ee' }}>MP</span>
+        <span style={{ fontFamily: 'monospace', color: '#6688ee' }}>{current}/{max}</span>
+      </div>
+      <div style={{ height: 8, background: 'rgba(255,255,255,0.08)', borderRadius: 4, overflow: 'hidden' }}>
+        <div style={{
+          width: `${pct * 100}%`,
+          height: '100%',
+          background: 'linear-gradient(90deg, #4466cc, #6688ee)',
+          borderRadius: 4,
           transition: 'width 0.4s ease',
         }} />
       </div>
@@ -182,8 +200,36 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
       {/* HP */}
       <HPBar current={player.currentHP} max={player.maxHP} />
 
-      {/* AP */}
-      <APPips current={player.actionPoints} max={player.defaultActionPoints} />
+      {/* MP bar (mages) */}
+      {player.maxMagicPoints > 0 && (
+        <MPBar current={player.magicPoints} max={player.maxMagicPoints} />
+      )}
+
+      {/* Turn Actions Status */}
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4 }}>
+        <span style={{
+          padding: '2px 8px',
+          borderRadius: 4,
+          fontSize: 10,
+          fontWeight: 600,
+          background: !player.hasMoved ? 'rgba(90,196,120,0.15)' : 'rgba(80,80,80,0.15)',
+          border: `1px solid ${!player.hasMoved ? '#5ac47855' : '#55555555'}`,
+          color: !player.hasMoved ? '#7ed89a' : '#666',
+        }}>
+          Move {player.hasMoved ? '✓' : '○'}
+        </span>
+        <span style={{
+          padding: '2px 8px',
+          borderRadius: 4,
+          fontSize: 10,
+          fontWeight: 600,
+          background: !player.hasCommitted ? 'rgba(196,90,90,0.15)' : 'rgba(80,80,80,0.15)',
+          border: `1px solid ${!player.hasCommitted ? '#c45a5a55' : '#55555555'}`,
+          color: !player.hasCommitted ? '#d88a7e' : '#666',
+        }}>
+          Action {player.hasCommitted ? '✓' : '○'}
+        </span>
+      </div>
 
       {/* Base stats */}
       <div style={sectionTitle}>Base Stats</div>
@@ -196,7 +242,7 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
       <div style={sectionTitle}>Derived</div>
       <StatRow label="Armor Class" value={ac} tooltip="Defense rating. Attackers must roll above this value (d20 + bonus) to land a hit." />
       <StatRow label="Initiative" value={init >= 0 ? `+${init}` : `${init}`} tooltip="Turn order bonus. Higher initiative means you act earlier each round." />
-      <StatRow label="Movement" value={mov} tooltip="Maximum cells you can travel per move action. Diagonal movement counts as 1 cell." />
+      <StatRow label="Movement" value={mov} tooltip="Maximum cells you can travel per move action. Only orthogonal (no diagonal)." />
       <StatRow label="Melee ATK" value={meleeAtk >= 0 ? `+${meleeAtk}` : `${meleeAtk}`} tooltip="Bonus added to your d20 roll for melee (close-range) attacks." />
       <StatRow label="Ranged ATK" value={rangedAtk >= 0 ? `+${rangedAtk}` : `${rangedAtk}`} tooltip="Bonus added to your d20 roll for ranged (long-distance) attacks." />
       <StatRow label="Magic ATK" value={magicAtk >= 0 ? `+${magicAtk}` : `${magicAtk}`} tooltip="Bonus added to your d20 roll for magic-based attacks." />
@@ -226,6 +272,26 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
                 <span style={{ color: THEME.gold, fontWeight: 600 }}>{t.name}</span>
                 <span style={{ color: THEME.textSecondary, fontSize: 10, marginLeft: 6 }}>
                   ({Object.entries(t.effects).map(([k, v]) => `${k} +${v}`).join(', ')})
+                </span>
+              </div>
+            );
+          })}
+        </>
+      )}
+
+      {/* Spells */}
+      {player.spells && player.spells.length > 0 && (
+        <>
+          <div style={sectionTitle}>Spells</div>
+          {player.spells.map((sid) => {
+            const spell = SPELLS[sid];
+            if (!spell) return null;
+            const cd = player.cooldowns?.[sid] ?? 0;
+            return (
+              <div key={sid} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', opacity: cd > 0 ? 0.5 : 1 }}>
+                <span style={{ color: '#a888ff', fontSize: 11 }}>🔮 {spell.name}</span>
+                <span style={{ fontFamily: 'monospace', fontSize: 9, color: cd > 0 ? THEME.hpRed : THEME.textSecondary }}>
+                  {cd > 0 ? `CD ${cd}` : `${spell.mpCost}MP`}
                 </span>
               </div>
             );

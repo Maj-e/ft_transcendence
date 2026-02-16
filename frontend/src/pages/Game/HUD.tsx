@@ -104,51 +104,61 @@ export function ActionBar({
         <HUDButton label="New Game" onClick={onRestart} color={THEME.gold} />
       ) : (
         <>
-          {/* AP display */}
+          {/* Turn status display */}
           {humanPlayer && (
             <div style={{
               display: 'flex',
-              gap: 4,
+              gap: 6,
               alignItems: 'center',
               marginRight: 8,
               fontFamily: "'Segoe UI', sans-serif",
               color: THEME.textSecondary,
-              fontSize: 12,
+              fontSize: 11,
             }}>
-              <span>AP:</span>
-              {Array.from({ length: humanPlayer.defaultActionPoints }, (_, i) => (
-                <div key={i} style={{
-                  width: 14,
-                  height: 14,
-                  borderRadius: '50%',
-                  background: i < humanPlayer.actionPoints ? THEME.apGold : THEME.apEmpty,
-                  border: `2px solid ${i < humanPlayer.actionPoints ? '#c4a35a' : '#555'}`,
-                }} />
-              ))}
+              <span style={{
+                padding: '2px 8px',
+                borderRadius: 4,
+                background: !humanPlayer.hasMoved ? 'rgba(90,196,120,0.2)' : 'rgba(100,100,100,0.2)',
+                border: `1px solid ${!humanPlayer.hasMoved ? '#5ac478' : '#555'}`,
+                color: !humanPlayer.hasMoved ? '#7ed89a' : '#777',
+                fontWeight: 600,
+              }}>
+                Move {humanPlayer.hasMoved ? '✓' : '○'}
+              </span>
+              <span style={{
+                padding: '2px 8px',
+                borderRadius: 4,
+                background: !humanPlayer.hasCommitted ? 'rgba(196,90,90,0.2)' : 'rgba(100,100,100,0.2)',
+                border: `1px solid ${!humanPlayer.hasCommitted ? '#c45a5a' : '#555'}`,
+                color: !humanPlayer.hasCommitted ? '#d88a7e' : '#777',
+                fontWeight: 600,
+              }}>
+                Action {humanPlayer.hasCommitted ? '✓' : '○'}
+              </span>
             </div>
           )}
 
           {/* Hint text */}
-          {isPlayerTurn && humanPlayer && humanPlayer.actionPoints > 0 && (
+          {isPlayerTurn && humanPlayer && !humanPlayer.hasCommitted && (
             <span style={{
               color: THEME.textSecondary,
               fontSize: 11,
               marginRight: 8,
               fontStyle: 'italic',
             }}>
-              {humanPlayer.alreadyAttacked
-                ? 'Click a green cell to move'
-                : 'Click green to move · Click enemy to attack'}
+              {humanPlayer.hasMoved
+                ? 'Click enemy to attack · Switch weapon (free)'
+                : 'Move first (green cells) · Then attack'}
             </span>
           )}
-          {isPlayerTurn && humanPlayer && humanPlayer.actionPoints === 0 && (
+          {isPlayerTurn && humanPlayer && humanPlayer.hasCommitted && (
             <span style={{
               color: THEME.hpYellow,
               fontSize: 11,
               marginRight: 8,
               fontStyle: 'italic',
             }}>
-              No AP left — end your turn
+              Turn complete — end your turn
             </span>
           )}
 
@@ -223,26 +233,8 @@ export function TurnOrder({ players, currentPlayerId }: TurnOrderProps) {
 
   return (
     <div style={{
-      background: THEME.panelBg,
-      border: `1px solid ${THEME.panelBorder}`,
-      borderRadius: 10,
-      padding: 10,
-      width: 220,
-      boxShadow: THEME.panelShadow,
       fontFamily: "'Segoe UI', sans-serif",
     }}>
-      <div style={{
-        fontSize: 10,
-        fontWeight: 700,
-        color: THEME.textSecondary,
-        textTransform: 'uppercase',
-        letterSpacing: 1.2,
-        marginBottom: 6,
-        paddingBottom: 4,
-        borderBottom: `1px solid ${THEME.panelBorder}`,
-      }}>
-        Turn Order
-      </div>
       {alive.map((p) => {
         const isCurrent = p.id === currentPlayerId;
         const def = CLASS_DEFS[p.classType];

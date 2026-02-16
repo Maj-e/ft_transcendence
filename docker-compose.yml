@@ -88,6 +88,18 @@ services:
       - /app/node_modules
     networks:
       - service-net
+
+  game:
+    build:
+      context: ./backend/game-service
+      dockerfile: Dockerfile.dev
+    container_name: game
+    volumes:
+      - ./backend/game-service:/app
+      - ./backend/game-logic:/app/node_modules/@game/logic
+      - /app/node_modules
+    networks:
+      - service-net
       
 networks:
   frontend-net:

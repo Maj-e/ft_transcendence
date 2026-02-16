@@ -13,6 +13,7 @@ export default defineConfig({
 			host: true,
 			port: Number(process.env.FRONTEND_PORT) || 5173,
 			hmr: false,
+			allowedHosts: true,
 			/*hmr: {
 				protocol: 'wss',
 				host: 'localhost',

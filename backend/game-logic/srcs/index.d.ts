@@ -3,12 +3,14 @@ export class TurnManager {
     constructor(players?: any[], map?: any);
     activePlayer: any;
     players: any[];
+    currentIndex: number;
     map: any;
+    _lastInitiativeRolls: any[];
     
     addPlayer(player: any): void;
-    isPlayerTurn(playerId: string): boolean;
+    isPlayerTurn(playerId: number | string): boolean;
     rollInitiative(players: any[]): any[];
-    performAction(playerId: string, action: any): any;
+    performAction(playerId: number | string, action: any): any;
     nextTurn(): void;
     getGameState(): any;
     
@@ -17,7 +19,7 @@ export class TurnManager {
     isEmptyCell(position: { x: number; y: number }): boolean;
     isValidName(name: string): boolean;
     isValidPosition(position: { x: number; y: number }): boolean;
-    movePlayer(playerId: string, targetPosition: { x: number; y: number }): { success: boolean; message: string; position?: { x: number; y: number } };
+    movePlayer(playerId: number | string, targetPosition: { x: number; y: number }): { success: boolean; message: string; position?: { x: number; y: number } };
 }
 
 export class CharacterFactory {
@@ -56,7 +58,7 @@ export class BaseClass {
     cooldowns: Record<string, number>;
     
     // Game state (set externally)
-    id?: string;
+    id?: number | string;
     position?: { x: number; y: number };
     
     // Stat modifiers (getters)

@@ -100,7 +100,8 @@ function ClassCard({
   onSelect: () => void;
 }) {
   const def = CLASS_DEFS[classType];
-  const weapon = WEAPONS[def.defaultWeapon];
+  const weapon = WEAPONS[def.defaultWeapons[0]];
+  const secondaryWeapon = def.defaultWeapons.length > 1 ? WEAPONS[def.defaultWeapons[1]] : null;
 
   /* Fake a player object to compute derived stats. */
   const fakePlayer = {
@@ -195,7 +196,11 @@ function ClassCard({
           <span>ATK</span><span style={{ fontFamily: 'monospace' }}>+{mainAtk}</span>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', color: THEME.textSecondary }}>
-          <span>Weapon</span><span>{weapon?.name ?? '—'}</span>
+          <span>Weapons</span>
+          <span style={{ textAlign: 'right', fontSize: 9 }}>
+            {weapon?.name ?? '—'}
+            {secondaryWeapon ? ` / ${secondaryWeapon.name}` : ''}
+          </span>
         </div>
       </div>
     </div>

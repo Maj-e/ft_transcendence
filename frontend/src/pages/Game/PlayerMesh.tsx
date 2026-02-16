@@ -14,7 +14,7 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { GamePlayer, CharacterClass, Position } from './types';
+import type { GamePlayer, CharacterClass } from './types';
 import { THEME } from './types';
 import { CLASS_DEFS } from './gameData';
 
@@ -22,7 +22,7 @@ import { CLASS_DEFS } from './gameData';
  * Animation state type (shared with Game.tsx)
  * ────────────────────────────────────────────── */
 
-export type AnimState = 'idle' | 'walk' | 'attack_melee' | 'attack_ranged' | 'hit' | 'death';
+export type AnimState = 'idle' | 'walk' | 'run' | 'attack_melee' | 'attack_ranged' | 'hit' | 'death' | 'spawn' | 'pickup' | 'use_item';
 
 /* ──────────────────────────────────────────────
  * KayKit asset URL resolution (Vite static)
@@ -39,24 +39,122 @@ const MODEL_URLS: Record<CharacterClass, string> = {
 const ANIM_GENERAL_URL   = new URL('./KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb',       import.meta.url).href;
 const ANIM_MOVEMENT_URL  = new URL('./KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb', import.meta.url).href;
 
-/* Weapon model URLs (gltf format — .bin co-located) */
-const WEAPON_URLS: Record<CharacterClass, string> = {
-  fighter:   new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_1handed.gltf',   import.meta.url).href,
-  ranger:    new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/bow_withString.gltf',  import.meta.url).href,
-  mage:      new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/staff.gltf',           import.meta.url).href,
-  rogue:     new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf',          import.meta.url).href,
-  barbarian: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/axe_2handed.gltf',     import.meta.url).href,
-};
-
-/* Map from our AnimState to clip names in the GLBs */
+/* Map from our AnimState to clip names in the GLBs.
+ * We use the best matching clip from KayKit:
+ *   General.glb  → Death_A/B, Hit_A/B, Idle_A/B, Interact, PickUp, Spawn_Air/Ground, Throw, Use_Item
+ *   Movement.glb → Walking_A/B/C, Running_A/B, Jump_*
+ */
 const CLIP_MAP: Record<AnimState, string> = {
   idle:          'Idle_A',
   walk:          'Walking_A',
-  attack_melee:  'Interact',     // Best melee-like clip available
-  attack_ranged: 'Throw',        // Best ranged/magic clip available
+  run:           'Running_A',
+  attack_melee:  'Interact',
+  attack_ranged: 'Throw',
   hit:           'Hit_A',
   death:         'Death_A',
+  spawn:         'Spawn_Air',
+  pickup:        'PickUp',
+  use_item:      'Use_Item',
 };
+
+/* ──────────────────────────────────────────────
+ * Procedural weapon geometries
+ * (replaces .gltf weapon loading which fails due to .bin resolution)
+ * ────────────────────────────────────────────── */
+
+function createWeaponGroup(classType: CharacterClass): THREE.Group {
+  const g = new THREE.Group();
+
+  switch (classType) {
+    case 'fighter': {
+      /* One-handed sword */
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.04, 0.55, 0.015),
+        new THREE.MeshStandardMaterial({ color: '#c0c0d0', metalness: 0.9, roughness: 0.15 }),
+      );
+      blade.position.set(0, 0.35, 0);
+      const guard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.025, 0.03),
+        new THREE.MeshStandardMaterial({ color: '#8b6914' }),
+      );
+      guard.position.set(0, 0.07, 0);
+      const grip = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.02, 0.02, 0.12, 8),
+        new THREE.MeshStandardMaterial({ color: '#5c3a1e' }),
+      );
+      grip.position.set(0, -0.02, 0);
+      g.add(blade, guard, grip);
+      g.rotation.set(0, 0, -Math.PI / 4);
+      break;
+    }
+    case 'ranger': {
+      /* Bow */
+      const bow = new THREE.Mesh(
+        new THREE.TorusGeometry(0.22, 0.015, 8, 16, Math.PI * 0.85),
+        new THREE.MeshStandardMaterial({ color: '#8b5e3c' }),
+      );
+      bow.rotation.set(0, 0, Math.PI / 2);
+      const string = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.003, 0.003, 0.4, 4),
+        new THREE.MeshStandardMaterial({ color: '#d4c4a0' }),
+      );
+      string.position.set(0.07, 0, 0);
+      g.add(bow, string);
+      g.position.set(0, 0.15, 0.05);
+      break;
+    }
+    case 'mage': {
+      /* Staff */
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.015, 0.02, 0.9, 8),
+        new THREE.MeshStandardMaterial({ color: '#5c3a1e' }),
+      );
+      shaft.position.set(0, 0.3, 0);
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.05, 12, 12),
+        new THREE.MeshStandardMaterial({ color: '#6644cc', emissive: '#4422aa', emissiveIntensity: 0.8 }),
+      );
+      orb.position.set(0, 0.78, 0);
+      g.add(shaft, orb);
+      g.rotation.set(0.2, 0, -Math.PI / 6);
+      break;
+    }
+    case 'rogue': {
+      /* Dagger */
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.03, 0.25, 0.01),
+        new THREE.MeshStandardMaterial({ color: '#b0b0c0', metalness: 0.9, roughness: 0.1 }),
+      );
+      blade.position.set(0, 0.18, 0);
+      const grip = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.018, 0.018, 0.1, 8),
+        new THREE.MeshStandardMaterial({ color: '#2d2d2d' }),
+      );
+      grip.position.set(0, 0.02, 0);
+      g.add(blade, grip);
+      g.rotation.set(0, 0, -Math.PI / 4);
+      break;
+    }
+    case 'barbarian': {
+      /* Two-handed axe */
+      const handle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.018, 0.02, 0.8, 8),
+        new THREE.MeshStandardMaterial({ color: '#5c3a1e' }),
+      );
+      handle.position.set(0, 0.25, 0);
+      const head = new THREE.Mesh(
+        new THREE.BoxGeometry(0.2, 0.2, 0.025),
+        new THREE.MeshStandardMaterial({ color: '#888899', metalness: 0.85, roughness: 0.2 }),
+      );
+      head.position.set(0, 0.65, 0);
+      head.rotation.set(0, 0, Math.PI / 4);
+      g.add(handle, head);
+      g.rotation.set(0.1, 0, -Math.PI / 5);
+      break;
+    }
+  }
+  return g;
+}
 
 /* ──────────────────────────────────────────────
  * Animated character (loads model + retargets anims)
@@ -74,7 +172,6 @@ export function CharacterModel({ classType, isEnemy, animState, onAnimDone }: Ch
   const { scene } = useGLTF(MODEL_URLS[classType]);
   const { animations: generalAnims } = useGLTF(ANIM_GENERAL_URL);
   const { animations: moveAnims }    = useGLTF(ANIM_MOVEMENT_URL);
-  const { scene: weaponScene }       = useGLTF(WEAPON_URLS[classType]);
 
   /* All available clips merged */
   const allClips = useMemo(() => [...generalAnims, ...moveAnims], [generalAnims, moveAnims]);
@@ -98,14 +195,69 @@ export function CharacterModel({ classType, isEnemy, animState, onAnimDone }: Ch
     return clone;
   }, [scene, isEnemy]);
 
-  /* Attach weapon to right-hand slot bone */
+  /* Attach procedural weapon to right-hand bone.
+   * KayKit models may use different bone naming conventions, so we
+   * search through several common names. If none found, we fall back
+   * to a manual search for any bone with "hand" + "r"/"right" in the name.
+   */
   useEffect(() => {
-    const bone = clonedScene.getObjectByName('handslot.r');
-    if (!bone || !weaponScene) return;
-    const wClone = weaponScene.clone();
-    bone.add(wClone);
-    return () => { bone.remove(wClone); };
-  }, [clonedScene, weaponScene]);
+    const HAND_BONE_NAMES = [
+      'handslot.r',
+      'HandSlot_R',
+      'Hand_R',
+      'mixamorigRightHand',
+      'RightHand',
+      'right_hand',
+      'hand.R',
+      'hand_r',
+      'Bip01_R_Hand',
+      'J_Bip_R_Hand',
+    ];
+
+    let bone: THREE.Object3D | undefined;
+
+    /* Try exact names first */
+    for (const name of HAND_BONE_NAMES) {
+      bone = clonedScene.getObjectByName(name) ?? undefined;
+      if (bone) break;
+    }
+
+    /* Fallback: traverse the entire tree and look for right-hand-ish bone */
+    if (!bone) {
+      clonedScene.traverse((child: THREE.Object3D) => {
+        if (bone) return;
+        const n = child.name.toLowerCase();
+        if (
+          (child as any).isBone &&
+          (n.includes('hand') || n.includes('wrist')) &&
+          (n.includes('r') || n.includes('right'))
+        ) {
+          bone = child;
+        }
+      });
+    }
+
+    /* Last resort: attach to any bone with "arm" + "r" heuristic */
+    if (!bone) {
+      clonedScene.traverse((child: THREE.Object3D) => {
+        if (bone) return;
+        const n = child.name.toLowerCase();
+        if ((child as any).isBone && n.includes('arm') && (n.includes('r') || n.includes('right'))) {
+          bone = child;
+        }
+      });
+    }
+
+    if (!bone) {
+      console.warn(`[PlayerMesh] No hand bone found for ${classType}. Weapon not attached.`);
+      return;
+    }
+
+    const weaponGroup = createWeaponGroup(classType);
+    weaponGroup.name = '__weapon__';
+    bone.add(weaponGroup);
+    return () => { bone!.remove(weaponGroup); };
+  }, [clonedScene, classType]);
 
   /* AnimationMixer bound to the cloned scene */
   const mixer = useMemo(() => new THREE.AnimationMixer(clonedScene), [clonedScene]);
@@ -121,7 +273,7 @@ export function CharacterModel({ classType, isEnemy, animState, onAnimDone }: Ch
     const action = mixer.clipAction(clip);
 
     /* Determine if loop or one-shot */
-    const isLoop = animState === 'idle' || animState === 'walk';
+    const isLoop = animState === 'idle' || animState === 'walk' || animState === 'run';
     action.setLoop(isLoop ? THREE.LoopRepeat : THREE.LoopOnce, isLoop ? Infinity : 1);
     action.clampWhenFinished = !isLoop;
 
@@ -319,9 +471,8 @@ export function PlayerMesh({
   );
 }
 
-/* Preload all assets. */
+/* Preload all character & animation assets. */
 Object.values(MODEL_URLS).forEach((url) => useGLTF.preload(url));
-Object.values(WEAPON_URLS).forEach((url) => useGLTF.preload(url));
 useGLTF.preload(ANIM_GENERAL_URL);
 useGLTF.preload(ANIM_MOVEMENT_URL);
 

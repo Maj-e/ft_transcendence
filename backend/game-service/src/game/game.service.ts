@@ -2,18 +2,37 @@ import { Injectable } from '@nestjs/common';
 import { TurnManager, CharacterFactory } from '@game/logic';
 import { map } from '@game/logic';
 
-
 @Injectable()
 export class GameService {
   private turnManager: TurnManager;
   private nextPlayerId = 1;
+  private gameId: string;
+  private playerClasses: Record<number, string> = {};
+  private started = false;
 
   constructor() {
+    this.gameId = this.generateId();
     this.turnManager = new TurnManager([], map);
   }
 
+  private generateId(): string {
+    return Math.random().toString(36).substring(2, 8).toUpperCase();
+  }
+
+  createGame(mapSize: number = 20) {
+    this.gameId = this.generateId();
+    this.turnManager = new TurnManager([], map);
+    this.nextPlayerId = 1;
+    this.playerClasses = {};
+    this.started = false;
+    return {
+      gameId: this.gameId,
+      mapSize,
+      status: 'waiting',
+    };
+  }
+
   joinGame(name: string, classType: string) {
-    // Validate unique name
     if (!this.turnManager.isValidName(name)) {
       return {
         error: 'Name already taken',
@@ -23,23 +42,81 @@ export class GameService {
     }
 
     const player = CharacterFactory.create(classType, name);
-
-    player.id = `p${this.nextPlayerId++}`;
+    const id = this.nextPlayerId++;
+    player.id = id;
     player.position = this.turnManager.generateRandomPosition();
-
+    this.playerClasses[id] = classType;
     this.turnManager.addPlayer(player);
+
     return {
-      playerId: player.id,
-      gameState: this.turnManager.getGameState(),
+      playerId: id,
+      gameState: this.getState(),
+    };
+  }
+
+  startGame() {
+    if (this.turnManager.players.length < 2) {
+      return { success: false, message: 'Need at least 2 players' };
     }
+    // Roll initiative to determine turn order (d20 + dex modifier)
+    this.turnManager.players = this.turnManager.rollInitiative(
+      this.turnManager.players,
+    );
+    this.turnManager.currentIndex = 0;
+    this.started = true;
+    return {
+      success: true,
+      gameState: this.getState(),
+      initiativeRolls: this.turnManager._lastInitiativeRolls ?? [],
+    };
   }
 
   getState() {
-    return this.turnManager.getGameState();
+    const base = this.turnManager.getGameState();
+    // Enrich state with fields the frontend needs
+    return {
+      ...base,
+      gameId: this.gameId,
+      started: this.started,
+      initiativeRolls: this.turnManager._lastInitiativeRolls ?? [],
+      players: base.players.map((p: any) => {
+        // Get the actual player object for hasMoved/hasCommitted and stats
+        const actual = this.turnManager.players.find(
+          (pl: any) => pl.id === p.id,
+        );
+        return {
+          ...p,
+          classType: this.playerClasses[p.id] || 'fighter',
+          alive: !p.isDead,
+          hasMoved: actual?.hasMoved ?? false,
+          hasCommitted: actual?.hasCommitted ?? false,
+          moveCount: actual?.moveCount ?? 0,
+          // Stats the frontend may need
+          str: actual?.str ?? 5,
+          dex: actual?.dex ?? 5,
+          con: actual?.con ?? 5,
+          int: actual?.int ?? 5,
+          melee: actual?.melee ?? 0,
+          ranged: actual?.ranged ?? 0,
+          magic: actual?.magic ?? 0,
+          actionPoints: actual?.actionPoints ?? 1,
+          magicPoints: actual?.magicPoints ?? 0,
+          maxMagicPoints: actual?.maxMagicPoints ?? 0,
+          spells: actual?.spells ?? [],
+          talents: actual?.talents ?? [],
+          buffs: actual?.buffs ?? [],
+          cooldowns: actual?.cooldowns ?? {},
+        };
+      }),
+    };
   }
 
-  performAction(playerId: string, action: any) {
-    return this.turnManager.performAction(playerId, action);
+  performAction(playerId: number, action: any) {
+    if (!this.started) {
+      return { success: false, message: 'Game not started yet' };
+    }
+    // Delegate to TurnManager — it handles move, attack, endTurn, changeWeapon
+    const result = this.turnManager.performAction(playerId, action);
+    return result;
   }
-
 }

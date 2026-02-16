@@ -1,5 +1,6 @@
 // frontend/src/pages/home/Home.tsx
 
+import { useNavigate } from "react-router-dom";
 import "./Home.css";
 import HealthButton from "../../components/HealthButton/HealthButton";
 import UserInfo from "../../components/UserInfo/UserInfo";
