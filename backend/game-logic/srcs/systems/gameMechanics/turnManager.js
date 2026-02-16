@@ -25,18 +25,10 @@ class   TurnManager {
         this.players.push(player);
     }
 
-
     //  Returns current active player
     get activePlayer() {
         return this.players[this.currentIndex];
     }
-
-
-    //  Checks if it's the player's turn
-    isPlayerTurn(playerId) {
-        return this.activePlayer.id === playerId;
-    }
-
 
 	// Generates a random initial position for a new player
     generateRandomPosition() {
@@ -50,7 +42,6 @@ class   TurnManager {
         }
     }
 
-
 	// checks if there's a player in a cell
 	isEmptyCell(position) {
 		return !this.players.some(player =>
@@ -58,11 +49,10 @@ class   TurnManager {
 		);
 	}
 
-
 	// Checks if there's a player with the name passed as a parameter    
     isValidName(name) {
     return !this.players.some(p => p.name === name);
-}
+    }
 
     // Validates map limits
     isValidPosition(position) {

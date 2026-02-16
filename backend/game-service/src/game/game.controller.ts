@@ -1,9 +1,17 @@
-import { Controller, Get, Post, Body, Param } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Headers, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { GameService } from './game.service';
 
 @Controller('game')
 export class GameController {
   constructor(private readonly game: GameService) {}
+
+  private extractUserId(headers: any): string {
+    const userId = headers['x-user-id'] || headers['authorization']?.split(' ')[1];
+    if (!userId) {
+      throw new BadRequestException('User ID is required in headers (X-User-Id)');
+    }
+    return userId;
+  }
 
   // Legacy endpoints for backward compatibility
   @Get('state')
@@ -12,15 +20,16 @@ export class GameController {
   }
 
   @Post('join')
-  join(@Body() body: { name: string; classType: string }) {
+  join(@Body() body: { name: string; classType: string }, @Headers() headers: any) {
+    const userId = this.extractUserId(headers);
     const { name, classType } = body;
-    return this.game.joinGame(name, classType);
+    return this.game.joinGame(userId, name, classType);
   }
 
   @Post('action')
-  performAction(@Body() body: { playerId: string; action: any }) {
-    const { playerId, action } = body;
-    const result = this.game.performAction(playerId, action);
+  performAction(@Body() body: { playerId: string; action: any }, @Headers() headers: any) {
+    const userId = this.extractUserId(headers);
+    const result = this.game.performAction(userId, body.action);
 
     //  Return result directly with game state embedded
     return {
@@ -32,21 +41,27 @@ export class GameController {
   // New instance-based endpoints
   @Get(':gameId/state')
   getGameState(@Param('gameId') gameId: string) {
-    return this.game.getGameState(gameId);
+    const state = this.game.getGameState(gameId);
+    if (!state) {
+      throw new NotFoundException('Game not found');
+    }
+    return state;
   }
 
   @Post(':gameId/action')
-  performGameAction(
-    @Param('gameId') gameId: string,
-    @Body() body: { playerId: string; action: any }
-  ) {
-    const { playerId, action } = body;
-    const result = this.game.performGameAction(gameId, playerId, action);
+  performGameAction(@Param('gameId') gameId: string, @Body() body: { playerId: string; action: any }, @Headers() headers: any) {
+    const userId = this.extractUserId(headers);
     
+    const gameState = this.game.getGameState(gameId);
+    if (!gameState) {
+      throw new NotFoundException('Game not found');
+    }
+
+    const result = this.game.performGameAction(gameId, userId, body.action);
+
     return {
       ...result,
       gameState: this.game.getGameState(gameId),
     };
   }
-
 }

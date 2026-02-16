@@ -2,12 +2,14 @@ import { LobbyPlayer, LobbyStatus } from "./lobby.types";
 
 export class Lobby {
     id: string;
+    hostId: string;
     players: Map<string, LobbyPlayer> = new Map();
     status: LobbyStatus = "waiting";
     maxPlayers = 4;
 
-    constructor(id: string) {
+    constructor(id: string, hostId: string) {
         this.id = id;
+        this.hostId = hostId;
     }
 
     ensureJoinable() {

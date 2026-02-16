@@ -15,9 +15,9 @@ export class LobbyManager {
         @Inject(CharacterService) private characterService: CharacterService
     ) {}
 
-    createLobby() {
+    createLobby(hostId: string) {
         const id = randomUUID();
-        const lobby = new Lobby(id);
+        const lobby = new Lobby(id, hostId);
         this.lobbies.set(id, lobby);
         return lobby.serialize();
     }

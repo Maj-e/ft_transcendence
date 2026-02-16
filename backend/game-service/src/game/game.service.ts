@@ -15,7 +15,7 @@ export class GameService {
   }
 
   // Legacy methods for backward compatibility
-  joinGame(name: string, classType: string) {
+  joinGame(userId: string, name: string, classType: string) {
     // Validate unique name
     if (!this.turnManager.isValidName(name)) {
       return {
@@ -27,7 +27,7 @@ export class GameService {
 
     const player = CharacterFactory.create(classType, name);
 
-    player.id = `p${this.nextPlayerId++}`;
+    player.id = userId;
     player.position = this.turnManager.generateRandomPosition();
 
     this.turnManager.addPlayer(player);
@@ -65,13 +65,6 @@ export class GameService {
 
   performGameAction(gameId: string, playerId: string, action: any) {
     const game = this.getGame(gameId);
-    
-    if (!game.isPlayerTurn(playerId)) {
-      return {
-        success: false,
-        error: 'Not your turn',
-      };
-    }
 
     return game.performAction(playerId, action);
   }
