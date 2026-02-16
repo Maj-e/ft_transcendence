@@ -30,8 +30,8 @@ export class RegistryService {
         target: env.CHAT_SERVICE_URL ?? 'http://chat:3000',
       },
       {
-        key: 'game',
-        basePath: '/api/game',
+        key: 'player',
+        basePath: '/api/player',
         target: env.GAME_SERVICE_URL ?? 'http://game:3000',
       },
       {
