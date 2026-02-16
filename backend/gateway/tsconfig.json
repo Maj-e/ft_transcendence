@@ -12,10 +12,5 @@
 		"skipLibCheck": true,
 		"outDir": "./dist"
 	},
-<<<<<<< HEAD
-	"include": ["src"],
-	"exclude": ["node_modules", "dist", "src/old"]
-=======
 	"include": ["src", "../../shared"]
->>>>>>> develop
 }
