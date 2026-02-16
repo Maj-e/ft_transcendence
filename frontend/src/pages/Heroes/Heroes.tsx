@@ -17,11 +17,9 @@ export default function Heroes() {
             <HeroModule onSelect={(ct) => setSelectedClass(ct)} />
           </div>
           <div className="heroes-right">
-            <h1>Heroes</h1>
-            <p className="lead">Browse the playable heroes. Use the arrows to preview each character used in the game.</p>
             <section className="heroes-details">
-              <AbilitiesModule classType={selectedClass} />
               <StatisticsModule classType={selectedClass} />
+              <AbilitiesModule classType={selectedClass} />
               <InventoryModule classType={selectedClass} />
             </section>
           </div>

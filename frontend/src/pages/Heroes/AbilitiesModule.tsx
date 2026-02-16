@@ -13,7 +13,6 @@ export default function AbilitiesModule({ classType }: { classType?: string | nu
   return (
     <div className="module-box abilities-module">
       <h2>Abilities</h2>
-      <div className="inventory-meta">Slots: {SLOT_COUNT}</div>
 
       <div className="inventory-grid" role="list" aria-label={`Abilities for ${classType}`}>
         {slots.map((s) => (

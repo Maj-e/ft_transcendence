@@ -14,7 +14,6 @@ export default function InventoryModule({ classType }: { classType?: string | nu
   return (
     <div className="module-box inventory-module">
       <h2>Inventory</h2>
-      <div className="inventory-meta">Slots: {SLOT_COUNT}</div>
 
       <div className="inventory-grid" role="list" aria-label={`Inventory slots for ${classType}`}>
         {slots.map((s) => (

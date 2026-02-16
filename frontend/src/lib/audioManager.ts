@@ -15,20 +15,38 @@ class AudioManager {
     // Arrêter la musique actuelle
     this.stop();
 
-    // Créer et jouer la nouvelle
+    // Create and try to play the new audio.
+    // To satisfy browser autoplay policies we attempt a muted autoplay
+    // and then unmute on the first user interaction if the user hasn't
+    // explicitly muted audio via the manager.
     this.currentAudio = new Audio(src);
     this.currentAudio.loop = loop;
     this.currentAudio.volume = this.volume;
-    this.currentAudio.muted = this.isMuted;
+    // Start muted to allow autoplay in browsers that require it.
+    this.currentAudio.muted = true;
     this.currentTrack = src;
 
-    this.currentAudio.play().catch(() => {
-      // Si autoplay bloqué, démarrer au premier clic
-      const handleClick = () => {
-        this.currentAudio?.play().catch(console.error);
-      };
-      document.addEventListener('click', handleClick, { once: true });
-    });
+    const tryPlay = async () => {
+      try {
+        await this.currentAudio?.play();
+        // If the user hasn't set mute via the manager, unmute on first click
+        if (!this.isMuted) {
+          const handleUserGesture = () => {
+            if (this.currentAudio) this.currentAudio.muted = false;
+            document.removeEventListener('click', handleUserGesture);
+          };
+          document.addEventListener('click', handleUserGesture, { once: true });
+        }
+      } catch (err) {
+        // If muted autoplay still fails, fall back to starting playback on first click
+        const handleClick = () => {
+          this.currentAudio?.play().catch(console.error);
+        };
+        document.addEventListener('click', handleClick, { once: true });
+      }
+    };
+
+    tryPlay();
   }
 
   stop(): void {

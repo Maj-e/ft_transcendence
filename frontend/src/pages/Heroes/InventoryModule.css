@@ -40,3 +40,26 @@
 }
 
 .ability-name{ font-size:0.9rem; color: #e6eef8; }
+
+/* Statistics bars */
+.stat-row{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin:8px 0;
+}
+.stat-label{ width:64px; font-weight:700; color:#e6eef8; }
+.stat-bar-outer{
+  flex:1;
+  height:12px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 8px;
+  overflow:hidden;
+}
+.stat-bar-inner{
+  height:100%;
+  background: linear-gradient(90deg, #6ee7b7, #3b82f6);
+  border-radius: 8px 0 0 8px;
+  transition: width 220ms ease;
+}
+.stat-value{ width:40px; text-align:right; color:#cfe7ff; font-weight:700; }
