@@ -1,4 +1,7 @@
 // backend/services/users/src/users.service.ts
+//
+// ACCOUNTS SERVICE — Gestiona identidad y datos crudos de 42.
+// NO contiene lógica RPG: eso pertenece al Player service.
 
 import {
   Injectable,
@@ -8,15 +11,15 @@ import {
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
-import { UserEntity, UserRoleEnum } from "./entities/user.entity";
-import { CreateUserDto } from "./dto/create-user.dto";
-import { UpdateUserDto } from "./dto/update-user.dto";
+import { UserAccountEntity } from "./entities/user-account.entity";
+import { CreateAccountDto } from "./dto/create-account.dto";
+import { UpdateAccountDto } from "./dto/update-account.dto";
 
 @Injectable()
-export class UsersService {
+export class AccountsService {
   constructor(
-    @InjectRepository(UserEntity)
-    private readonly userRepo: Repository<UserEntity>,
+    @InjectRepository(UserAccountEntity)
+    private readonly accountRepo: Repository<UserAccountEntity>,
   ) {}
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -24,111 +27,104 @@ export class UsersService {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Busca un usuario por su ftId (ID de 42).
-   * Si existe, actualiza su lastLoginAt y los datos de 42.
-   * Si no existe, lo crea con los datos proporcionados.
+   * Busca una cuenta por ftId.
+   * Si existe → actualiza profileData + lastLoginAt.
+   * Si no existe → la crea.
+   * Retorna { account, isNew } para que Auth sepa si debe crear un Character.
    */
-  async findOrCreate(dto: CreateUserDto): Promise<UserEntity> {
-    const existing = await this.userRepo.findOne({
+  async findOrCreate(
+    dto: CreateAccountDto,
+  ): Promise<{ account: UserAccountEntity; isNew: boolean }> {
+    const existing = await this.accountRepo.findOne({
       where: { ftId: dto.ftId },
     });
 
     if (existing) {
-      return this.updateOnLogin(existing, dto);
+      const account = await this.updateOnLogin(existing, dto);
+      return { account, isNew: false };
     }
 
-    return this.createUser(dto);
+    const account = await this.createAccount(dto);
+    return { account, isNew: true };
   }
 
   // ══════════════════════════════════════════════════════════════════════════
   // CRUD
   // ══════════════════════════════════════════════════════════════════════════
 
-  async findAll(): Promise<UserEntity[]> {
-    return this.userRepo.find({ order: { createdAt: "DESC" } });
+  async findAll(): Promise<UserAccountEntity[]> {
+    return this.accountRepo.find({ order: { createdAt: "DESC" } });
   }
 
-  async findById(id: string): Promise<UserEntity> {
-    const user = await this.userRepo.findOne({ where: { id } });
-    if (!user) {
-      throw new NotFoundException(`User ${id} not found`);
+  async findById(id: string): Promise<UserAccountEntity> {
+    const account = await this.accountRepo.findOne({ where: { id } });
+    if (!account) {
+      throw new NotFoundException(`Account ${id} not found`);
     }
-    return user;
+    return account;
   }
 
-  async findByFtId(ftId: number): Promise<UserEntity | null> {
-    return this.userRepo.findOne({ where: { ftId } });
+  async findByFtId(ftId: number): Promise<UserAccountEntity | null> {
+    return this.accountRepo.findOne({ where: { ftId } });
   }
 
-  async findByLogin(login: string): Promise<UserEntity | null> {
-    return this.userRepo.findOne({ where: { login } });
+  async findByLogin(login: string): Promise<UserAccountEntity | null> {
+    return this.accountRepo.findOne({ where: { login } });
   }
 
-  async update(id: string, dto: UpdateUserDto): Promise<UserEntity> {
-    const user = await this.findById(id);
-    Object.assign(user, dto);
-    return this.userRepo.save(user);
+  async update(id: string, dto: UpdateAccountDto): Promise<UserAccountEntity> {
+    const account = await this.findById(id);
+    Object.assign(account, dto);
+    return this.accountRepo.save(account);
   }
 
   async remove(id: string): Promise<void> {
-    const user = await this.findById(id);
-    await this.userRepo.remove(user);
+    const account = await this.findById(id);
+    await this.accountRepo.remove(account);
   }
 
   // ══════════════════════════════════════════════════════════════════════════
   // HELPERS PRIVADOS
   // ══════════════════════════════════════════════════════════════════════════
 
-  private async createUser(dto: CreateUserDto): Promise<UserEntity> {
+  private async createAccount(
+    dto: CreateAccountDto,
+  ): Promise<UserAccountEntity> {
     try {
-      const user = this.userRepo.create({
+      const account = this.accountRepo.create({
         ftId: dto.ftId,
         login: dto.login,
         email: dto.email,
-        displayName: dto.displayName,
         imageUrl: dto.imageUrl ?? null,
-        role: (dto.role as UserRoleEnum) ?? UserRoleEnum.PLAYER,
-        rpgStats: dto.rpgStats,
-        ftData: dto.ftData,
+        profileData: dto.profileData,
         lastLoginAt: new Date(),
       });
 
-      const saved = await this.userRepo.save(user);
-      console.log(`[users] Created user: ${saved.login} (${saved.id})`);
+      const saved = await this.accountRepo.save(account);
+      console.log(`[accounts] Created account: ${saved.login} (${saved.id})`);
       return saved;
     } catch (error: any) {
-      // Unique constraint violation (ftId o login duplicados)
       if (error.code === "23505") {
         throw new ConflictException(
-          `User with ftId ${dto.ftId} or login ${dto.login} already exists`,
+          `Account with ftId ${dto.ftId} or login ${dto.login} already exists`,
         );
       }
-      console.error("[users] Failed to create user:", error);
-      throw new InternalServerErrorException("Failed to create user");
+      console.error("[accounts] Failed to create account:", error);
+      throw new InternalServerErrorException("Failed to create account");
     }
   }
 
-  /**
-   * Actualiza los datos de 42 y el lastLoginAt en cada login.
-   * NO sobreescribe rpgStats (esos se modifican durante el juego).
-   */
   private async updateOnLogin(
-    user: UserEntity,
-    dto: CreateUserDto,
-  ): Promise<UserEntity> {
-    user.email = dto.email;
-    user.displayName = dto.displayName;
-    user.imageUrl = dto.imageUrl ?? user.imageUrl;
-    user.ftData = dto.ftData;
-    user.lastLoginAt = new Date();
+    account: UserAccountEntity,
+    dto: CreateAccountDto,
+  ): Promise<UserAccountEntity> {
+    account.email = dto.email;
+    account.imageUrl = dto.imageUrl ?? account.imageUrl;
+    account.profileData = dto.profileData;
+    account.lastLoginAt = new Date();
 
-    // Si el usuario era staff y dejó de serlo (o viceversa)
-    if (dto.ftData.isStaff && user.role !== UserRoleEnum.ADMIN) {
-      user.role = UserRoleEnum.ADMIN;
-    }
-
-    const saved = await this.userRepo.save(user);
-    console.log(`[users] Updated login for: ${saved.login} (${saved.id})`);
+    const saved = await this.accountRepo.save(account);
+    console.log(`[accounts] Updated login for: ${saved.login} (${saved.id})`);
     return saved;
   }
 }

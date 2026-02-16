@@ -3,14 +3,51 @@ import { JwtService } from "@nestjs/jwt";
 import { authConfig } from "./config/auth.config";
 import type { FtApiUserResponse, FtTokenResponse } from "./interfaces/ft-user.interface";
 import type { JwtPayload } from "./interfaces/jwt-payload.interface";
-import { 
-  FtUserData, 
-  User, 
-  UserRole, 
-  RpgStats, 
-  UserPublic,
-  AuthErrorCode 
-} from "../shared/types";
+import { AuthErrorCode } from "../shared/types";
+
+// ─── Tipos locales (ya no dependen de shared/types para User) ──────────────
+
+/** Respuesta del Accounts Service POST /find-or-create */
+interface AccountResult {
+  account: {
+    id: string;
+    ftId: number;
+    login: string;
+    email: string;
+    imageUrl: string | null;
+    profileData: Record<string, unknown>;
+    createdAt: string;
+    updatedAt: string;
+    lastLoginAt: string | null;
+  };
+  isNew: boolean;
+}
+
+/** Datos transformados de 42 para enviar al Accounts Service */
+interface FtProfileData {
+  firstName: string;
+  lastName: string;
+  displayName: string;
+  poolYear: string | null;
+  poolMonth: string | null;
+  wallet: number;
+  correctionPoints: number;
+  cursusLevel: number;
+  isStaff: boolean;
+  coalition: string | null;
+  approvedProjects: Array<{ id: number; name: string; slug: string; finalMark: number | null }>;
+  projectScores: Record<string, number>;
+}
+
+/** Lo que el Auth emite tras el login completo */
+export interface AuthenticatedUser {
+  accountId: string;
+  login: string;
+  email: string;
+  imageUrl: string | null;
+  isStaff: boolean;
+  isNew: boolean;
+}
 
 @Injectable()
 export class AuthService {
@@ -20,10 +57,6 @@ export class AuthService {
   // OAUTH2 FLOW
   // ══════════════════════════════════════════════════════════════════════════
 
-  /**
-   * Genera la URL de autorización de 42
-   * El frontend debe redirigir al usuario aquí
-   */
   getAuthorizationUrl(state?: string): string {
     const params = new URLSearchParams({
       client_id: authConfig.ft.clientId,
@@ -31,17 +64,10 @@ export class AuthService {
       response_type: "code",
       scope: "public",
     });
-
-    if (state) {
-      params.set("state", state);
-    }
-
+    if (state) params.set("state", state);
     return `${authConfig.ft.authorizeUrl}?${params.toString()}`;
   }
 
-  /**
-   * Intercambia el código de autorización por tokens de 42
-   */
   async exchangeCodeForToken(code: string): Promise<FtTokenResponse> {
     const body = new URLSearchParams({
       grant_type: "authorization_code",
@@ -53,9 +79,7 @@ export class AuthService {
 
     const response = await fetch(authConfig.ft.tokenUrl, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: body.toString(),
     });
 
@@ -71,14 +95,9 @@ export class AuthService {
     return response.json() as Promise<FtTokenResponse>;
   }
 
-  /**
-   * Obtiene los datos del usuario desde la API de 42
-   */
   async fetchUserFromFt(accessToken: string): Promise<FtApiUserResponse> {
     const response = await fetch(authConfig.ft.userInfoUrl, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
+      headers: { Authorization: `Bearer ${accessToken}` },
     });
 
     if (!response.ok) {
@@ -93,77 +112,154 @@ export class AuthService {
     return response.json() as Promise<FtApiUserResponse>;
   }
 
+  /**
+   * Obtiene la coalición del usuario desde /v2/users/:id/coalitions
+   * (endpoint separado — no viene en /v2/me)
+   */
+  async fetchUserCoalition(ftUserId: number, accessToken: string): Promise<string | null> {
+    const url = `https://api.intra.42.fr/v2/users/${ftUserId}/coalitions`;
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+
+      const response = await fetch(url, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        console.error(`[auth] Coalition fetch failed (${response.status})`);
+        return null;
+      }
+
+      const data = await response.json() as Array<{ id: number; name: string; slug: string; color: string }>;
+
+      if (Array.isArray(data) && data.length > 0) {
+        console.log(`[auth] Coalition found: ${data[0].name}`);
+        return data[0].name;
+      }
+
+      return null;
+    } catch (error: any) {
+      console.error("[auth] Coalition fetch error:", error.message);
+      return null;
+    }
+  }
+
   // ══════════════════════════════════════════════════════════════════════════
-  // USER PROCESSING
+  // DATA TRANSFORMATION (42 API → Accounts Service payload)
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
-   * Transforma los datos crudos de 42 a nuestro formato FtUserData
+   * Extrae y transforma los datos de 42 al formato del Accounts Service.
    */
-  transformFtUser(raw: FtApiUserResponse): FtUserData {
-    // Encontrar el cursus principal (42cursus, id: 21)
+  transformFtUser(raw: FtApiUserResponse): {
+    ftId: number;
+    login: string;
+    email: string;
+    imageUrl: string | null;
+    profileData: FtProfileData;
+  } {
     const mainCursus = raw.cursus_users.find((c) => c.cursus_id === 21);
     const cursusLevel = mainCursus?.level ?? 0;
 
+    // Extraer proyectos aprobados
+    const approvedProjects = raw.projects_users
+      .filter((p) => p["validated?"] === true)
+      .map((p) => ({
+        id: p.project.id,
+        name: p.project.name,
+        slug: p.project.slug,
+        finalMark: p.final_mark,
+      }));
+
+    // Mapa de scores por proyecto
+    const projectScores: Record<string, number> = {};
+    for (const p of raw.projects_users) {
+      if (p.final_mark != null) {
+        projectScores[p.project.slug] = p.final_mark;
+      }
+    }
+
     return {
-      id: raw.id,
+      ftId: raw.id,
       login: raw.login,
       email: raw.email,
-      firstName: raw.first_name,
-      lastName: raw.last_name,
-      displayName: raw.usual_full_name ?? raw.displayname,
       imageUrl: raw.image?.versions?.medium ?? raw.image?.link ?? null,
-      poolYear: raw.pool_year,
-      poolMonth: raw.pool_month,
-      wallet: raw.wallet,
-      correctionPoints: raw.correction_point,
-      cursusLevel,
-      isStaff: raw["staff?"],
+      profileData: {
+        firstName: raw.first_name,
+        lastName: raw.last_name,
+        displayName: raw.usual_full_name ?? raw.displayname,
+        poolYear: raw.pool_year,
+        poolMonth: raw.pool_month,
+        wallet: raw.wallet,
+        correctionPoints: raw.correction_point,
+        cursusLevel,
+        isStaff: raw["staff?"],
+        coalition: null, // se rellena después con fetchUserCoalition
+        approvedProjects,
+        projectScores,
+      },
     };
   }
 
+  // ══════════════════════════════════════════════════════════════════════════
+  // ORCHESTRATION: Accounts + Player
+  // ══════════════════════════════════════════════════════════════════════════
+
   /**
-   * Calcula los stats iniciales del RPG basándose en los datos de 42
+   * Flujo completo de login:
+   * 1. POST Accounts /find-or-create → obtiene { account, isNew }
+   * 2. Si isNew → POST Player /characters → crea character con stats base
+   * 3. Retorna datos para generar JWT
    */
-  calculateInitialRpgStats(ftData: FtUserData): RpgStats {
-    // Fórmulas para derivar stats del RPG a partir de datos de 42
-    // Estos valores son ejemplos, ajustar según el diseño del juego
-    
-    const baseStrength = Math.min(20, Math.floor(ftData.correctionPoints / 5) + 5);
-    const baseIntelligence = Math.min(20, Math.floor(ftData.cursusLevel * 1.5) + 5);
-    const baseCharisma = Math.min(20, Math.floor(ftData.wallet / 100) + 5);
-    const baseLuck = Math.floor(Math.random() * 10) + 5; // 5-14 aleatorio
+  async findOrCreateUser(ftRaw: FtApiUserResponse, ftAccessToken?: string): Promise<AuthenticatedUser> {
+    const accountPayload = this.transformFtUser(ftRaw);
+
+    // Enriquecer con coalición (endpoint separado de 42 API)
+    if (ftAccessToken) {
+      accountPayload.profileData.coalition =
+        await this.fetchUserCoalition(ftRaw.id, ftAccessToken);
+    }
+
+    // ── Paso 1: Accounts Service ──
+    const { account, isNew } = await this.callAccountsService(accountPayload);
+
+    // ── Paso 2: Player Service (solo si es nuevo) ──
+    if (isNew) {
+      await this.callPlayerService({
+        userId: account.id,
+        name: account.login,
+        // className se puede pasar desde el frontend después; default: fighter
+      });
+    }
+
+    console.log(
+      `[auth] ${isNew ? "New" : "Returning"} user: ${account.login} (${account.id})`,
+    );
 
     return {
-      strength: baseStrength,
-      intelligence: baseIntelligence,
-      charisma: baseCharisma,
-      luck: baseLuck,
-      experience: 0,
-      level: 1,
+      accountId: account.id,
+      login: account.login,
+      email: account.email,
+      imageUrl: account.imageUrl,
+      isStaff: accountPayload.profileData.isStaff,
+      isNew,
     };
   }
 
-  /**
-   * Busca o crea un usuario delegando al Users Service.
-   * Envía los datos de 42 + rpgStats iniciales vía HTTP POST.
-   * El Users Service decide si crear o actualizar.
-   */
-  async findOrCreateUser(ftData: FtUserData): Promise<User> {
-    const rpgStats = this.calculateInitialRpgStats(ftData);
+  // ── HTTP helpers para comunicación inter-servicio ──
 
-    const payload = {
-      ftId: ftData.id,
-      login: ftData.login,
-      email: ftData.email,
-      displayName: ftData.displayName,
-      imageUrl: ftData.imageUrl,
-      role: ftData.isStaff ? UserRole.ADMIN : UserRole.PLAYER,
-      rpgStats,
-      ftData,
-    };
-
-    const url = `${authConfig.usersServiceUrl}/find-or-create`;
+  private async callAccountsService(payload: {
+    ftId: number;
+    login: string;
+    email: string;
+    imageUrl: string | null;
+    profileData: FtProfileData;
+  }): Promise<AccountResult> {
+    const url = `${authConfig.accountsServiceUrl}/find-or-create`;
 
     try {
       const controller = new AbortController();
@@ -180,23 +276,62 @@ export class AuthService {
 
       if (!response.ok) {
         const errorBody = await response.text();
-        console.error(`[auth] Users Service error (${response.status}):`, errorBody);
+        console.error(`[auth] Accounts Service error (${response.status}):`, errorBody);
         throw new InternalServerErrorException({
           code: AuthErrorCode.USER_DATA_FETCH_FAILED,
-          message: "Failed to persist user via Users Service",
+          message: "Failed to persist account via Accounts Service",
         });
       }
 
-      const user = (await response.json()) as User;
-      console.log(`[auth] User authenticated via Users Service: ${user.login} (${user.id})`);
-      return user;
+      return (await response.json()) as AccountResult;
     } catch (error: any) {
-      if (error?.status) throw error; // Re-throw NestJS exceptions
-      console.error("[auth] Users Service unreachable:", error.message);
+      if (error?.status) throw error;
+      console.error("[auth] Accounts Service unreachable:", error.message);
       throw new InternalServerErrorException({
         code: AuthErrorCode.USER_DATA_FETCH_FAILED,
-        message: "Users Service is unavailable",
+        message: "Accounts Service is unavailable",
       });
+    }
+  }
+
+  private async callPlayerService(payload: {
+    userId: string;
+    name: string;
+    className?: string;
+  }): Promise<void> {
+    const url = `${authConfig.playerServiceUrl}/characters`;
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorBody = await response.text();
+        // No lanzar excepción crítica — el account ya se creó.
+        // El character se puede crear después manualmente.
+        console.error(
+          `[auth] Player Service error (${response.status}):`,
+          errorBody,
+        );
+        return;
+      }
+
+      const character = await response.json();
+      console.log(
+        `[auth] Character created: ${character.name} (${character.className}) for user ${payload.userId}`,
+      );
+    } catch (error: any) {
+      // Player Service no disponible — no es fatal, se puede reintentar.
+      console.error("[auth] Player Service unreachable:", error.message);
     }
   }
 
@@ -204,23 +339,15 @@ export class AuthService {
   // JWT OPERATIONS
   // ══════════════════════════════════════════════════════════════════════════
 
-  /**
-   * Genera un JWT interno para el usuario.
-   * El payload es ligero — los datos completos se obtienen del Users Service.
-   */
-  generateJwt(user: User): string {
+  generateJwt(user: AuthenticatedUser): string {
     const payload: JwtPayload = {
-      sub: user.id,
+      sub: user.accountId,
       login: user.login,
-      role: user.role,
+      role: user.isStaff ? "ADMIN" : "PLAYER",
     };
-
     return this.jwtService.sign(payload);
   }
 
-  /**
-   * Verifica y decodifica un JWT
-   */
   verifyJwt(token: string): JwtPayload {
     try {
       return this.jwtService.verify<JwtPayload>(token);
@@ -232,12 +359,8 @@ export class AuthService {
     }
   }
 
-  /**
-   * Extrae el token del header Authorization
-   */
   extractTokenFromHeader(authHeader: string | undefined): string | null {
     if (!authHeader) return null;
-    
     const [type, token] = authHeader.split(" ");
     return type === "Bearer" ? token : null;
   }
@@ -246,18 +369,12 @@ export class AuthService {
   // HELPERS
   // ══════════════════════════════════════════════════════════════════════════
 
-  /**
-   * Convierte un User a UserPublic (sin datos sensibles)
-   */
-  toPublicUser(user: User): UserPublic {
+  toPublicUser(user: AuthenticatedUser) {
     return {
-      id: user.id,
+      id: user.accountId,
       login: user.login,
-      displayName: user.displayName,
+      email: user.email,
       imageUrl: user.imageUrl,
-      role: user.role,
-      rpgStats: user.rpgStats,
-      ftData: user.ftData,
     };
   }
 }

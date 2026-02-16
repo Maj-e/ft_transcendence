@@ -1,19 +1,19 @@
 // backend/services/users/src/config/database.config.ts
 
 import { TypeOrmModuleOptions } from "@nestjs/typeorm";
-import { UserEntity } from "../entities/user.entity";
+import { UserAccountEntity } from "../entities/user-account.entity";
 
 const env = process.env;
 
 export const databaseConfig: TypeOrmModuleOptions = {
   type: "postgres",
-  host: env.DB_HOST ?? "users-db",
+  host: env.DB_HOST ?? "postgres-accounts",
   port: Number(env.DB_PORT ?? 5432),
-  username: env.DB_USER ?? "users",
-  password: env.DB_PASSWORD ?? "users_secret",
-  database: env.DB_NAME ?? "users_db",
-  entities: [UserEntity],
-  synchronize: env.DB_SYNC === "true",       // Solo en dev — en prod usar migraciones
+  username: env.DB_USER ?? "accounts",
+  password: env.DB_PASSWORD ?? "accounts_secret",
+  database: env.DB_NAME ?? "accounts_db",
+  entities: [UserAccountEntity],
+  synchronize: env.DB_SYNC === "true",
   logging: env.DB_LOGGING === "true",
   retryAttempts: 10,
   retryDelay: 3000,
@@ -24,7 +24,7 @@ export function validateDatabaseConfig(): void {
   const missing = required.filter((key) => !env[key]);
   if (missing.length > 0) {
     console.warn(
-      `[users] Missing DB env vars (using defaults): ${missing.join(", ")}`,
+      `[accounts] Missing DB env vars (using defaults): ${missing.join(", ")}`,
     );
   }
 }

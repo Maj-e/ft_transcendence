@@ -17,28 +17,27 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   /**
    * Passport llama a este método después de verificar el JWT.
-   * Obtiene el usuario completo desde el Users Service.
+   * Obtiene el usuario completo desde el Accounts Service.
    */
   async validate(payload: JwtPayload) {
     if (!payload.sub || !payload.login) {
       throw new UnauthorizedException("Invalid token payload");
     }
 
-    // Buscar el usuario real en el Users Service
     try {
-      const usersUrl = authConfig.usersServiceUrl;
-      const response = await fetch(`${usersUrl}/${payload.sub}`);
+      const accountsUrl = authConfig.accountsServiceUrl;
+      const response = await fetch(`${accountsUrl}/${payload.sub}`);
 
       if (!response.ok) {
-        console.error(`[auth] User ${payload.sub} not found in Users Service`);
+        console.error(`[auth] Account ${payload.sub} not found in Accounts Service`);
         throw new UnauthorizedException("User not found");
       }
 
       return await response.json();
     } catch (error: any) {
       if (error?.status === 401) throw error;
-      // Fallback: si Users Service no responde, usar datos del JWT
-      console.warn("[auth] Users Service unreachable, using JWT payload as fallback");
+      // Fallback: si Accounts Service no responde, usar datos del JWT
+      console.warn("[auth] Accounts Service unreachable, using JWT payload as fallback");
       return {
         id: payload.sub,
         login: payload.login,

@@ -1,4 +1,4 @@
-// backend/services/users/src/dto/create-user.dto.ts
+// backend/services/users/src/dto/create-account.dto.ts
 
 import {
   IsString,
@@ -6,43 +6,46 @@ import {
   IsEmail,
   IsOptional,
   IsBoolean,
-  IsEnum,
+  IsArray,
   ValidateNested,
-  Min,
 } from "class-validator";
 import { Type } from "class-transformer";
 
 // ── Sub-DTOs ────────────────────────────────────────────────────────────────
 
-export class RpgStatsDto {
-  @IsNumber() @Min(0) strength!: number;
-  @IsNumber() @Min(0) intelligence!: number;
-  @IsNumber() @Min(0) charisma!: number;
-  @IsNumber() @Min(0) luck!: number;
-  @IsNumber() @Min(0) experience!: number;
-  @IsNumber() @Min(0) level!: number;
+export class ApprovedProjectDto {
+  @IsNumber()   id!: number;
+  @IsString()   name!: string;
+  @IsString()   slug!: string;
+  @IsOptional() @IsNumber() finalMark!: number | null;
 }
 
-export class FtUserDataDto {
-  @IsNumber()          id!: number;
-  @IsString()          login!: string;
-  @IsEmail()           email!: string;
+export class ProfileDataDto {
   @IsString()          firstName!: string;
   @IsString()          lastName!: string;
   @IsString()          displayName!: string;
-  @IsOptional() @IsString() imageUrl!: string | null;
   @IsOptional() @IsString() poolYear!: string | null;
   @IsOptional() @IsString() poolMonth!: string | null;
   @IsNumber()          wallet!: number;
   @IsNumber()          correctionPoints!: number;
   @IsNumber()          cursusLevel!: number;
   @IsBoolean()         isStaff!: boolean;
+  @IsOptional() @IsString() coalition!: string | null;
+
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => ApprovedProjectDto)
+  approvedProjects?: ApprovedProjectDto[];
+
+  @IsOptional()
+  projectScores?: Record<string, number>;
 }
 
-// ── Create User DTO ─────────────────────────────────────────────────────────
+// ── Create Account DTO ──────────────────────────────────────────────────────
 // Enviado por el AuthService tras un login exitoso en 42.
 
-export class CreateUserDto {
+export class CreateAccountDto {
   @IsNumber()
   ftId!: number;
 
@@ -52,22 +55,11 @@ export class CreateUserDto {
   @IsEmail()
   email!: string;
 
-  @IsString()
-  displayName!: string;
-
   @IsOptional()
   @IsString()
   imageUrl?: string | null;
 
-  @IsOptional()
-  @IsEnum({ ADMIN: "ADMIN", PLAYER: "PLAYER", GUEST: "GUEST" })
-  role?: string;
-
   @ValidateNested()
-  @Type(() => RpgStatsDto)
-  rpgStats!: RpgStatsDto;
-
-  @ValidateNested()
-  @Type(() => FtUserDataDto)
-  ftData!: FtUserDataDto;
+  @Type(() => ProfileDataDto)
+  profileData!: ProfileDataDto;
 }

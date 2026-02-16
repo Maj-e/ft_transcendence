@@ -1,4 +1,6 @@
 // backend/services/users/src/users.controller.ts
+//
+// ACCOUNTS CONTROLLER — API REST para identidad / datos de 42.
 
 import {
   Controller,
@@ -8,19 +10,18 @@ import {
   Delete,
   Param,
   Body,
-  Query,
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
 } from "@nestjs/common";
-import { UsersService } from "./users.service";
-import { CreateUserDto } from "./dto/create-user.dto";
-import { UpdateUserDto } from "./dto/update-user.dto";
+import { AccountsService } from "./users.service";
+import { CreateAccountDto } from "./dto/create-account.dto";
+import { UpdateAccountDto } from "./dto/update-account.dto";
 
 @Controller()
-export class UsersController {
-  constructor(private readonly usersService: UsersService) {
-    console.log("[users] Controller initialized");
+export class AccountsController {
+  constructor(private readonly accountsService: AccountsService) {
+    console.log("[accounts] Controller initialized");
   }
 
   // ── Health ────────────────────────────────────────────────────────────────
@@ -29,25 +30,24 @@ export class UsersController {
   getHealth() {
     return {
       status: "ok",
-      service: "users",
+      service: "accounts",
       timestamp: Date.now(),
     };
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // ENDPOINT PRINCIPAL: Auth → Users
+  // ENDPOINT PRINCIPAL: Auth → Accounts
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
    * POST /find-or-create
    * Llamado por el AuthService tras un login exitoso en 42.
-   * Busca al usuario por ftId; si no existe, lo crea.
-   * Retorna el usuario completo (nuevo o existente actualizado).
+   * Retorna { account, isNew } para que Auth sepa si hay que crear un Character.
    */
   @Post("find-or-create")
   @HttpCode(HttpStatus.OK)
-  async findOrCreate(@Body() dto: CreateUserDto) {
-    return this.usersService.findOrCreate(dto);
+  async findOrCreate(@Body() dto: CreateAccountDto) {
+    return this.accountsService.findOrCreate(dto);
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -56,35 +56,35 @@ export class UsersController {
 
   @Get()
   async findAll() {
-    return this.usersService.findAll();
+    return this.accountsService.findAll();
   }
 
   @Get(":id")
   async findOne(@Param("id", ParseUUIDPipe) id: string) {
-    return this.usersService.findById(id);
+    return this.accountsService.findById(id);
   }
 
   @Get("by-ft-id/:ftId")
   async findByFtId(@Param("ftId") ftId: string) {
-    return this.usersService.findByFtId(Number(ftId));
+    return this.accountsService.findByFtId(Number(ftId));
   }
 
   @Get("by-login/:login")
   async findByLogin(@Param("login") login: string) {
-    return this.usersService.findByLogin(login);
+    return this.accountsService.findByLogin(login);
   }
 
   @Patch(":id")
   async update(
     @Param("id", ParseUUIDPipe) id: string,
-    @Body() dto: UpdateUserDto,
+    @Body() dto: UpdateAccountDto,
   ) {
-    return this.usersService.update(id, dto);
+    return this.accountsService.update(id, dto);
   }
 
   @Delete(":id")
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param("id", ParseUUIDPipe) id: string) {
-    await this.usersService.remove(id);
+    await this.accountsService.remove(id);
   }
 }

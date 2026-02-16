@@ -15,9 +15,10 @@ export const authConfig = {
     expiresIn: process.env.JWT_EXPIRATION ?? "7d",
   },
   
-  // URLs
+  // URLs de microservicios
   frontendUrl: process.env.FRONTEND_URL ?? "https://localhost:8443",
-  usersServiceUrl: process.env.USERS_SERVICE_URL ?? "http://users:3000",
+  accountsServiceUrl: process.env.ACCOUNTS_SERVICE_URL ?? "http://users:3000",
+  playerServiceUrl: process.env.PLAYER_SERVICE_URL ?? "http://player:3000",
 };
 
 // Validación en arranque
