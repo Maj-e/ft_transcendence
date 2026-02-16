@@ -50,6 +50,12 @@ export class CharacterEntity {
   @Column('simple-array', { nullable: true })
   inventory: string[];
 
-    @Column('simple-array', { nullable: true })
+  @Column('simple-array', { nullable: true })
   spells: string[];
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
 }

@@ -130,8 +130,11 @@ class   TurnManager {
             modifier: item.modifier,
             total: item.total,
         }));
-        // Return the sorted characters
-        return combined.map(item => item.player);
+        // Return both sorted players and roll details
+        return {
+            players: combined.map(item => item.player),
+            rolls: this._lastInitiativeRolls
+        };
     }
 
 
