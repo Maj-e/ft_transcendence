@@ -1,12 +1,55 @@
-let talents = {}
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+let talents = {};
 
 /*
-**  Reads talents.json and stores the data in talents.
+**  Loads talents from talents.json file (Node.js) or accepts preloaded data (browser)
 */
-export async function loadTalents() {
-    const response = await fetch("/data/talents.json");
-    talents = await response.json();
+function loadTalents() {
+    // Solo para Node.js backend - usar readFileSync
+    // En producción con Docker, el archivo estará en la misma ubicación relativa
+    try {
+        const talentsPath = join(__dirname, '../../../data/talents.json');
+        const data = JSON.parse(readFileSync(talentsPath, 'utf-8'));
+        
+        // Convert from class-organized format to flat ID-indexed format
+        talents = {};
+        for (const className in data) {
+            for (const talent of data[className]) {
+                talents[talent.id] = talent;
+            }
+        }
+        
+        console.log(`✅ Loaded ${Object.keys(talents).length} talents`);
+    } catch (error) {
+        console.error('❌ Error loading talents:', error.message);
+        talents = {};
+    }
 }
+
+/*
+**  Para uso en frontend: permite cargar talentos manualmente
+**  Ejemplo: loadTalentsFromData(await fetch('/data/talents.json').then(r => r.json()))
+*/
+export function loadTalentsFromData(talentsData) {
+    talents = {};
+    for (const className in talentsData) {
+        for (const talent of talentsData[className]) {
+            talents[talent.id] = talent;
+        }
+    }
+    console.log(`✅ Loaded ${Object.keys(talents).length} talents from data`);
+}
+
+// Cargar talentos inmediatamente en backend (Node.js)
+// En producción (Docker), el path relativo ../../../data/talents.json funcionará igual
+// porque el código y los datos se copian con la misma estructura al contenedor
+loadTalents();
 
 /*
 **  If the id provided is a valid talent, returns the appropriate

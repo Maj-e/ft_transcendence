@@ -25,18 +25,10 @@ class   TurnManager {
         this.players.push(player);
     }
 
-
     //  Returns current active player
     get activePlayer() {
         return this.players[this.currentIndex];
     }
-
-
-    //  Checks if it's the player's turn
-    isPlayerTurn(playerId) {
-        return this.activePlayer.id === playerId;
-    }
-
 
 	// Generates a random initial position for a new player
     generateRandomPosition() {
@@ -50,7 +42,6 @@ class   TurnManager {
         }
     }
 
-
 	// checks if there's a player in a cell
 	isEmptyCell(position) {
 		return !this.players.some(player =>
@@ -58,11 +49,10 @@ class   TurnManager {
 		);
 	}
 
-
 	// Checks if there's a player with the name passed as a parameter    
     isValidName(name) {
     return !this.players.some(p => p.name === name);
-}
+    }
 
     // Validates map limits
     isValidPosition(position) {
@@ -213,7 +203,7 @@ class   TurnManager {
 
 
     //  Next player's turn
-    nextTurn() {
+    nextTurn() {        
         this.activePlayer.hasMoved = false; //  movement flag reset
         this.activePlayer.hasCommitted = false; //  action flag reset
         this.activePlayer.moveCount = 0; //  movement count reset
@@ -231,6 +221,7 @@ class   TurnManager {
             attempts++;
         } while (this.activePlayer.isDead && attempts < maxAttempts);
         
+        
         // If all players are dead, game over
         if (attempts >= maxAttempts && this.activePlayer.isDead) {
             console.log('Game Over: All players are dead');
@@ -244,9 +235,24 @@ class   TurnManager {
             map: this.map,
             turnNumber: this.turnNumber,
             activePlayerId: this.players.length > 0 ? this.activePlayer.id : null,
+            activePlayer: this.activePlayer ? {
+                id: this.activePlayer.id,
+                name: this.activePlayer.name,
+                className: this.activePlayer.className,
+                position: this.activePlayer.position,
+                maxHP: this.activePlayer.maxHP,
+                currentHP: this.activePlayer.currentHP,
+                movement: this.activePlayer.movement,
+                weapon: this.activePlayer.weapon,
+                str: this.activePlayer.str,
+                dex: this.activePlayer.dex,
+                int: this.activePlayer.int,
+                con: this.activePlayer.con,
+            } : null,
             players: this.players.map(p => ({
                 id: p.id,
                 name: p.name,
+                className: p.className,
                 position: p.position,
                 maxHP: p.maxHP,
                 currentHP: p.currentHP,
@@ -254,6 +260,10 @@ class   TurnManager {
                 weapon: p.weapon,
                 inventory: p.inventory,
                 isDead: p.isDead,
+                str: p.str,
+                dex: p.dex,
+                int: p.int,
+                con: p.con,
                 hasMoved: p.hasMoved || false,
                 hasCommitted: p.hasCommitted || false,
                 moveCount: p.moveCount || 0,

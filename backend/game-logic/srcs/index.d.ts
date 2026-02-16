@@ -28,6 +28,8 @@ export class CharacterFactory {
 
 export class BaseClass {
     constructor(name?: string);
+
+    className: string;
     
     // Stats
     str: number;
@@ -103,6 +105,11 @@ export class Ranger extends BaseClass {
 }
 
 export const map: number[][];
+
+// Talent System
+export function applyTalents(character: BaseClass): void;
+export function getTalent(id: string): any;
+export function loadTalentsFromData(talentsData: Record<string, any[]>): void;
 
 // Weapon System
 export function getWeapon(id: string): any;

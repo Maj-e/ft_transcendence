@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { TurnManager, CharacterFactory } from '@game/logic';
 import { map } from '@game/logic';
+import { GameInstance } from './game.instance';
+
 
 @Injectable()
 export class GameService {
   private turnManager: TurnManager;
   private nextPlayerId = 1;
-  private gameId: string;
-  private playerClasses: Record<number, string> = {};
-  private started = false;
+  private games = new Map<string, GameInstance>();
 
   constructor() {
     this.gameId = this.generateId();
@@ -32,7 +32,9 @@ export class GameService {
     };
   }
 
-  joinGame(name: string, classType: string) {
+  // Legacy methods for backward compatibility
+  joinGame(userId: string, name: string, classType: string) {
+    // Validate unique name
     if (!this.turnManager.isValidName(name)) {
       return {
         error: 'Name already taken',
@@ -42,8 +44,8 @@ export class GameService {
     }
 
     const player = CharacterFactory.create(classType, name);
-    const id = this.nextPlayerId++;
-    player.id = id;
+
+    player.id = userId;
     player.position = this.turnManager.generateRandomPosition();
     this.playerClasses[id] = classType;
     this.turnManager.addPlayer(player);
@@ -118,5 +120,37 @@ export class GameService {
     // Delegate to TurnManager — it handles move, attack, endTurn, changeWeapon
     const result = this.turnManager.performAction(playerId, action);
     return result;
+  }
+
+  // New instance-based methods
+  registerGame(gameId: string, game: GameInstance) {
+    this.games.set(gameId, game);
+  }
+
+  getGame(gameId: string): GameInstance {
+    const game = this.games.get(gameId);
+    if (!game) {
+      throw new Error(`Game ${gameId} not found`);
+    }
+    return game;
+  }
+
+  getGameState(gameId: string) {
+    const game = this.getGame(gameId);
+    return game.state();
+  }
+
+  performGameAction(gameId: string, playerId: string, action: any) {
+    const game = this.getGame(gameId);
+
+    return game.performAction(playerId, action);
+  }
+
+  listGames() {
+    return [...this.games.keys()].map(gameId => ({
+      gameId,
+      activePlayerId: this.games.get(gameId)?.activePlayerId,
+      playerCount: this.games.get(gameId)?.players.length || 0,
+    }));
   }
 }

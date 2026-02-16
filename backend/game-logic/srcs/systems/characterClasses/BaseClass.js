@@ -2,17 +2,33 @@
 ** Base Player Character Class.
 ** Shared atributes and skills across all game classes
 */
-
+//import { Stats } from "../../../models/Character";
 import { getWeapon } from '../gameMechanics/weaponSystem.js';
 
 export default class BaseClass {
 	constructor(name) {
 		this._playername = name;
+
+		this.className = "";
 		//	Stats
 		this.str = 5;	// Strength
 		this.dex = 5;	// Dexterity
 		this.int = 5;	// Intelligence
 		this.con = 5;	// Constitution
+
+		this.bonuses = {
+			str: 0,
+			dex: 0,
+			int: 0,
+			con: 0,
+			melee: 0,
+			ranged: 0,
+			magic: 0,
+			armor: 0,
+			movement: 0,
+			hp: 0,
+			magicPoints: 0
+		};
 		
 		//	Skills
 		this.melee = 0;	// Melee combat modifer
@@ -22,7 +38,7 @@ export default class BaseClass {
 		//	Mechanics stats
 		this.currentHP = this.maxHP;
 		this.actionPoints = 2;	// Action Points
-		this.magicPoints = 10;	// Magic Points
+		this.magicPoints = this.baseMagicPoints;	// Magic Points
 		this.hasMoved = false;	// Indicates if the character has moved during their turn
 		this.hasCommitted = false;	// Indicates if the character has used their main action (attack/spell)
 		this.bonusActions = 0;	// Number of bonus actions available from talents
@@ -50,7 +66,7 @@ export default class BaseClass {
 
 	//	Derived live
 	get	armorClass() {
-		return 10 + this.dex_mod;
+		return 10 + this.dex_mod + this.bonuses.armor;
 	}
 
 	get	initiative() {
@@ -58,37 +74,41 @@ export default class BaseClass {
 	}
 
 	get	movement() {
-		return 6 + this.dex_mod;
+		return 6 + this.dex_mod + this.bonuses.movement;
 	}
 
 	get	maxHP() {
-		return 15 + (this.con * 2);
+		return 15 + (this.con * 2) + this.bonuses.hp;
 	}
 
 	get currentHP() {
-		return this._currentHP;
+		return this.currentHP;
 	}
 
 	set currentHP(value) {
-		this._currentHP = value;
+		this.currentHP = value;
 	}
 
 	get	meleeAttack() {
-		return this.melee + this.str_mod;
+		return this.melee + this.str_mod + this.bonuses.melee;
 	}
 
 	get	rangedAttack() {
-		return this.ranged + this.dex_mod;
+		return this.ranged + this.dex_mod + this.bonuses.ranged;
 	}
 
 	get	magicAttack() {
-		return this.magic + this.int_mod;
+		return this.magic + this.int_mod + this.bonuses.magic;
 	}
 
 	get name() { return this._playername ?? "Unknown"; }
 
 	get currentWeapon() {
 		return this.weapon;
+	}
+
+	get baseMagicPoints() {
+		return 10;
 	}
 
 	addTalent(talentId) {
