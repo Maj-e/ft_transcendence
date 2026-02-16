@@ -1,0 +1,20 @@
+{
+  "healing_potion": {
+    "name": "Healing potion",
+    "type": "heal",
+    "range": 0,
+    "uses": 1,
+    "cost": 2,
+    "effect": 10,
+    "description": "Recover 10 hit points"
+  },
+
+  "small_shield": {
+    "name": "Small shield",
+    "type": "armor_class",
+    "range": 0,
+    "cost": 5,
+    "effect": 2,
+    "description": "+2 Armor class"
+  }
+}
