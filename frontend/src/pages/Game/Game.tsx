@@ -16,6 +16,7 @@ import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 /* ── Error Boundary — catches 3D / runtime rendering errors ── */
 class CanvasErrorBoundary extends React.Component<
