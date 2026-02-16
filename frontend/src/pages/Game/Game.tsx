@@ -74,6 +74,9 @@ import ChatPanel from './ChatPanel';
 import MedievalBg from './MedievalBg';
 import WeaponsPanel from './WeaponsPanel';
 import LobbyScreen from './LobbyScreen';
+// TODO: Initiative roll animation — commented out until visual bugs are fixed
+// import InitiativeRoll from './InitiativeRoll';
+// import type { InitiativeRollData } from './InitiativeRoll';
 import { useMultiplayer } from './useMultiplayer';
 
 /* ──────────────────────────────────────────────
@@ -221,6 +224,9 @@ export default function Game() {
   /* Click-vs-drag tracking */
   const pointerDown = useRef<{ time: number; x: number; y: number } | null>(null);
 
+  // TODO: Initiative roll animation — commented out until visual bugs are fixed
+  // const [initiativeRolls, setInitiativeRolls] = useState<InitiativeRollData[]>([]);
+
   /* Collapsible panel states (must be before early returns to respect hooks order) */
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
@@ -268,6 +274,7 @@ export default function Game() {
       buffs: sp.buffs ?? [],
       hasMoved: sp.hasMoved ?? false,
       hasCommitted: sp.hasCommitted ?? false,
+      moveCount: sp.moveCount ?? 0,
       alive: sp.alive ?? !sp.isDead,
       magicPoints: sp.magicPoints ?? 0,
       maxMagicPoints: sp.maxMagicPoints ?? 0,
@@ -345,11 +352,10 @@ export default function Game() {
     if (gameMode !== 'online' || phase !== 'lobby') return;
     const ss = mpState.serverState;
     if (!ss?.started) return;
-    /* Server says game has started — transition to playing */
+    /* Server says game has started — go straight to playing */
     const sp = ss.players ?? [];
     const fakePlayers: GamePlayer[] = sp.map((p: any) => ({
-      id: p.id,
-      name: p.name,
+      id: p.id, name: p.name,
       position: p.position ?? { x: 0, y: 0 },
       classType: (p.classType ?? 'fighter') as CharacterClass,
       isAI: false,
@@ -363,13 +369,45 @@ export default function Game() {
     setPhase('playing');
   }, [mpState.serverState, gameMode, phase, initAnims]);
 
+  // TODO: Initiative roll animation — commented out until visual bugs are fixed
+  // /* ── Initiative roll complete callback ── */
+  // const onInitiativeComplete = useCallback(() => {
+  //   if (gameMode === 'online') {
+  //     const ss = mpState.serverState;
+  //     const sp = ss?.players ?? [];
+  //     const fakePlayers: GamePlayer[] = sp.map((p: any) => ({
+  //       id: p.id, name: p.name,
+  //       position: p.position ?? { x: 0, y: 0 },
+  //       classType: (p.classType ?? 'fighter') as CharacterClass,
+  //       isAI: false,
+  //       actionPoints: 1, defaultActionPoints: 1, alreadyAttacked: false,
+  //       str: 5, dex: 5, con: 5, int: 5, melee: 0, ranged: 0, magic: 0,
+  //       maxHP: 20, currentHP: 20, movement: 6, weapon: null, inventory: [],
+  //       talents: [], buffs: [], hasMoved: false, hasCommitted: false,
+  //       alive: true, magicPoints: 0, maxMagicPoints: 0, spells: [], cooldowns: {},
+  //     }));
+  //     initAnims(fakePlayers);
+  //   } else {
+  //     /* Local mode — engine already started, just init anims */
+  //     const engine = engineRef.current;
+  //     if (engine) {
+  //       const snap = engine.getSnapshot();
+  //       setGameState(snap);
+  //       initAnims(snap.players);
+  //     }
+  //   }
+  //   setPhase('playing');
+  // }, [gameMode, mpState.serverState, initAnims]);
+
   /* ── Ranges (only when human selected and it's their turn) ── */
   const moveCells = useMemo(() => {
     if (!humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
-    if (humanPlayer.hasMoved || humanPlayer.hasCommitted) return [];
+    if (humanPlayer.hasCommitted) return [];
+    const moveCount = (humanPlayer as any).moveCount ?? 0;
+    if (moveCount >= 2) return [];
 
     if (gameMode === 'online' && gameState) {
-      /* Compute movement range client-side from server data */
+      /* Compute movement range client-side from server data (Manhattan) */
       const range = humanPlayer.movement ?? 6;
       const cells: Position[] = [];
       const occupied = new Set(gameState.players.filter(p => p.alive).map(p => `${p.position.x},${p.position.y}`));
@@ -390,6 +428,9 @@ export default function Game() {
   const attackCells = useMemo(() => {
     if (!humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
     if (humanPlayer.hasCommitted || humanPlayer.alreadyAttacked) return [];
+    /* If player used both actions for movement, can't attack */
+    const moveCount = (humanPlayer as any).moveCount ?? 0;
+    if (moveCount >= 2) return [];
 
     if (gameMode === 'online' && gameState) {
       /* Show cells where enemies are within weapon range */
@@ -397,12 +438,13 @@ export default function Game() {
       const range = weapon?.range ?? 1;
       return gameState.players
         .filter((p: GamePlayer) => p.alive && p.id !== humanPlayer.id)
-        .filter((p: GamePlayer) => chebyshev(humanPlayer.position, p.position) <= range)
+        .filter((p: GamePlayer) => manhattan(humanPlayer.position, p.position) <= range)
         .map((p: GamePlayer) => p.position);
     }
 
     if (!engineRef.current) return [];
-    return engineRef.current.getAttackRange(humanPlayer.id);
+    /* Only highlight cells with actual enemies, not the entire weapon range */
+    return engineRef.current.getValidTargets(humanPlayer.id).map((t) => t.position);
   }, [gameState, humanPlayer, isPlayerTurn, selectedPlayerId, gameMode]);
 
   /* ── Camera recenter ── */
@@ -601,6 +643,11 @@ export default function Game() {
     engine.spawnEnemies(NUM_ENEMIES);
     engine.startGame();
     engineRef.current = engine;
+    // TODO: Initiative roll animation — commented out until visual bugs are fixed
+    // const rolls = engine.startGame(); // was used instead of the line above
+    // setInitiativeRolls(rolls as InitiativeRollData[]);
+    // setPhase('initiative');
+    /* Go directly to playing */
     const snap = engine.getSnapshot();
     setGameState(snap);
     initAnims(snap.players);
@@ -990,14 +1037,18 @@ export default function Game() {
         onCreateRoom={() => mpActions.createGame(playerName, selectedClass)}
         onJoinRoom={(roomId) => mpActions.joinGame(roomId, playerName, selectedClass)}
         onStartGame={async () => {
-          /* Start the game on the server — keep polling for state updates */
-          const ok = await mpActions.startGame();
-          if (!ok) return;
-          /* Init anims from the current server players */
-          const sp = mpState.serverState?.players ?? mpState.lobbyPlayers;
+          /* Start the game on the server */
+          const res = await fetch('/api/game/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+          });
+          const data = await res.json();
+          if (!data.success) return;
+          await mpActions.startGame();
+          /* Go directly to playing (initiative animation disabled) */
+          const sp = data.gameState?.players ?? [];
           const fakePlayers: GamePlayer[] = sp.map((p: any) => ({
-            id: p.id,
-            name: p.name,
+            id: p.id, name: p.name,
             position: p.position ?? { x: 0, y: 0 },
             classType: (p.classType ?? 'fighter') as CharacterClass,
             isAI: false,
@@ -1009,6 +1060,10 @@ export default function Game() {
           }));
           initAnims(fakePlayers);
           setPhase('playing');
+          // TODO: Initiative roll animation — commented out until visual bugs are fixed
+          // const rolls: InitiativeRollData[] = (data.initiativeRolls ?? []).map(...);
+          // setInitiativeRolls(rolls);
+          // setPhase('initiative');
         }}
         onBack={() => {
           mpActions.disconnect();
@@ -1017,6 +1072,23 @@ export default function Game() {
       />
     );
   }
+
+  // TODO: Initiative roll animation — commented out until visual bugs are fixed
+  // if (phase === 'initiative') {
+  //   return (
+  //     <div style={{
+  //       width: '100vw',
+  //       height: '100vh',
+  //       background: 'radial-gradient(ellipse at center, #1f1a12 0%, #0d0a06 60%, #050403 100%)',
+  //       display: 'flex',
+  //       alignItems: 'center',
+  //       justifyContent: 'center',
+  //       position: 'relative',
+  //     }}>
+  //       <InitiativeRoll rolls={initiativeRolls} onComplete={onInitiativeComplete} />
+  //     </div>
+  //   );
+  // }
 
   const players = gameState?.players ?? [];
   const alivePlayers = players.filter((p) => p.alive);

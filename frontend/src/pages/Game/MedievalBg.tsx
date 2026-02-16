@@ -454,9 +454,9 @@ export default function MedievalBg({ boardSize }: { boardSize: number }) {
       <Tower position={[-wd, 1.7, wd]} roofColor={C.roofDark} />
       <Tower position={[wd, 1.7, wd]} roofColor={C.roof} />
 
-      {/* Mid-wall towers */}
+      {/* Mid-wall towers (skip front/+Z tower — it blocks the camera) */}
       <Tower position={[0, 1.7, -wd]} roofColor={C.roof} />
-      <Tower position={[0, 1.7, wd]} roofColor={C.roofDark} />
+      {/* <Tower position={[0, 1.7, wd]} roofColor={C.roofDark} /> — removed: blocks front camera */}
       <Tower position={[-wd, 1.7, 0]} roofColor={C.roof} />
       <Tower position={[wd, 1.7, 0]} roofColor={C.roofDark} />
 

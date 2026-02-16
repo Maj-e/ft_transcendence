@@ -173,7 +173,7 @@ export interface MoveResult {
  * 6. GAME STATE
  * ────────────────────────────────────────────── */
 
-export type GamePhase = 'nameEntry' | 'modeSelect' | 'classSelect' | 'lobby' | 'playing' | 'gameOver';
+export type GamePhase = 'nameEntry' | 'modeSelect' | 'classSelect' | 'lobby' | 'initiative' | 'playing' | 'gameOver';
 
 export type GameMode = 'local' | 'online';
 

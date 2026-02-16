@@ -300,10 +300,12 @@ export class GameEngine {
     return !this.getPlayerAt(pos);
   }
 
-  /** All cells this player can move to (Manhattan ≤ movement, empty, not yet moved/committed). */
+  /** All cells this player can move to (Manhattan ≤ movement, empty, not yet used both actions). */
   getMovementRange(playerId: number): Position[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
-    if (!p || !p.alive || p.hasMoved || p.hasCommitted) return [];
+    if (!p || !p.alive || p.hasCommitted) return [];
+    const moveCount = (p as any).moveCount ?? 0;
+    if (moveCount >= 2) return [];
     const range = getMovement(p);
     const result: Position[] = [];
     for (let x = 0; x < this.gridSize; x++) {
@@ -317,16 +319,18 @@ export class GameEngine {
     return result;
   }
 
-  /** All cells within weapon range (only if not already committed). */
+  /** All cells within weapon range (Manhattan, only if not already committed and actions remain). */
   getAttackRange(playerId: number): Position[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || !p.weapon || p.hasCommitted || p.alreadyAttacked) return [];
+    const moveCount = (p as any).moveCount ?? 0;
+    if (moveCount >= 2) return []; // Both actions used for movement
     const range = p.weapon.range;
     const result: Position[] = [];
     for (let x = 0; x < this.gridSize; x++) {
       for (let y = 0; y < this.gridSize; y++) {
         if (x === p.position.x && y === p.position.y) continue;
-        if (chebyshev(p.position, { x, y }) <= range) {
+        if (manhattan(p.position, { x, y }) <= range) {
           result.push({ x, y });
         }
       }
@@ -338,9 +342,11 @@ export class GameEngine {
   getValidTargets(playerId: number): GamePlayer[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || !p.weapon || p.hasCommitted || p.alreadyAttacked) return [];
+    const moveCount = (p as any).moveCount ?? 0;
+    if (moveCount >= 2) return []; // Both actions used for movement
     const range = p.weapon.range;
     return this.state.players.filter(
-      (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && chebyshev(p.position, t.position) <= range,
+      (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && manhattan(p.position, t.position) <= range,
     );
   }
 
@@ -354,7 +360,8 @@ export class GameEngine {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive) return { success: false, reason: 'Player not found or dead.' };
     if (!this.isPlayerTurn(playerId)) return { success: false, reason: 'Not your turn.' };
-    if (p.hasMoved) return { success: false, reason: 'Already moved this turn.' };
+    const moveCount = (p as any).moveCount ?? 0;
+    if (moveCount >= 2) return { success: false, reason: 'Already used all movement actions.' };
     if (p.hasCommitted) return { success: false, reason: 'Already committed an action (cannot move after attacking).' };
     if (target.x < 0 || target.y < 0 || target.x >= this.gridSize || target.y >= this.gridSize)
       return { success: false, reason: 'Out of bounds.' };
@@ -365,6 +372,7 @@ export class GameEngine {
 
     const from = { ...p.position };
     p.position = { ...target };
+    (p as any).moveCount = ((p as any).moveCount ?? 0) + 1;
     p.hasMoved = true;
     this.log(`${p.name} moves from (${from.x},${from.y}) to (${target.x},${target.y})`, 'move');
     this.emit();
@@ -383,8 +391,8 @@ export class GameEngine {
     if (attacker.hasCommitted || attacker.alreadyAttacked) return null;
     if (!attacker.weapon) return null;
 
-    /* Range check. */
-    const dist = chebyshev(attacker.position, target.position);
+    /* Range check (Manhattan). */
+    const dist = manhattan(attacker.position, target.position);
     if (dist > attacker.weapon.range) return null;
 
     /* Resolve attack skill modifier. */
@@ -464,14 +472,24 @@ export class GameEngine {
   /* ── Turn management ── */
 
   /**
-   * Start the game: sort players by initiative, begin turn 1.
+   * Start the game: roll d20 initiative for each player, sort by total.
+   * Returns the initiative roll data for animation display.
    */
-  startGame(): void {
-    /* Sort players by initiative (descending), random tiebreak. */
-    this.state.players.sort((a, b) => {
-      const diff = getInitiative(b) - getInitiative(a);
+  startGame(): { id: number; name: string; classType: CharacterClass; roll: number; modifier: number; total: number }[] {
+    /* Roll d20 + initiative modifier for each player */
+    const rollData = this.state.players.map((p) => {
+      const roll = d20();
+      const modifier = getInitiative(p);
+      return { player: p, roll, modifier, total: roll + modifier };
+    });
+
+    /* Sort by total descending, random tiebreak */
+    rollData.sort((a, b) => {
+      const diff = b.total - a.total;
       return diff !== 0 ? diff : Math.random() - 0.5;
     });
+
+    this.state.players = rollData.map((r) => r.player);
     this.state.turnNumber = 1;
     this.state.currentTurnIndex = 0;
     this.state.phase = 'playing';
@@ -481,6 +499,15 @@ export class GameEngine {
       this.log(`${first.name}'s turn.`, 'turnEnd');
     }
     this.emit();
+
+    return rollData.map((r) => ({
+      id: r.player.id,
+      name: r.player.name,
+      classType: r.player.classType,
+      roll: r.roll,
+      modifier: r.modifier,
+      total: r.total,
+    }));
   }
 
   /**
@@ -516,6 +543,7 @@ export class GameEngine {
       next.alreadyAttacked = false;
       next.hasMoved = false;
       next.hasCommitted = false;
+      (next as any).moveCount = 0;
       /* Tick spell cooldowns */
       for (const key of Object.keys(next.cooldowns)) {
         next.cooldowns[key] = Math.max(0, next.cooldowns[key] - 1);

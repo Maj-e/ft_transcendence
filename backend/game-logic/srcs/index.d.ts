@@ -3,7 +3,9 @@ export class TurnManager {
     constructor(players?: any[], map?: any);
     activePlayer: any;
     players: any[];
+    currentIndex: number;
     map: any;
+    _lastInitiativeRolls: any[];
     
     addPlayer(player: any): void;
     isPlayerTurn(playerId: number | string): boolean;

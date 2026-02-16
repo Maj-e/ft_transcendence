@@ -58,8 +58,17 @@ export class GameService {
     if (this.turnManager.players.length < 2) {
       return { success: false, message: 'Need at least 2 players' };
     }
+    // Roll initiative to determine turn order (d20 + dex modifier)
+    this.turnManager.players = this.turnManager.rollInitiative(
+      this.turnManager.players,
+    );
+    this.turnManager.currentIndex = 0;
     this.started = true;
-    return { success: true, gameState: this.getState() };
+    return {
+      success: true,
+      gameState: this.getState(),
+      initiativeRolls: this.turnManager._lastInitiativeRolls ?? [],
+    };
   }
 
   getState() {
@@ -69,6 +78,7 @@ export class GameService {
       ...base,
       gameId: this.gameId,
       started: this.started,
+      initiativeRolls: this.turnManager._lastInitiativeRolls ?? [],
       players: base.players.map((p: any) => {
         // Get the actual player object for hasMoved/hasCommitted and stats
         const actual = this.turnManager.players.find(
@@ -80,6 +90,7 @@ export class GameService {
           alive: !p.isDead,
           hasMoved: actual?.hasMoved ?? false,
           hasCommitted: actual?.hasCommitted ?? false,
+          moveCount: actual?.moveCount ?? 0,
           // Stats the frontend may need
           str: actual?.str ?? 5,
           dex: actual?.dex ?? 5,
