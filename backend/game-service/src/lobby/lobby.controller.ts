@@ -14,6 +14,18 @@ export class LobbyController {
         return userId;
     }
 
+    @Post("auto-join")
+    async autoJoin(@Body() body: { name: string }, @Headers() headers: any) {
+        const userId = this.extractUserId(headers);
+        return this.lobby.autoJoinLobby(userId, body.name);
+    }
+
+    @Get("global")
+    getGlobal() {
+        const lobby = this.lobby.getGlobalLobby();
+        return lobby.serialize();
+    }
+
     @Post("create")
     create(@Headers() headers: any) {
         const userId = this.extractUserId(headers);
