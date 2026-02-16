@@ -33,7 +33,7 @@ export class CharacterController {
     const userId = this.extractUserId(headers);
     const character = await this.characterService.findOne(id);
     if (!character) {
-      return { error: 'Character not found' };
+      throw new BadRequestException('Character not found');
     }
 
     // Validate that the character belongs to the user

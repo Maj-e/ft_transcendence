@@ -82,11 +82,11 @@ export default class BaseClass {
 	}
 
 	get currentHP() {
-		return this._currentHP;
+		return this.currentHP;
 	}
 
 	set currentHP(value) {
-		this._currentHP = value;
+		this.currentHP = value;
 	}
 
 	get	meleeAttack() {
