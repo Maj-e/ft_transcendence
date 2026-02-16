@@ -7,7 +7,7 @@
 
 import type { GamePlayer } from './types';
 import { THEME, getArmorClass, getMovement } from './types';
-import { CLASS_DEFS } from './gameData';
+import { CLASS_DEFS, SPELLS } from './gameData';
 
 /* ──────────────────────────────────────────────
  * Types
@@ -148,9 +148,12 @@ export default function ActionPanel({
       </div>
 
       {/* Quick stats */}
-      <div style={{ display: 'flex', gap: 10, fontSize: 10, color: THEME.textSecondary, marginBottom: 8 }}>
+      <div style={{ display: 'flex', gap: 10, fontSize: 10, color: THEME.textSecondary, marginBottom: 8, flexWrap: 'wrap' }}>
         <span>AC {ac}</span>
         <span>Move {getMovement(target)}</span>
+        {target.maxMagicPoints > 0 && (
+          <span style={{ color: '#6688ee' }}>MP {target.magicPoints}/{target.maxMagicPoints}</span>
+        )}
         <span>Pos ({target.position.x},{target.position.y})</span>
       </div>
 
@@ -165,6 +168,13 @@ export default function ActionPanel({
       {target.buffs.length > 0 && (
         <div style={{ fontSize: 10, color: '#66ccff', marginBottom: 8 }}>
           {target.buffs.map((b) => `${b.id}(${b.remaining}t)`).join(', ')}
+        </div>
+      )}
+
+      {/* Spells info */}
+      {target.spells && target.spells.length > 0 && (
+        <div style={{ fontSize: 10, color: '#a888ff', marginBottom: 8 }}>
+          🔮 {target.spells.map((sid) => SPELLS[sid]?.name ?? sid).join(', ')}
         </div>
       )}
 

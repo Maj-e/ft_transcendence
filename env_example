@@ -1,0 +1,49 @@
+# Copiar este archivo a .env y rellenar los valores
+# Copy this file to .env and fill in the values
+
+# ============================================
+# 42 API (obtener en https://profile.intra.42.fr/oauth/applications)
+# ============================================
+FT_CLIENT_ID=
+FT_CLIENT_SECRET=
+FT_REDIRECT_URI=https://TU_IP:8443/api/auth/callback
+
+# ============================================
+# JWT Secret (generar con: node -e "console.log(require('crypto').randomBytes(64).toString('hex'))")
+# ============================================
+JWT_SECRET=<TOKEN generado con "openssl rand -base64 128">
+JWT_EXPIRATION=7d
+
+# ============================================
+# URLs
+# ============================================
+FRONTEND_URL=https://TU_IP:8443
+
+# ============================================
+# Gateway Configuration
+# ============================================
+GATEWAY_PORT=3000
+
+# ============================================
+# Microservices URLs (for Docker: use container names)
+# For local dev: use http://localhost:<port>
+# ============================================
+USERS_SERVICE_URL=http://users:3000
+AUTH_SERVICE_URL=http://auth:3000
+CHAT_SERVICE_URL=http://chat:3000
+GAME_SERVICE_URL=http://game:3000
+DASHBOARD_SERVICE_URL=http://dashboard:3000
+NOTIFICATION_SERVICE_URL=http://notification:3000
+MONITOR_SERVICE_URL=http://monitor:3000
+
+# ============================================
+# Microservices Ports (for local development)
+# ============================================
+HEALTH_SERVICE_PORT=3001
+MONITOR_SERVICE_PORT=3003
+USERS_SERVICE_PORT=3004
+AUTH_SERVICE_PORT=3005
+CHAT_SERVICE_PORT=3006
+GAME_SERVICE_PORT=3007
+DASHBOARD_SERVICE_PORT=3008
+NOTIFICATION_SERVICE_PORT=3009

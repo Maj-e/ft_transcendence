@@ -72,8 +72,10 @@ class   TurnManager {
             return { success: false, message: "Cannot move after using main action" };
         }
 
-        if (player.hasMoved) {
-            return { success: false, message: "Already moved this turn" };
+        // 2 actions per turn: allow up to 2 moves if no attack
+        const moveCount = player.moveCount || 0;
+        if (moveCount >= 2) {
+            return { success: false, message: "Already used all movement actions this turn" };
         }
         
         // Validate map limits
@@ -86,7 +88,7 @@ class   TurnManager {
             return { success: false, message: "Cell is occupied" };
         }
         
-        // Check movement range (Manhattan distance)
+        // Check movement range (Manhattan distance — orthogonal movement)
         const distance = getManhattanDistance(player.position, targetPosition);
         if (distance > player.movement) {
             return { 
@@ -97,6 +99,7 @@ class   TurnManager {
         
         // Execute the move
         player.position = targetPosition;
+        player.moveCount = (player.moveCount || 0) + 1;
         player.hasMoved = true;
         
         return { success: true, message: "Move executed", position: targetPosition };
@@ -104,14 +107,29 @@ class   TurnManager {
 
     //  Initiative system. Rolls a D20 for each character and adds the Initiative stat
     //  The characters will be added to the character queue from highest to lowest
+    //  Returns { players: sorted, rolls: [{id, name, roll, modifier, total}] }
     rollInitiative(players) {
         //  Create a map with a character and their initiative
-        let combined = players.map((player) => ({
-            player: player,
-            initiative: player.initiative() + rolld20()
+        let combined = players.map((player) => {
+            const roll = rolld20();
+            const modifier = typeof player.initiative === 'function' ? player.initiative() : (player.initiative ?? 0);
+            return {
+                player: player,
+                roll: roll,
+                modifier: modifier,
+                total: roll + modifier,
+            };
+        });
+        // Sort the map by total initiative
+        combined.sort((a, b) => b.total - a.total);
+        // Store roll details
+        this._lastInitiativeRolls = combined.map(item => ({
+            id: item.player.id,
+            name: item.player.name,
+            roll: item.roll,
+            modifier: item.modifier,
+            total: item.total,
         }));
-        // Sort the map by initiative
-        combined.sort((a, b) => b.initiative - a.initiative);
         // Return the sorted characters
         return combined.map(item => item.player);
     }
@@ -188,6 +206,7 @@ class   TurnManager {
     nextTurn() {        
         this.activePlayer.hasMoved = false; //  movement flag reset
         this.activePlayer.hasCommitted = false; //  action flag reset
+        this.activePlayer.moveCount = 0; //  movement count reset
         
         // Skip dead players
         let attempts = 0;
@@ -245,6 +264,9 @@ class   TurnManager {
                 dex: p.dex,
                 int: p.int,
                 con: p.con,
+                hasMoved: p.hasMoved || false,
+                hasCommitted: p.hasCommitted || false,
+                moveCount: p.moveCount || 0,
             })),
         };
     }
@@ -257,6 +279,10 @@ class   TurnManager {
         const currentPlayer = this.activePlayer;
         if (currentPlayer.hasCommitted) {
             return { success: false, message: 'Main action already used this turn' };
+        }
+        // If player already moved twice, they've used both actions
+        if ((currentPlayer.moveCount || 0) >= 2) {
+            return { success: false, message: 'No actions remaining (moved twice)' };
         }
         //  find target
         const target = this.players.find(p => p.id === action.targetId);

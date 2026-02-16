@@ -57,6 +57,23 @@ export interface ActiveBuff {
   remaining: number;
 }
 
+/** Spell definition (mirrors data/spells.json from game-logic). */
+export interface Spell {
+  id: string;
+  name: string;
+  description: string;
+  type: 'damage' | 'heal' | 'buff' | 'debuff' | 'utility';
+  target: 'self' | 'ally' | 'enemy' | 'area';
+  range: number;
+  damage?: number;
+  healing?: number;
+  buffId?: string;
+  apCost: number;
+  mpCost: number;
+  cooldown: number;
+  aoeRadius?: number;
+}
+
 /* ──────────────────────────────────────────────
  * 3. PLAYER
  * ────────────────────────────────────────────── */
@@ -90,13 +107,27 @@ export interface GamePlayer {
   maxHP: number;
   currentHP: number;
 
+  /* Movement */
+  movement: number;
+
   /* Equipment & abilities */
   weapon: Weapon | null;
+  inventory: string[];  // weapon IDs the player owns
   talents: string[];
   buffs: ActiveBuff[];
 
+  /* Turn flags (match backend hasMoved/hasCommitted) */
+  hasMoved: boolean;
+  hasCommitted: boolean;
+
   /* Status */
   alive: boolean;
+
+  /* Magic system */
+  magicPoints: number;
+  maxMagicPoints: number;
+  spells: string[];
+  cooldowns: Record<string, number>;
 }
 
 /* ──────────────────────────────────────────────
@@ -110,6 +141,11 @@ export function getMovement(p: GamePlayer): number { return 6 + mod(p.dex); }
 export function getMeleeAttack(p: GamePlayer): number { return p.melee + mod(p.str); }
 export function getRangedAttack(p: GamePlayer): number { return p.ranged + mod(p.dex); }
 export function getMagicAttack(p: GamePlayer): number { return p.magic + mod(p.int); }
+
+/** Manhattan (4-directional / taxicab) distance — used for movement. */
+export function manhattan(a: Position, b: Position): number {
+  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+}
 
 /* ──────────────────────────────────────────────
  * 5. COMBAT RESULTS
@@ -137,7 +173,9 @@ export interface MoveResult {
  * 6. GAME STATE
  * ────────────────────────────────────────────── */
 
-export type GamePhase = 'nameEntry' | 'classSelect' | 'playing' | 'gameOver';
+export type GamePhase = 'nameEntry' | 'modeSelect' | 'classSelect' | 'lobby' | 'initiative' | 'playing' | 'gameOver';
+
+export type GameMode = 'local' | 'online';
 
 export interface CombatLogEntry {
   id: number;
@@ -208,8 +246,8 @@ export const THEME = {
   } as Record<CharacterClass, string>,
 } as const;
 
-/** Default grid size for the game board. */
-export const DEFAULT_GRID_SIZE = 15;
+/** Default grid size for the game board (matches backend 20×20). */
+export const DEFAULT_GRID_SIZE = 20;
 
 /** Action points per turn. */
 export const DEFAULT_AP = 2;

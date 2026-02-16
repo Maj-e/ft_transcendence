@@ -1,8 +1,10 @@
 // frontend/src/pages/home/Home.tsx
 
+import { useNavigate } from "react-router-dom";
 import "./Home.css";
 import HealthButton from "../../components/HealthButton/HealthButton";
 import UserInfo from "../../components/UserInfo/UserInfo";
+import Navbar from "../../components/Navbar/Navbar";
 import { createMonitorEvent, getHealth } from "../../lib/api";
 
 export default function Home()
@@ -30,6 +32,7 @@ export default function Home()
 	/*Render the Home component*/
 	  return (
 		<div className="home-container">
+			<Navbar />
 			
 			<h1>Welcome to the Home Page</h1>
 

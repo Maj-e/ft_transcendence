@@ -1,7 +1,11 @@
 import { Controller, Get, Post, Body, Param, Headers, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { GameService } from './game.service';
 
-@Controller('game')
+/*
+ * NOTE: No path prefix — the gateway already strips '/api/game',
+ * so requests arrive here as '/create', '/join', '/state', etc.
+ */
+@Controller()
 export class GameController {
   constructor(private readonly game: GameService) {}
 
@@ -13,10 +17,16 @@ export class GameController {
     return userId;
   }
 
+  @Post('create')
+  create(@Body() body: { mapSize?: number }) {
+    const mapSize = body?.mapSize ?? 20;
+    return this.game.createGame(mapSize);
+  }
+
   // Legacy endpoints for backward compatibility
   @Get('state')
   getState() {
-    return (this.game.getState());
+    return this.game.getState();
   }
 
   @Post('join')
@@ -24,6 +34,11 @@ export class GameController {
     const userId = this.extractUserId(headers);
     const { name, classType } = body;
     return this.game.joinGame(userId, name, classType);
+  }
+
+  @Post('start')
+  start() {
+    return this.game.startGame();
   }
 
   @Post('action')

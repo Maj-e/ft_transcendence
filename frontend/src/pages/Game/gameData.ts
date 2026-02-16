@@ -10,6 +10,7 @@ import {
   Weapon,
   Talent,
   BuffTemplate,
+  Spell,
 } from './types';
 
 /* ──────────────────────────────────────────────
@@ -28,8 +29,8 @@ export interface ClassDefinition {
   melee: number;
   ranged: number;
   magic: number;
-  /** Default weapon ID assigned on creation. */
-  defaultWeapon: string;
+  /** Default weapon IDs assigned on creation. */
+  defaultWeapons: string[];
   /** Default talent ID assigned on creation. */
   defaultTalent: string;
   /** Display color for UI. */
@@ -49,7 +50,7 @@ export const CLASS_DEFS: Record<CharacterClass, ClassDefinition> = {
     description: 'A versatile warrior with balanced offense and defense. High strength and constitution make him tough to kill.',
     str: 7, dex: 5, con: 7, int: 4,
     melee: 2, ranged: 0, magic: 0,
-    defaultWeapon: 'one_handed_sword',
+    defaultWeapons: ['two_handed_sword', 'dagger'],
     defaultTalent: 'fighter_power_strike',
     color: '#6b8cae',
     modelFile: 'Knight.glb',
@@ -60,7 +61,7 @@ export const CLASS_DEFS: Record<CharacterClass, ClassDefinition> = {
     description: 'A skilled marksman who excels at ranged combat. High dexterity grants superior dodge and movement speed.',
     str: 5, dex: 7, con: 5, int: 5,
     melee: 0, ranged: 2, magic: 0,
-    defaultWeapon: 'bow',
+    defaultWeapons: ['bow', 'one_handed_sword'],
     defaultTalent: 'ranger_marksman',
     color: '#5a8a4a',
     modelFile: 'Ranger.glb',
@@ -71,7 +72,7 @@ export const CLASS_DEFS: Record<CharacterClass, ClassDefinition> = {
     description: 'A mystical spellcaster with devastating magic attacks. High intelligence but fragile in close combat.',
     str: 4, dex: 5, con: 4, int: 8,
     melee: 0, ranged: 0, magic: 2,
-    defaultWeapon: 'wand',
+    defaultWeapons: ['staff', 'dagger'],
     defaultTalent: 'mage_spell_focus',
     color: '#8a6abf',
     modelFile: 'Mage.glb',
@@ -82,7 +83,7 @@ export const CLASS_DEFS: Record<CharacterClass, ClassDefinition> = {
     description: 'A swift and deadly assassin. Highest dexterity grants excellent dodge and initiative. Decent at melee and ranged.',
     str: 5, dex: 8, con: 4, int: 5,
     melee: 1, ranged: 1, magic: 0,
-    defaultWeapon: 'dagger',
+    defaultWeapons: ['one_handed_sword', 'dagger'],
     defaultTalent: 'rogue_backstab',
     color: '#aa5555',
     modelFile: 'Rogue_Hooded.glb',
@@ -93,7 +94,7 @@ export const CLASS_DEFS: Record<CharacterClass, ClassDefinition> = {
     description: 'A ferocious berserker with the highest melee damage. Raw strength compensates for lack of finesse.',
     str: 8, dex: 5, con: 6, int: 3,
     melee: 3, ranged: 0, magic: 0,
-    defaultWeapon: 'two_handed_sword',
+    defaultWeapons: ['two_handed_axe', 'dagger'],
     defaultTalent: 'barbarian_rage',
     color: '#c47a30',
     modelFile: 'Barbarian.glb',
@@ -128,32 +129,41 @@ export const WEAPONS: Record<string, Weapon> = {
     attack_skill: 'melee',
     animation_key: 'attack_sword_2h',
   },
+  two_handed_axe: {
+    id: 'two_handed_axe',
+    name: 'Two-Handed Axe',
+    type: 'melee',
+    handedness: 'two',
+    range: 1,
+    attack_skill: 'melee',
+    animation_key: 'attack_sword_2h',
+  },
+  staff: {
+    id: 'staff',
+    name: 'Staff',
+    type: 'melee',
+    handedness: 'two',
+    range: 1,
+    attack_skill: 'melee',
+    animation_key: 'attack_sword_1h',
+  },
   bow: {
     id: 'bow',
     name: 'Bow',
     type: 'ranged',
     handedness: 'two',
-    range: 8,
+    range: 10,
     attack_skill: 'ranged',
     animation_key: 'attack_bow',
   },
   dagger: {
     id: 'dagger',
     name: 'Dagger',
-    type: 'melee',
-    handedness: 'one',
-    range: 1,
-    attack_skill: 'melee',
-    animation_key: 'attack_dagger',
-  },
-  wand: {
-    id: 'wand',
-    name: 'Wand',
     type: 'ranged',
     handedness: 'one',
     range: 4,
-    attack_skill: 'magic',
-    animation_key: 'attack_magic',
+    attack_skill: 'ranged',
+    animation_key: 'throw',
   },
 };
 
@@ -224,10 +234,226 @@ export const BUFFS: Record<string, BuffTemplate> = {
     duration: 2,
     effects: { melee: 2 },
   },
+  mage_armor_buff: {
+    id: 'mage_armor_buff',
+    name: 'Mage Armor',
+    duration: 3,
+    effects: { dex: 3 },   // +3 AC via dex (AC = 10 + dex_mod)
+  },
+  frost_slow: {
+    id: 'frost_slow',
+    name: 'Frost Slow',
+    duration: 2,
+    effects: { dex: -2 },  // Reduces movement via dex
+  },
 };
 
 /* ──────────────────────────────────────────────
- * 5. AI ENEMY PRESETS
+ * 5. SPELLS (from game-logic/data/spells.json)
+ * ────────────────────────────────────────────── */
+
+export const SPELLS: Record<string, Spell> = {
+  magic_missile: {
+    id: 'magic_missile',
+    name: 'Magic Missile',
+    description: 'Unerring arcane bolts that always hit. 3 damage.',
+    type: 'damage',
+    target: 'enemy',
+    range: 6,
+    damage: 3,
+    apCost: 1,
+    mpCost: 2,
+    cooldown: 0,
+  },
+  fireball: {
+    id: 'fireball',
+    name: 'Fireball',
+    description: 'Explosive blast in an area. 5 damage to all in radius 2.',
+    type: 'damage',
+    target: 'area',
+    range: 6,
+    damage: 5,
+    apCost: 1,
+    mpCost: 4,
+    cooldown: 3,
+    aoeRadius: 2,
+  },
+  lightning_bolt: {
+    id: 'lightning_bolt',
+    name: 'Lightning Bolt',
+    description: 'A crackling bolt of electricity. 6 damage, long range.',
+    type: 'damage',
+    target: 'enemy',
+    range: 8,
+    damage: 6,
+    apCost: 1,
+    mpCost: 3,
+    cooldown: 2,
+  },
+  frost_bolt: {
+    id: 'frost_bolt',
+    name: 'Frost Bolt',
+    description: 'Icy projectile. 4 damage and slows target movement by 2.',
+    type: 'damage',
+    target: 'enemy',
+    range: 6,
+    damage: 4,
+    apCost: 1,
+    mpCost: 2,
+    cooldown: 1,
+  },
+  heal: {
+    id: 'heal',
+    name: 'Heal',
+    description: 'Restore 10 HP to yourself.',
+    type: 'heal',
+    target: 'self',
+    range: 0,
+    healing: 10,
+    apCost: 1,
+    mpCost: 3,
+    cooldown: 2,
+  },
+  mage_armor: {
+    id: 'mage_armor',
+    name: 'Mage Armor',
+    description: 'Arcane shield grants +3 AC for 3 turns.',
+    type: 'buff',
+    target: 'self',
+    range: 0,
+    buffId: 'mage_armor_buff',
+    apCost: 1,
+    mpCost: 2,
+    cooldown: 4,
+  },
+  teleport: {
+    id: 'teleport',
+    name: 'Teleport',
+    description: 'Instantly move to any empty cell within range 6.',
+    type: 'utility',
+    target: 'self',
+    range: 6,
+    apCost: 1,
+    mpCost: 3,
+    cooldown: 3,
+  },
+  /* ── New spells synced from backend game-logic/data/spells.json ── */
+  healing_word: {
+    id: 'healing_word',
+    name: 'Healing Word',
+    description: 'Quick restorative chant. Restore 4 HP.',
+    type: 'heal',
+    target: 'self',
+    range: 0,
+    healing: 4,
+    apCost: 1,
+    mpCost: 1,
+    cooldown: 1,
+  },
+  blindness: {
+    id: 'blindness',
+    name: 'Blindness',
+    description: 'Blind the target for 1 turn, reducing accuracy.',
+    type: 'debuff',
+    target: 'enemy',
+    range: 5,
+    apCost: 1,
+    mpCost: 3,
+    cooldown: 3,
+  },
+  tig: {
+    id: 'tig',
+    name: 'Tig',
+    description: 'Stun the target for 1 turn. They cannot act.',
+    type: 'debuff',
+    target: 'enemy',
+    range: 4,
+    apCost: 1,
+    mpCost: 2,
+    cooldown: 3,
+  },
+  segfault: {
+    id: 'segfault',
+    name: 'Segfault',
+    description: 'Deal 4 damage and disable enemy abilities for 1 turn.',
+    type: 'damage',
+    target: 'enemy',
+    range: 5,
+    damage: 4,
+    apCost: 1,
+    mpCost: 2,
+    cooldown: 2,
+  },
+  memory_leak: {
+    id: 'memory_leak',
+    name: 'Memory Leak',
+    description: 'Target cannot use talents or abilities next turn.',
+    type: 'debuff',
+    target: 'enemy',
+    range: 5,
+    apCost: 1,
+    mpCost: 2,
+    cooldown: 3,
+  },
+  silence: {
+    id: 'silence',
+    name: 'Silence',
+    description: 'Target cannot cast spells for 2 turns.',
+    type: 'debuff',
+    target: 'enemy',
+    range: 5,
+    apCost: 1,
+    mpCost: 3,
+    cooldown: 3,
+  },
+  chain_lightning: {
+    id: 'chain_lightning',
+    name: 'Chain Lightning',
+    description: 'Arcs between foes. 4 damage to up to 3 enemies.',
+    type: 'damage',
+    target: 'area',
+    range: 6,
+    damage: 4,
+    apCost: 2,
+    mpCost: 5,
+    cooldown: 4,
+    aoeRadius: 3,
+  },
+  mirror_image: {
+    id: 'mirror_image',
+    name: 'Mirror Image',
+    description: 'Create illusory copies. Next attack auto-misses.',
+    type: 'buff',
+    target: 'self',
+    range: 0,
+    apCost: 1,
+    mpCost: 3,
+    cooldown: 3,
+  },
+  fork_bomb: {
+    id: 'fork_bomb',
+    name: 'Fork Bomb',
+    description: ':(){ :|:& };: — Deal 3 damage to ALL enemies.',
+    type: 'damage',
+    target: 'area',
+    range: 99,
+    damage: 3,
+    apCost: 2,
+    mpCost: 5,
+    cooldown: 4,
+  },
+};
+
+/** Mage default spell list — includes all 16 backend spells. */
+export const MAGE_SPELLS = [
+  'magic_missile', 'fireball', 'lightning_bolt', 'frost_bolt',
+  'heal', 'healing_word', 'mage_armor', 'teleport',
+  'blindness', 'tig', 'segfault', 'memory_leak',
+  'silence', 'chain_lightning', 'mirror_image', 'fork_bomb',
+];
+
+/* ──────────────────────────────────────────────
+ * 6. AI ENEMY PRESETS
  * ────────────────────────────────────────────── */
 
 export interface AIPreset {
