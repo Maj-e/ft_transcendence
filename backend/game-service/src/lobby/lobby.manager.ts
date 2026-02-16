@@ -66,14 +66,6 @@ export class LobbyManager implements OnModuleInit {
     listLobbies() {
         return [...this.lobbies.values()].map(l => l.serialize());
     }
-
-    // // Validar que el personaje existe antes de unirse
-    // async joinLobby(lobbyId: string, player: LobbyPlayer) {
-    //     // Opcional: validar que el characterId existe en BD
-    //     if (player.selectedCharacterId) {
-    //         const char = await this.characterService.findOne(player.selectedCharacterId);
-    //         if (!char) throw new Error('Character not found');
-    //     }
     
     joinLobby(lobbyId: string, player: LobbyPlayer) {
         const lobby = this.lobbies.get(lobbyId);
