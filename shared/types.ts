@@ -51,6 +51,7 @@ export interface User {
   createdAt: Date;
   updatedAt: Date;
   lastLoginAt: Date;
+  customizationPoints: number;    // Customization points for in-game purchases
 }
 
 /**
