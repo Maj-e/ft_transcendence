@@ -247,6 +247,15 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
 
   /* ── Disconnect ── */
   const disconnect = useCallback(() => {
+    // Notify server to kill this player (abandon)
+    const cur = stateRef.current;
+    if (cur.playerId != null) {
+      fetch(buildUrl('/api/game/abandon'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: cur.playerId }),
+      }).catch(() => {});
+    }
     stopPolling();
     setState({
       status: 'disconnected',

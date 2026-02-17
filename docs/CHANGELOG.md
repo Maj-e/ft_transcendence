@@ -4,6 +4,169 @@ Registro detallado de todos los cambios realizados en el proyecto.
 
 ---
 
+## 16 de Febrero 2026 — Sesión 3b: Correcciones Arena, Initiative para IA, Overflow final
+
+### 1. Fix: Terreno y objetos fuera del castillo
+
+**Problema:** Los árboles y arbustos se generaban FUERA de las murallas (radio `wd + 2..7`). El césped se extendía más allá de las paredes.
+
+**Solución:**
+- Árboles y arbustos ahora se colocan **dentro** de las murallas, en la franja entre la arena y los muros
+- Césped recortado exactamente al perímetro de las murallas (`wd * 2 - 0.5`)
+- Función `ArenaGround` recibe `wd` (wall distance) para calcular el tamaño exacto
+
+### 2. Fix: Sombras rotas en esquinas del castillo
+
+**Problema:** La shadow camera del directional light era demasiado pequeña (15x15) y no cubría las esquinas de las murallas (`wd=15`).
+
+**Solución:**
+- Shadow map aumentado de 1024x1024 a 2048x2048
+- Shadow camera extendida de ±15 a ±22
+- Luz elevada de y=20 a y=25 para mejor ángulo
+
+### 3. Initiative Dice funciona contra IA también
+
+**Problema:** En modo local (vs IA), `engine.startGame()` se llamaba sin capturar el valor de retorno, e intentaba acceder a `_tm._lastInitiativeRolls` que no existe en el frontend GameEngine.
+
+**Solución:** Ahora se captura el return de `engine.startGame()` que devuelve los roll data directamente. Si hay datos → `setPhase('initiative')` con overlay.
+
+### 4. Auto-end turn funciona en ambos modos
+
+**Problema:** El auto-end-turn solo funcionaba en modo online, no local.
+
+**Solución:** El useEffect ahora aplica a ambos modos:
+- Online: envía `endTurn` al servidor
+- Local: llama `engine.endTurn()` + actualiza gameState
+
+### 5. Fix definitivo: Página no se ve entera
+
+**Problema:** El `body` del navegador tiene `margin: 8px` por defecto, causando que 100vh + margins = overflow.
+
+**Solución:** Reset CSS en `index.html`:
+```css
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
+#root { width: 100%; height: 100%; }
+```
+
+### 6. Archivos modificados
+
+| Archivo | Cambios |
+|---------|---------|
+| `frontend/index.html` | Reset CSS: margin 0, overflow hidden |
+| `frontend/src/pages/Game/Game.tsx` | Shadow camera ±22, 2048px, local initiative rolls, auto-end local |
+| `frontend/src/pages/Game/MedievalBg.tsx` | Trees/bushes inside walls, grass = wd boundary |
+
+---
+
+## Sesión 3 — Multiplayer Polish, Initiative Dice, Chat & Auto-turn
+
+### 1. Fix: Página no se veía entera (overflow)
+
+**Problema:** El wrapper principal del juego usaba `position: relative`, lo que permitía scroll y ocultaba los últimos centímetros de la interfaz.
+
+**Solución:** Cambiado a `position: fixed` con `top: 0, left: 0` en el div principal de Game.tsx. Ya no hay scroll y todo queda visible en pantalla.
+
+---
+
+### 2. Fix: Combat Log multiplayer vacío
+
+**Problema:** En modo online el CombatLog siempre mostraba `[]` porque usaba `gameState?.log` que no se llenaba desde el servidor.
+
+**Solución:**
+- Añadido estado `mpCombatLog` con `addMpLog()` helper que genera entradas locales con formato `CombatLogEntry`
+- doAnimatedMove online → registra movimiento en mpCombatLog
+- doAnimatedAttack online → captura resultado del servidor (`result.combat`) y genera entradas de hit/miss/kill
+- handleEndTurn online → registra fin de turno
+- CombatLog renderiza `mpCombatLog` en modo online, `gameState?.log` en local
+
+---
+
+### 3. Fix: Movimiento de otros jugadores se veía como teleport
+
+**Problema:** Al mover, el servidor actualizaba la posición directamente. Los demás clientes al hacer poll veían saltar al personaje.
+
+**Solución:**
+- `prevPositionsRef` trackea posiciones anteriores de cada jugador
+- `animatingPlayersRef` evita que el poll sobreescriba posiciones mientras se anima
+- Función `animateRemoteMove()`: walk cell-by-cell fire-and-forget para otros jugadores
+- En el efecto de state sync: si se detecta cambio de posición de otro jugador → animateRemoteMove
+- Si se detecta baja de HP de otro jugador → animación de hit/death
+
+---
+
+### 4. Implementación: Chat multiplayer funcional
+
+**Backend:**
+- `game.service.ts`: array `chatMessages`, contador `chatId`, método `addChatMessage(sender, text)` (mantiene últimos 100)
+- `game.controller.ts`: endpoint `POST /chat` recibe `{sender, text}`
+- `getState()` incluye `chatMessages` para que los clientes lo reciban en cada poll
+
+**Frontend:**
+- `ChatPanel.tsx` reescrito: acepta props `gameMode`, `externalMessages`, `onSendMessage`
+- En modo online: muestra mensajes del servidor (`externalMessages`) y envía vía POST `/api/game/chat`
+- En modo local: mantiene mensajes locales como antes
+
+---
+
+### 5. Paneles con scroll overflow
+
+**Cambios en `Collapsible.tsx`:**
+- `maxHeight` reducido de 600 a 250px
+- `overflowY: 'auto'` cuando está abierto → los paneles con mucho contenido deslizan
+- Scrollbar estilizado (`scrollbarWidth: 'thin'`, colores del tema)
+
+---
+
+### 6. Fix: Suelo visible fuera de las murallas
+
+**Problema:** El césped del arena era un círculo de radio `boardSize * 2`, mucho mayor que las murallas.
+
+**Solución:** Cambiado de `circleGeometry` a `planeGeometry` con dimensiones `half * 2 + 12` (justo dentro de las murallas).
+
+---
+
+### 7. Initiative Dice — descomentado y arreglado
+
+**Problema anterior:** La pantalla de initiative se renderizaba como vista completa con fondo negro, reemplazando la escena 3D.
+
+**Solución:**
+- Initiative ahora es un **overlay semi-transparente** (`rgba(5,4,3,0.75)`) con `z-index: 100`
+- La escena 3D (tablero, personajes) es visible detrás
+- Los sidebars se ocultan durante initiative (`showInitiative` flag)
+- Al terminar la animación → `setPhase('playing')` → overlay desaparece
+- Funciona tanto en local (datos del engine) como en online (datos del servidor)
+
+---
+
+### 8. Auto-end turn cuando no quedan acciones
+
+**Nuevo useEffect:** Cuando el jugador humano ha gastado todas sus acciones:
+- `moveCount >= 2` (se movió dos veces)
+- `hasCommitted === true` (atacó o falló)
+→ Se envía `endTurn` automáticamente después de 800ms de delay
+
+---
+
+### 9. Backend: `moveCount` en types
+
+Añadido `moveCount?: number` al interface `GamePlayer` en `types.ts` para trackear cuántos movimientos lleva el jugador en el turno actual.
+
+---
+
+### 10. Archivos modificados
+
+| Archivo | Cambios |
+|---------|---------|
+| `frontend/src/pages/Game/Game.tsx` | Overlay initiative, MP combat log, remote move anim, auto-end-turn, chat props, position:fixed |
+| `frontend/src/pages/Game/ChatPanel.tsx` | Reescrito para multiplayer (props gameMode/externalMessages/onSendMessage) |
+| `frontend/src/pages/Game/types.ts` | `moveCount?: number` añadido a GamePlayer |
+| `frontend/src/pages/Game/MedievalBg.tsx` | Suelo plano ajustado a murallas |
+| `frontend/src/pages/Game/Collapsible.tsx` | maxHeight 250, scroll, scrollbar styling |
+| `backend/game-service/src/game/game.service.ts` | chatMessages, addChatMessage, getState incluye chat |
+| `backend/game-service/src/game/game.controller.ts` | POST /chat endpoint |
+
+---
+
 ## Sesión 2 — Fixes, Game UX, Learning Modules
 
 ### 1. Fix: Página en blanco después del login

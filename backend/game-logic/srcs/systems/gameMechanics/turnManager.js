@@ -227,6 +227,9 @@ class   TurnManager {
             if (this.currentIndex >= this.players.length) {
                 this.currentIndex = 0;
                 this.turnNumber++;
+                // Re-roll initiative at the start of each new round
+                this.players = this.rollInitiative(this.players);
+                this.currentIndex = 0;
             }
             attempts++;
         } while (this.activePlayer.isDead && attempts < maxAttempts);

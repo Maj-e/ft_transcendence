@@ -30,6 +30,7 @@ interface LobbyScreenProps {
   gameId: string | null;
   status: string;
   error: string | null;
+  isHost: boolean;
   onCreateRoom: () => void;
   onJoinRoom: (roomId: string) => void;
   onStartGame: () => void;
@@ -47,6 +48,7 @@ export default function LobbyScreen({
   gameId,
   status,
   error,
+  isHost,
   onCreateRoom,
   onJoinRoom,
   onStartGame,
@@ -55,8 +57,7 @@ export default function LobbyScreen({
   const [roomInput, setRoomInput] = useState('');
   const [mode, setMode] = useState<'choose' | 'create' | 'join'>('choose');
 
-  const isHost = mode === 'create' && gameId;
-  const canStart = lobbyPlayers.length >= 2;
+  const canStart = lobbyPlayers.length >= 2 && isHost;
 
   return (
     <div style={{
@@ -248,7 +249,7 @@ export default function LobbyScreen({
             );
           })}
 
-          {/* Start button — any player can start when 2+ players are in */}
+          {/* Start button — only host can start when 2+ players are in */}
           {canStart && (
             <div style={{ marginTop: 12, textAlign: 'center' }}>
               <LobbyButton
@@ -258,7 +259,12 @@ export default function LobbyScreen({
               />
             </div>
           )}
-          {!canStart && lobbyPlayers.length > 0 && (
+          {!canStart && lobbyPlayers.length >= 2 && !isHost && (
+            <div style={{ marginTop: 12, textAlign: 'center', fontSize: 11, color: THEME.textSecondary, fontStyle: 'italic' }}>
+              Waiting for host to start the game...
+            </div>
+          )}
+          {!canStart && lobbyPlayers.length < 2 && lobbyPlayers.length > 0 && (
             <div style={{ marginTop: 12, textAlign: 'center', fontSize: 11, color: THEME.textSecondary, fontStyle: 'italic' }}>
               Waiting for more players to join...
             </div>

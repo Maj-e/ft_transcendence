@@ -19,18 +19,25 @@ interface TurnBannerProps {
   isPlayerTurn: boolean;
   isGameOver: boolean;
   winner: GamePlayer | null;
+  humanPlayerId?: number | null;
 }
 
-export function TurnBanner({ currentPlayer, turnNumber, isPlayerTurn, isGameOver, winner }: TurnBannerProps) {
+export function TurnBanner({ currentPlayer, turnNumber, isPlayerTurn, isGameOver, winner, humanPlayerId }: TurnBannerProps) {
   let text = '';
   let color: string = THEME.textPrimary;
 
   if (isGameOver) {
-    if (winner && !winner.isAI) {
+    // In multiplayer, check if the winner is specifically our player
+    const isOurVictory = winner && (
+      humanPlayerId != null
+        ? winner.id === humanPlayerId
+        : !winner.isAI
+    );
+    if (isOurVictory) {
       text = '🏆 Victory!';
       color = THEME.gold;
     } else {
-      text = '💀 Defeat...';
+      text = winner ? `💀 Defeat — ${winner.name} wins!` : '💀 Defeat...';
       color = THEME.hpRed;
     }
   } else if (currentPlayer) {
@@ -75,6 +82,7 @@ interface ActionBarProps {
   isGameOver: boolean;
   onEndTurn: () => void;
   onRestart: () => void;
+  onBackToMenu?: () => void;
   selectedPlayerId: number | null;
   humanPlayer: GamePlayer | null;
 }
@@ -84,6 +92,7 @@ export function ActionBar({
   isGameOver,
   onEndTurn,
   onRestart,
+  onBackToMenu,
   humanPlayer,
 }: ActionBarProps) {
   return (
@@ -101,7 +110,12 @@ export function ActionBar({
       zIndex: 20,
     }}>
       {isGameOver ? (
-        <HUDButton label="New Game" onClick={onRestart} color={THEME.gold} />
+        <>
+          <HUDButton label="New Game" onClick={onRestart} color={THEME.gold} />
+          {onBackToMenu && (
+            <HUDButton label="Back to Menu" onClick={onBackToMenu} color="#888" />
+          )}
+        </>
       ) : (
         <>
           {/* Turn status display */}

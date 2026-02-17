@@ -1,13 +1,13 @@
 /**
- * InitiativeRoll.tsx — Animated d20 initiative roll overlay.
+ * InitiativeRoll.tsx — Animated initiative roll overlay.
  *
- * Shows a row of cards at the bottom of the screen, one per player.
- * Each card displays the player name, a d20 rolling animation, the dex modifier,
- * and the total. After rolling, the cards slide into sorted order showing
- * the final turn sequence.
+ * Shows a row of cards, one per player. Each card displays the player name
+ * and a fast-scrolling number (1-20) that stops at a random value.
+ * After all stop, cards reorder by total and turn order is shown briefly,
+ * then onComplete is called to dismiss the overlay.
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { THEME, type CharacterClass } from './types';
 import { CLASS_DEFS } from './gameData';
 
@@ -28,55 +28,79 @@ interface InitiativeRollProps {
 }
 
 /* ── Constants ── */
-const ROLL_DURATION = 1800;   // ms — dice spin time
-const SORT_DELAY = 800;       // ms — pause before reorder
-const DISPLAY_DELAY = 1800;   // ms — show final order before closing
-const SPIN_INTERVAL = 60;     // ms — how fast numbers change during spin
+const SPIN_INTERVAL = 45;      // ms between number changes during spin
+const MIN_SPIN_MS = 1200;      // minimum spin time per card
+const STAGGER_MS = 400;        // stagger stop between cards
+const SORT_PAUSE = 900;        // pause before reorder animation
+const SHOW_ORDER_MS = 2000;    // show final order before closing
 
-/* ── D20 face SVG ── */
-function D20Face({ value, spinning, size = 56 }: { value: number; spinning: boolean; size?: number }) {
+/* ── Spinning Number Component ── */
+function SpinningNumber({
+  finalValue,
+  stopAtMs,
+  isStopped,
+}: {
+  finalValue: number;
+  stopAtMs: number;
+  isStopped: boolean;
+}) {
+  const [display, setDisplay] = useState(Math.floor(Math.random() * 20) + 1);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const stoppedRef = useRef(false);
+
+  useEffect(() => {
+    if (stoppedRef.current) return;
+    intervalRef.current = setInterval(() => {
+      setDisplay(Math.floor(Math.random() * 20) + 1);
+    }, SPIN_INTERVAL);
+
+    const stopTimer = setTimeout(() => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+      stoppedRef.current = true;
+      setDisplay(finalValue);
+    }, stopAtMs);
+
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+      clearTimeout(stopTimer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const isNat20 = isStopped && finalValue === 20;
+  const isNat1 = isStopped && finalValue === 1;
+
   return (
     <div style={{
-      width: size,
-      height: size,
-      position: 'relative',
+      width: 52,
+      height: 52,
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
+      borderRadius: 8,
+      border: `2px solid ${isStopped ? (isNat20 ? '#ffd700' : isNat1 ? '#cc3333' : '#8a7a5a') : '#c4a35a'}`,
+      background: isStopped
+        ? (isNat20 ? 'rgba(255,215,0,0.1)' : isNat1 ? 'rgba(200,50,50,0.1)' : 'rgba(40,30,20,0.6)')
+        : 'rgba(40,30,20,0.8)',
+      boxShadow: !isStopped
+        ? '0 0 12px rgba(196,163,90,0.4)'
+        : (isNat20 ? '0 0 16px rgba(255,215,0,0.4)' : 'none'),
+      transition: 'all 0.3s ease',
     }}>
-      {/* Icosahedron shape */}
-      <svg viewBox="0 0 100 100" width={size} height={size} style={{ position: 'absolute' }}>
-        <polygon
-          points="50,5 95,35 82,88 18,88 5,35"
-          fill="none"
-          stroke={spinning ? '#c4a35a' : (value === 20 ? '#ffd700' : '#8a7a5a')}
-          strokeWidth={spinning ? 3 : 2.5}
-          style={{
-            filter: spinning ? 'drop-shadow(0 0 6px rgba(196,163,90,0.6))' : 'none',
-            transition: 'stroke 0.2s, filter 0.2s',
-          }}
-        />
-        {/* Inner lines for d20 facets */}
-        <line x1="50" y1="5" x2="18" y2="88" stroke={spinning ? '#c4a35a44' : '#8a7a5a33'} strokeWidth={1} />
-        <line x1="50" y1="5" x2="82" y2="88" stroke={spinning ? '#c4a35a44' : '#8a7a5a33'} strokeWidth={1} />
-        <line x1="5" y1="35" x2="82" y2="88" stroke={spinning ? '#c4a35a44' : '#8a7a5a33'} strokeWidth={1} />
-        <line x1="95" y1="35" x2="18" y2="88" stroke={spinning ? '#c4a35a44' : '#8a7a5a33'} strokeWidth={1} />
-        <line x1="5" y1="35" x2="95" y2="35" stroke={spinning ? '#c4a35a44' : '#8a7a5a33'} strokeWidth={1} />
-      </svg>
-      {/* Number */}
       <span style={{
-        position: 'relative',
-        zIndex: 1,
-        fontSize: spinning ? 18 : (value === 20 ? 22 : 20),
+        fontSize: isStopped ? 24 : 20,
         fontWeight: 800,
-        color: value === 20 ? '#ffd700' : (value === 1 ? '#cc3333' : THEME.textPrimary),
+        color: isNat20 ? '#ffd700' : (isNat1 ? '#cc3333' : (isStopped ? THEME.textPrimary : '#c4a35a')),
         fontFamily: "'Georgia', serif",
-        textShadow: spinning
+        textShadow: !isStopped
           ? '0 0 8px rgba(196,163,90,0.8)'
-          : (value === 20 ? '0 0 10px rgba(255,215,0,0.6)' : '0 2px 4px rgba(0,0,0,0.6)'),
-        transition: 'all 0.15s',
+          : (isNat20 ? '0 0 10px rgba(255,215,0,0.5)' : '0 1px 3px rgba(0,0,0,0.6)'),
+        transition: 'font-size 0.2s',
+        fontVariantNumeric: 'tabular-nums',
+        minWidth: 28,
+        textAlign: 'center',
       }}>
-        {value}
+        {display}
       </span>
     </div>
   );
@@ -85,87 +109,94 @@ function D20Face({ value, spinning, size = 56 }: { value: number; spinning: bool
 /* ── Main Component ── */
 
 export default function InitiativeRoll({ rolls, onComplete }: InitiativeRollProps) {
-  // Phases: rolling → reveal → sorting → done
-  const [phase, setPhase] = useState<'rolling' | 'reveal' | 'sorting' | 'done'>('rolling');
-  const [displayValues, setDisplayValues] = useState<number[]>(rolls.map(() => 1));
+  const [phase, setPhase] = useState<'spinning' | 'revealed' | 'sorting' | 'done'>('spinning');
+  const [stoppedCards, setStoppedCards] = useState<boolean[]>(rolls.map(() => false));
   const [sortedOrder, setSortedOrder] = useState<number[]>(rolls.map((_, i) => i));
-  const spinRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const hasStarted = useRef(false);
+  const completedRef = useRef(false);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
-  // Original (unsorted) order for initial display
-  const originalOrder = useRef(rolls.map((_, i) => i));
+  // Each card stops at a staggered time
+  const stopTimes = useRef(rolls.map((_, i) => MIN_SPIN_MS + i * STAGGER_MS));
+  const allStopTime = stopTimes.current[stopTimes.current.length - 1] ?? MIN_SPIN_MS;
 
-  // Start the rolling animation
   useEffect(() => {
-    if (hasStarted.current) return;
-    hasStarted.current = true;
+    if (completedRef.current) return;
 
-    // Spin phase: rapidly change displayed numbers
-    spinRef.current = setInterval(() => {
-      setDisplayValues(rolls.map(() => Math.floor(Math.random() * 20) + 1));
-    }, SPIN_INTERVAL);
+    // Mark each card as stopped at its time
+    const stopTimers = rolls.map((_, i) => {
+      return setTimeout(() => {
+        setStoppedCards(prev => {
+          const next = [...prev];
+          next[i] = true;
+          return next;
+        });
+      }, stopTimes.current[i]);
+    });
 
-    // After ROLL_DURATION, stop spinning and show real values
+    // All cards stopped => reveal phase
     const revealTimer = setTimeout(() => {
-      if (spinRef.current) clearInterval(spinRef.current);
-      setDisplayValues(rolls.map((r) => r.roll));
-      setPhase('reveal');
-    }, ROLL_DURATION);
+      setPhase('revealed');
+    }, allStopTime + 200);
 
-    // After reveal pause, animate reorder
+    // Sort phase
     const sortTimer = setTimeout(() => {
-      // Compute sorted order: indices 0..n-1 sorted by total descending
       const sorted = rolls
-        .map((r, i) => ({ ...r, origIdx: i }))
+        .map((r, i) => ({ total: r.total, origIdx: i }))
         .sort((a, b) => b.total - a.total)
-        .map((r) => r.origIdx);
+        .map(r => r.origIdx);
       setSortedOrder(sorted);
       setPhase('sorting');
-    }, ROLL_DURATION + SORT_DELAY);
+    }, allStopTime + 200 + SORT_PAUSE);
 
-    // After display time, call onComplete
+    // Done — call onComplete to dismiss
     const doneTimer = setTimeout(() => {
-      setPhase('done');
-      onComplete();
-    }, ROLL_DURATION + SORT_DELAY + DISPLAY_DELAY);
+      if (!completedRef.current) {
+        completedRef.current = true;
+        setPhase('done');
+        onCompleteRef.current();
+      }
+    }, allStopTime + 200 + SORT_PAUSE + SHOW_ORDER_MS);
 
     return () => {
-      if (spinRef.current) clearInterval(spinRef.current);
+      stopTimers.forEach(t => clearTimeout(t));
       clearTimeout(revealTimer);
       clearTimeout(sortTimer);
       clearTimeout(doneTimer);
     };
-  }, [rolls, onComplete]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  // Compute card positions based on sort phase
-  const cardWidth = 130;
-  const gap = 12;
+  // Card dimensions
+  const cardWidth = 140;
+  const gap = 14;
   const totalWidth = rolls.length * cardWidth + (rolls.length - 1) * gap;
+
+  // Fade out on done
+  const fading = phase === 'done';
 
   return (
     <div style={{
-      position: 'fixed',
-      bottom: 0,
-      left: 0,
-      right: 0,
-      zIndex: 1000,
+      position: 'relative',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
       pointerEvents: 'none',
+      width: '100%',
+      maxWidth: '95vw',
+      opacity: fading ? 0 : 1,
+      transition: 'opacity 0.5s ease',
     }}>
       {/* Title */}
       <div style={{
         color: THEME.gold,
-        fontSize: 20,
+        fontSize: 22,
         fontWeight: 700,
-        letterSpacing: 2,
+        letterSpacing: 3,
         textTransform: 'uppercase',
-        textShadow: '0 2px 10px rgba(0,0,0,0.8)',
+        textShadow: '0 2px 12px rgba(0,0,0,0.9)',
         fontFamily: "'Georgia', serif",
-        marginBottom: 12,
-        opacity: phase === 'done' ? 0 : 1,
-        transition: 'opacity 0.4s',
+        marginBottom: 18,
       }}>
         ⚔ Initiative Roll ⚔
       </div>
@@ -174,96 +205,108 @@ export default function InitiativeRoll({ rolls, onComplete }: InitiativeRollProp
       <div style={{
         position: 'relative',
         width: totalWidth,
-        height: 170,
-        marginBottom: 20,
-        opacity: phase === 'done' ? 0 : 1,
-        transition: 'opacity 0.5s',
+        maxWidth: '95vw',
+        height: 200,
+        display: 'flex',
+        justifyContent: 'center',
       }}>
         {rolls.map((r, origIdx) => {
-          // Where should this card be positioned?
           const sortedPosition = phase === 'sorting' || phase === 'done'
             ? sortedOrder.indexOf(origIdx)
             : origIdx;
+
           const x = sortedPosition * (cardWidth + gap);
           const def = CLASS_DEFS[r.classType] ?? CLASS_DEFS.fighter;
-          const isNat20 = r.roll === 20;
-          const isNat1 = r.roll === 1;
+          const isStopped = stoppedCards[origIdx];
+          const isNat20 = isStopped && r.roll === 20;
 
           return (
             <div
-              key={r.id}
+              key={r.id ?? origIdx}
               style={{
                 position: 'absolute',
                 left: x,
                 top: 0,
                 width: cardWidth,
-                transition: phase === 'sorting' ? 'left 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)' : 'none',
+                transition: phase === 'sorting'
+                  ? 'left 0.8s cubic-bezier(0.34, 1.56, 0.64, 1)'
+                  : 'none',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
               }}
             >
-              {/* Card */}
               <div style={{
-                background: 'linear-gradient(180deg, rgba(40,30,20,0.95) 0%, rgba(25,18,12,0.95) 100%)',
-                border: `2px solid ${isNat20 && phase !== 'rolling' ? '#ffd700' : def.color}55`,
-                borderRadius: 10,
-                padding: '10px 8px 12px',
+                background: 'linear-gradient(180deg, rgba(45,35,22,0.95) 0%, rgba(28,20,14,0.95) 100%)',
+                border: `2px solid ${isNat20 ? '#ffd700' : def.color}55`,
+                borderRadius: 12,
+                padding: '12px 10px 14px',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: 4,
-                boxShadow: isNat20 && phase !== 'rolling'
-                  ? '0 0 20px rgba(255,215,0,0.3), 0 4px 20px rgba(0,0,0,0.6)'
-                  : '0 4px 20px rgba(0,0,0,0.6)',
-                backdropFilter: 'blur(8px)',
+                gap: 6,
+                boxShadow: isNat20
+                  ? '0 0 20px rgba(255,215,0,0.3), 0 4px 24px rgba(0,0,0,0.7)'
+                  : '0 4px 24px rgba(0,0,0,0.7)',
+                backdropFilter: 'blur(10px)',
                 width: '100%',
                 boxSizing: 'border-box',
               }}>
                 {/* Class color dot + Name */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', justifyContent: 'center' }}>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  width: '100%',
+                  justifyContent: 'center',
+                }}>
                   <div style={{
-                    width: 8, height: 8, borderRadius: '50%',
+                    width: 9, height: 9, borderRadius: '50%',
                     background: def.color,
-                    boxShadow: `0 0 4px ${def.color}88`,
+                    boxShadow: `0 0 6px ${def.color}88`,
+                    flexShrink: 0,
                   }} />
                   <span style={{
                     color: THEME.textPrimary,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: 600,
                     fontFamily: "'Segoe UI', sans-serif",
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap',
-                    maxWidth: 90,
+                    maxWidth: 100,
                   }}>
-                    {r.name}
+                    {r.name || 'Player'}
                   </span>
                 </div>
 
-                {/* D20 */}
-                <D20Face
-                  value={displayValues[origIdx]}
-                  spinning={phase === 'rolling'}
+                {/* Spinning / stopped number */}
+                <SpinningNumber
+                  finalValue={r.roll}
+                  stopAtMs={stopTimes.current[origIdx]}
+                  isStopped={isStopped}
                 />
 
-                {/* Modifier line (visible after roll) */}
+                {/* Modifier line — visible once stopped */}
                 <div style={{
-                  opacity: phase === 'rolling' ? 0 : 1,
+                  opacity: isStopped ? 1 : 0,
                   transition: 'opacity 0.3s',
                   display: 'flex',
                   alignItems: 'center',
                   gap: 4,
                   fontSize: 11,
-                  color: '#aaa',
+                  color: '#999',
                   fontFamily: "'Segoe UI', sans-serif",
                 }}>
-                  <span style={{ color: isNat20 ? '#ffd700' : (isNat1 ? '#cc3333' : THEME.textPrimary), fontWeight: 600 }}>
+                  <span style={{
+                    color: r.roll === 20 ? '#ffd700' : (r.roll === 1 ? '#cc3333' : THEME.textPrimary),
+                    fontWeight: 600,
+                  }}>
                     {r.roll}
                   </span>
                   <span>+</span>
                   <span style={{ color: r.modifier >= 0 ? '#88cc88' : '#cc8888' }}>
-                    {r.modifier >= 0 ? r.modifier : r.modifier}
+                    {r.modifier}
                   </span>
                   <span>=</span>
                   <span style={{
@@ -275,14 +318,14 @@ export default function InitiativeRoll({ rolls, onComplete }: InitiativeRollProp
                   </span>
                 </div>
 
-                {/* Turn order number (visible after sort) */}
+                {/* Turn order — visible after sorting */}
                 <div style={{
                   opacity: phase === 'sorting' || phase === 'done' ? 1 : 0,
                   transition: 'opacity 0.5s',
                   marginTop: 2,
                 }}>
                   <span style={{
-                    fontSize: 10,
+                    fontSize: 11,
                     color: sortedOrder.indexOf(origIdx) === 0 ? THEME.gold : '#888',
                     fontWeight: sortedOrder.indexOf(origIdx) === 0 ? 700 : 400,
                     fontFamily: "'Segoe UI', sans-serif",
@@ -296,16 +339,6 @@ export default function InitiativeRoll({ rolls, onComplete }: InitiativeRollProp
           );
         })}
       </div>
-
-      {/* Background dimmer */}
-      <div style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(0,0,0,0.5)',
-        zIndex: -1,
-        opacity: phase === 'done' ? 0 : 1,
-        transition: 'opacity 0.5s',
-      }} />
     </div>
   );
 }

@@ -119,6 +119,7 @@ export interface GamePlayer {
   /* Turn flags (match backend hasMoved/hasCommitted) */
   hasMoved: boolean;
   hasCommitted: boolean;
+  moveCount?: number;
 
   /* Status */
   alive: boolean;

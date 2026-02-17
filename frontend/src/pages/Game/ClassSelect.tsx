@@ -17,6 +17,7 @@ import { CLASS_DEFS, WEAPONS } from './gameData';
 interface ClassSelectProps {
   playerName: string;
   onSelect: (classType: CharacterClass) => void;
+  onBack?: () => void;
 }
 
 /* ──────────────────────────────────────────────
@@ -213,11 +214,39 @@ function ClassCard({
 
 const ALL_CLASSES: CharacterClass[] = ['fighter', 'ranger', 'mage', 'rogue', 'barbarian'];
 
-export default function ClassSelect({ playerName, onSelect }: ClassSelectProps) {
+export default function ClassSelect({ playerName, onSelect, onBack }: ClassSelectProps) {
   const [selected, setSelected] = useState<CharacterClass>('fighter');
 
   return (
     <div style={containerStyle}>
+      {/* Back button */}
+      {onBack && (
+        <button
+          onClick={onBack}
+          style={{
+            position: 'absolute',
+            top: 24,
+            left: 24,
+            background: 'rgba(0,0,0,0.4)',
+            border: `1px solid ${THEME.panelBorder}`,
+            borderRadius: 8,
+            color: THEME.parchment,
+            fontSize: 14,
+            fontWeight: 600,
+            cursor: 'pointer',
+            padding: '8px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            transition: 'background 0.15s',
+            zIndex: 10,
+          }}
+          onMouseEnter={e => e.currentTarget.style.background = 'rgba(196,163,90,0.25)'}
+          onMouseLeave={e => e.currentTarget.style.background = 'rgba(0,0,0,0.4)'}
+        >
+          ← Back
+        </button>
+      )}
       <h1 style={titleStyle}>Choose Your Class</h1>
       <p style={subtitleStyle}>Welcome, <span style={{ color: THEME.gold }}>{playerName}</span>. Select a class to begin.</p>
 

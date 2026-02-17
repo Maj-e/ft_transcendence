@@ -40,4 +40,14 @@ export class GameController {
       gameState: this.game.getState(),
     };
   }
+
+  @Post('abandon')
+  abandon(@Body() body: { playerId: number }) {
+    return this.game.abandonPlayer(body.playerId);
+  }
+
+  @Post('chat')
+  chat(@Body() body: { sender: string; text: string }) {
+    return this.game.addChatMessage(body.sender, body.text);
+  }
 }

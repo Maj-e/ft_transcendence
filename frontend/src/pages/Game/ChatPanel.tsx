@@ -1,11 +1,12 @@
 /**
- * ChatPanel.tsx — Chat panel placeholder.
+ * ChatPanel.tsx — Multiplayer chat panel.
  *
- * Displays a message area + input box for future real-time chat.
- * Currently shows a placeholder; will be connected to WebSocket later.
+ * In online mode: messages are sent via POST /api/game/chat and
+ * received from the polled serverState.chatMessages array.
+ * In local mode: messages are local-only (placeholder).
  */
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { THEME } from './types';
 
 interface ChatMessage {
@@ -16,18 +17,41 @@ interface ChatMessage {
   isSystem?: boolean;
 }
 
-interface ChatPanelProps {
-  playerName: string;
+interface ExternalChatMessage {
+  id: number;
+  sender: string;
+  text: string;
+  timestamp: number;
 }
 
-export default function ChatPanel({ playerName }: ChatPanelProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    { id: 0, sender: 'System', text: 'Chat will be connected to real-time server in a future update.', timestamp: Date.now(), isSystem: true },
-    { id: 1, sender: 'System', text: 'For now, messages are local only.', timestamp: Date.now(), isSystem: true },
+interface ChatPanelProps {
+  playerName: string;
+  gameMode?: 'local' | 'online';
+  externalMessages?: ExternalChatMessage[];
+  onSendMessage?: (text: string) => void;
+}
+
+export default function ChatPanel({ playerName, gameMode = 'local', externalMessages = [], onSendMessage }: ChatPanelProps) {
+  const [localMessages, setLocalMessages] = useState<ChatMessage[]>([
+    { id: 0, sender: 'System', text: 'Chat connected.', timestamp: Date.now(), isSystem: true },
   ]);
   const [input, setInput] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
-  const nextId = useRef(2);
+  const nextId = useRef(1);
+
+  /* In online mode, convert external messages; in local mode use local state */
+  const messages: ChatMessage[] = useMemo(() => {
+    if (gameMode === 'online' && externalMessages.length > 0) {
+      return externalMessages.map((m) => ({
+        id: m.id,
+        sender: m.sender,
+        text: m.text,
+        timestamp: m.timestamp,
+        isSystem: m.sender === 'System',
+      }));
+    }
+    return localMessages;
+  }, [gameMode, externalMessages, localMessages]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -36,10 +60,17 @@ export default function ChatPanel({ playerName }: ChatPanelProps) {
   const handleSend = () => {
     const text = input.trim();
     if (!text) return;
-    setMessages((prev) => [
-      ...prev,
-      { id: nextId.current++, sender: playerName, text, timestamp: Date.now() },
-    ]);
+
+    if (gameMode === 'online' && onSendMessage) {
+      /* Send to server */
+      onSendMessage(text);
+    } else {
+      /* Local-only */
+      setLocalMessages((prev) => [
+        ...prev,
+        { id: nextId.current++, sender: playerName, text, timestamp: Date.now() },
+      ]);
+    }
     setInput('');
   };
 
