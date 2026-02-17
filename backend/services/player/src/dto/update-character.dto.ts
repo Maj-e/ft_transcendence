@@ -3,20 +3,18 @@
 import {
   IsOptional,
   IsString,
-  IsEnum,
   IsInt,
   IsArray,
   Min,
 } from "class-validator";
-import { ClassName } from "../entities/character.entity";
 
 /**
  * DTO para actualizar un Character.
  * Usado por el Game service para actualizar stats, inventario, etc.
+ * className NO es actualizable — para jugar otra clase se crea un character nuevo.
  */
 export class UpdateCharacterDto {
   @IsOptional() @IsString()           name?: string;
-  @IsOptional() @IsEnum(ClassName)    className?: ClassName;
 
   // Stats base
   @IsOptional() @IsInt() @Min(1) str?: number;

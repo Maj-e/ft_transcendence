@@ -1,6 +1,6 @@
 # 🔌 Guía de Integración API — Accounts & Player
 
-> **Última actualización:** 16 de Febrero de 2026  
+> **Última actualización:** 17 de Febrero de 2026  
 > **Audiencia:** Desarrolladores Frontend, Game Engine, y nuevos integrantes  
 > **Prerequisito:** Leer [`ARCHITECTURE_AND_DB.md`](ARCHITECTURE_AND_DB.md)
 
@@ -38,6 +38,7 @@ Todas las rutas pasan por el **API Gateway** en `https://localhost:8443`.
 | `POST` | `/api/users/find-or-create` | Internal | Crea o devuelve account (usado por Auth) |
 | `GET` | `/api/users` | JWT | Lista todos los accounts |
 | `GET` | `/api/users/:id` | JWT | Obtiene un account por UUID |
+| `GET` | `/api/users/:id/points-info` | JWT | Coalition y scores del usuario |
 | `GET` | `/api/users/by-ft-id/:ftId` | JWT | Busca por ID de 42 |
 | `GET` | `/api/users/by-login/:login` | JWT | Busca por login de 42 |
 | `PATCH` | `/api/users/:id` | JWT | Actualiza datos del account |
@@ -48,10 +49,11 @@ Todas las rutas pasan por el **API Gateway** en `https://localhost:8443`.
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| `POST` | `/api/player/characters` | Internal | Crea character (usado por Auth) |
+| `POST` | `/api/player/characters` | Internal/JWT | Crea character (Auth al primer login, o frontend para nuevas clases) |
 | `GET` | `/api/player/characters` | JWT | Lista todos los characters |
 | `GET` | `/api/player/characters/:id` | JWT | Obtiene character por UUID |
-| `GET` | `/api/player/characters/by-user/:userId` | JWT | Obtiene character por Account UUID |
+| `GET` | `/api/player/characters/by-user/:userId` | JWT | Obtiene **todos** los characters del usuario (array) |
+| `GET` | `/api/player/characters/by-user/:userId/class/:className` | JWT | Obtiene character específico por clase |
 | `PATCH` | `/api/player/characters/:id` | JWT | Actualiza stats/inventario |
 | `DELETE` | `/api/player/characters/:id` | JWT | Elimina un character |
 | `GET` | `/api/player/health` | — | Health check |
@@ -194,13 +196,34 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 }
 ```
 
+### `GET /api/users/:id/points-info`
+
+> Devuelve la coalición y los scores de proyectos del usuario.
+> Útil para el sistema de puntos del juego (asignación de bonus basados en 42).
+
+**Response (200 OK):**
+```json
+{
+  "coalition": "The Order",
+  "projectScores": {
+    "42cursus-libft": 125,
+    "42cursus-ft_printf": 100,
+    "42cursus-get_next_line": 112
+  }
+}
+```
+
+> Si el usuario no tiene coalición asignada, `coalition` será `null`.
+
 ---
 
 ## 4. Endpoints del Player Service
 
 ### `POST /api/player/characters`
 
-> ⚠️ **Uso interno** — Llamado por Auth al primer login. El frontend NO necesita llamar esto.
+> Llamado por Auth al primer login (crea fighter por defecto).
+> También puede ser llamado por el **frontend** para crear characters de otras clases.
+> Un usuario puede tener **hasta 5 characters** (uno por clase).
 
 **Request Body:**
 ```json
@@ -212,6 +235,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ```
 
 > `className` es **opcional** (default: `"fighter"`). Valores posibles: `fighter`, `mage`, `rogue`, `ranger`, `barbarian`.
+> Si el usuario ya tiene un character de esa clase → **409 Conflict**.
 
 **Response (201 Created):**
 ```json
@@ -232,6 +256,51 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ### `GET /api/player/characters/by-user/:userId` ⭐
 
 > Este es el endpoint más importante para el **frontend** y el **game engine**.
+> Retorna un **array** de characters (puede tener entre 0 y 5 elements).
+
+**Response (200 OK):**
+```json
+[
+  {
+    "id": "f7g8h9i0-...",
+    "userId": "a1b2c3d4-...",
+    "name": "jmondon",
+    "className": "fighter",
+    "str": 7, "dex": 5, "int": 4, "con": 7,
+    "melee": 2, "ranged": 0, "magic": 0,
+    "maxHP": 29, "currentHP": 29, "magicPoints": 10,
+    "talents": ["critical_strike"],
+    "inventory": ["iron_sword", "leather_armor"],
+    "spells": [],
+    "createdAt": "2026-02-16T10:00:00.000Z",
+    "updatedAt": "2026-02-16T14:30:00.000Z"
+  },
+  {
+    "id": "x1y2z3w4-...",
+    "userId": "a1b2c3d4-...",
+    "name": "jmondon",
+    "className": "mage",
+    "str": 3, "dex": 4, "int": 8, "con": 4,
+    "melee": 0, "ranged": 0, "magic": 3,
+    "maxHP": 23, "currentHP": 23, "magicPoints": 10,
+    "talents": [],
+    "inventory": [],
+    "spells": ["fireball"],
+    "createdAt": "2026-02-17T09:00:00.000Z",
+    "updatedAt": "2026-02-17T09:00:00.000Z"
+  }
+]
+```
+
+**Si el usuario no tiene characters → Response (200 OK):**
+```json
+[]
+```
+
+### `GET /api/player/characters/by-user/:userId/class/:className`
+
+> Obtiene un character específico por clase. Útil para el game engine cuando
+> el jugador elige con qué clase jugar.
 
 **Response (200 OK):**
 ```json
@@ -243,15 +312,13 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
   "str": 7, "dex": 5, "int": 4, "con": 7,
   "melee": 2, "ranged": 0, "magic": 0,
   "maxHP": 29, "currentHP": 29, "magicPoints": 10,
-  "talents": ["critical_strike"],
-  "inventory": ["iron_sword", "leather_armor"],
-  "spells": [],
+  "talents": [], "inventory": [], "spells": [],
   "createdAt": "2026-02-16T10:00:00.000Z",
-  "updatedAt": "2026-02-16T14:30:00.000Z"
+  "updatedAt": "2026-02-16T10:00:00.000Z"
 }
 ```
 
-**Si el usuario no tiene character → Response (200 OK):**
+**Si no tiene character de esa clase → Response (200 OK):**
 ```json
 null
 ```
@@ -371,7 +438,7 @@ console.log(`Bienvenido, ${user.login}!`);
 ### 5.2 Obtener stats del personaje
 
 ```typescript
-// Ejemplo: Obtener el Character del usuario para mostrar stats
+// Ejemplo: Obtener los Characters del usuario para mostrar stats
 
 interface Character {
   id: string;
@@ -396,24 +463,39 @@ interface Character {
 }
 
 /**
- * Obtiene el Character asociado al Account del usuario actual.
- * Retorna null si el usuario no tiene personaje creado.
+ * Obtiene todos los Characters del usuario actual.
+ * Retorna un array (puede tener entre 0 y 5 characters, uno por clase).
  */
-async function getMyCharacter(userId: string): Promise<Character | null> {
-  return apiFetch<Character | null>(`/player/characters/by-user/${userId}`);
+async function getMyCharacters(userId: string): Promise<Character[]> {
+  return apiFetch<Character[]>(`/player/characters/by-user/${userId}`);
+}
+
+/**
+ * Obtiene un Character específico por clase.
+ * Retorna null si el usuario no tiene un character de esa clase.
+ */
+async function getMyCharacterByClass(
+  userId: string,
+  className: string,
+): Promise<Character | null> {
+  return apiFetch<Character | null>(
+    `/player/characters/by-user/${userId}/class/${className}`,
+  );
 }
 
 // Uso completo:
 const user = await getCurrentUser();
-const character = await getMyCharacter(user.id);
+const characters = await getMyCharacters(user.id);
 
-if (character) {
-  console.log(`${character.name} (${character.className})`);
-  console.log(`HP: ${character.currentHP}/${character.maxHP}`);
-  console.log(`STR: ${character.str} | DEX: ${character.dex} | INT: ${character.int} | CON: ${character.con}`);
-  console.log(`Inventario: ${character.inventory.join(", ") || "vacío"}`);
+if (characters.length > 0) {
+  for (const character of characters) {
+    console.log(`${character.name} (${character.className})`);
+    console.log(`HP: ${character.currentHP}/${character.maxHP}`);
+    console.log(`STR: ${character.str} | DEX: ${character.dex} | INT: ${character.int} | CON: ${character.con}`);
+    console.log(`Inventario: ${character.inventory.join(", ") || "vacío"}`);
+  }
 } else {
-  console.log("No tienes personaje. Se creará en tu próximo login.");
+  console.log("No tienes personajes. Se creará uno en tu próximo login.");
 }
 ```
 
@@ -446,30 +528,30 @@ interface AccountUser {
 }
 
 /**
- * Obtiene el perfil completo: datos de Account + Character en paralelo.
+ * Obtiene el perfil completo: datos de Account + todos los Characters en paralelo.
  * Ideal para pantallas de "Perfil" o "Stats" del usuario.
  */
 async function getFullProfile(userId: string) {
   // Lanzar ambas peticiones en paralelo — más rápido que secuencial
-  const [account, character] = await Promise.all([
+  const [account, characters] = await Promise.all([
     apiFetch<AccountUser>(`/users/${userId}`),
-    apiFetch<Character | null>(`/player/characters/by-user/${userId}`),
+    apiFetch<Character[]>(`/player/characters/by-user/${userId}`),
   ]);
 
-  return { account, character };
+  return { account, characters };
 }
 
 // Uso:
 const user = await getCurrentUser();
-const { account, character } = await getFullProfile(user.id);
+const { account, characters } = await getFullProfile(user.id);
 
 console.log(`Nombre: ${account.profileData.displayName}`);
 console.log(`Nivel 42: ${account.profileData.cursusLevel}`);
 console.log(`Coalición: ${account.profileData.coalition ?? "Sin coalición"}`);
+console.log(`Characters (${characters.length}/5):`);
 
-if (character) {
-  console.log(`Clase: ${character.className}`);
-  console.log(`HP: ${character.currentHP}/${character.maxHP}`);
+for (const character of characters) {
+  console.log(`  ${character.className}: HP ${character.currentHP}/${character.maxHP}`);
 }
 ```
 
@@ -495,12 +577,14 @@ const PLAYER_SERVICE_URL = process.env.PLAYER_SERVICE_URL ?? "http://player:3000
 /**
  * Obtiene los stats del personaje al inicio de una partida.
  * Llamar esto cuando un jugador se conecta a una sala de juego.
+ * El jugador elige con qué clase jugar; se carga ese character específico.
  *
  * @param userId - UUID del Account (viene del JWT: payload.sub)
+ * @param className - Clase elegida por el jugador ("fighter", "mage", etc.)
  */
-async function loadCharacterForGame(userId: string): Promise<Character> {
+async function loadCharacterForGame(userId: string, className: string = "fighter"): Promise<Character> {
   const response = await fetch(
-    `${PLAYER_SERVICE_URL}/characters/by-user/${userId}`,
+    `${PLAYER_SERVICE_URL}/characters/by-user/${userId}/class/${className}`,
   );
 
   if (!response.ok) {
@@ -510,14 +594,14 @@ async function loadCharacterForGame(userId: string): Promise<Character> {
   const character = await response.json();
 
   if (!character) {
-    throw new Error(`User ${userId} has no character. They need to login first.`);
+    throw new Error(`User ${userId} has no ${className} character. They need to create one first.`);
   }
 
   return character;
 }
 
 // Uso en el game loop:
-const character = await loadCharacterForGame(player.userId);
+const character = await loadCharacterForGame(player.userId, player.selectedClass);
 
 // Inicializar el player del game-logic con los stats de la BD
 const gamePlayer = new Player({
@@ -841,8 +925,8 @@ await onGameEnd(
 | **401 Unauthorized** | Token expirado | JWT caducó (7d por defecto) | Redirigir a `/api/auth/login` |
 | **401 Unauthorized** | Token inválido | Token manipulado o corrupto | Limpiar `localStorage` y re-autenticar |
 | **404 Not Found** | Character no encontrado | `GET /characters/:id` con UUID inválido | Verificar el UUID |
-| **200 + null** | Usuario sin character | `GET /characters/by-user/:userId` | El character no se creó; reintentar login o crear manualmente |
-| **409 Conflict** | Character duplicado | `POST /characters` con userId que ya tiene character | El character ya existe; ignorar |
+| **200 + `[]`** | Usuario sin characters | `GET /characters/by-user/:userId` | Ningún character fue creado; reintentar login o crear manualmente |
+| **409 Conflict** | Character duplicado | `POST /characters` con userId + className que ya existe | Ya tiene un character de esa clase; ignorar |
 | **500 Internal** | Accounts Service caído | Auth no pudo contactar a Accounts |  Revisar logs del container `users` |
 | **503 Service Unavailable** | Player Service caído | Auth no pudo contactar a Player | El account se crea bien; el character se crea en el siguiente login |
 
@@ -977,22 +1061,23 @@ make
 
 ### ❓ ¿Cómo cambio la clase del personaje?
 
-Actualmente no hay un endpoint dedicado, pero se puede usar `PATCH`:
+No se cambia la clase de un character existente. En su lugar, el usuario **crea un nuevo character** de la clase deseada:
 
 ```typescript
-await apiFetch(`/player/characters/${characterId}`, {
-  method: "PATCH",
+// Crear un mage para el usuario
+await apiFetch("/player/characters", {
+  method: "POST",
   body: JSON.stringify({
+    userId,
+    name: login,
     className: "mage",
-    // Nota: esto NO recalcula los stats automáticamente.
-    // Deberías enviar también los nuevos stats base.
-    str: 3, dex: 4, int: 8, con: 4,
-    melee: 0, ranged: 0, magic: 3,
   }),
 });
+// El mage se crea con stats iniciales de mage.
+// El fighter sigue existiendo con su propio progreso.
 ```
 
-> **Mejora futura:** Crear un endpoint `POST /characters/:id/reclass` que recalcule los stats automáticamente.
+> Cada usuario puede tener hasta **5 characters** (uno por clase: fighter, mage, rogue, ranger, barbarian). Los stats y progreso de cada character son independientes.
 
 ### ❓ ¿Qué IDs uso para `talents`, `inventory` y `spells`?
 

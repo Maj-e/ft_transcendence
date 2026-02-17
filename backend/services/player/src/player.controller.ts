@@ -17,6 +17,7 @@ import {
 import { PlayerService } from "./player.service";
 import { CreateCharacterDto } from "./dto/create-character.dto";
 import { UpdateCharacterDto } from "./dto/update-character.dto";
+import { ClassName } from "./entities/character.entity";
 
 @Controller()
 export class PlayerController {
@@ -36,13 +37,15 @@ export class PlayerController {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
-  // CREATE CHARACTER — Auth → Player (primer login)
+  // CREATE CHARACTER
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
    * POST /characters
-   * Llamado por el AuthService cuando un usuario se registra por primera vez.
    * Crea un Character con stats iniciales según la clase.
+   * Un usuario puede tener hasta 5 characters (uno por clase).
+   * Llamado por el AuthService al primer login (fighter por defecto)
+   * y por el frontend/game para crear characters de otras clases.
    */
   @Post("characters")
   @HttpCode(HttpStatus.CREATED)
@@ -66,11 +69,24 @@ export class PlayerController {
 
   /**
    * GET /characters/by-user/:userId
-   * Obtiene el character asociado a un Account userId.
+   * Obtiene TODOS los characters de un Account userId.
+   * Retorna un array (puede tener entre 0 y 5 characters).
    */
   @Get("characters/by-user/:userId")
   async findByUserId(@Param("userId", ParseUUIDPipe) userId: string) {
     return this.playerService.findByUserId(userId);
+  }
+
+  /**
+   * GET /characters/by-user/:userId/class/:className
+   * Obtiene un character específico por userId y clase.
+   */
+  @Get("characters/by-user/:userId/class/:className")
+  async findByUserIdAndClass(
+    @Param("userId", ParseUUIDPipe) userId: string,
+    @Param("className") className: ClassName,
+  ) {
+    return this.playerService.findByUserIdAndClass(userId, className);
   }
 
   @Patch("characters/:id")

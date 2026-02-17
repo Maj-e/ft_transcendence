@@ -118,9 +118,10 @@ export class AuthService {
    */
   async fetchUserCoalition(ftUserId: number, accessToken: string): Promise<string | null> {
     const url = `https://api.intra.42.fr/v2/users/${ftUserId}/coalitions`;
+    console.log(`[auth] Fetching coalition from: ${url}`);
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000);
+      const timeout = setTimeout(() => controller.abort(), 10000);
 
       const response = await fetch(url, {
         headers: { Authorization: `Bearer ${accessToken}` },
@@ -130,20 +131,23 @@ export class AuthService {
       clearTimeout(timeout);
 
       if (!response.ok) {
-        console.error(`[auth] Coalition fetch failed (${response.status})`);
+        const errorBody = await response.text();
+        console.error(`[auth] Coalition fetch failed (${response.status}):`, errorBody);
         return null;
       }
 
       const data = await response.json() as Array<{ id: number; name: string; slug: string; color: string }>;
+      console.log(`[auth] Coalition raw response:`, JSON.stringify(data));
 
       if (Array.isArray(data) && data.length > 0) {
         console.log(`[auth] Coalition found: ${data[0].name}`);
         return data[0].name;
       }
 
+      console.warn(`[auth] No coalitions returned for user ${ftUserId}`);
       return null;
     } catch (error: any) {
-      console.error("[auth] Coalition fetch error:", error.message);
+      console.error("[auth] Coalition fetch error:", error.name, error.message);
       return null;
     }
   }
@@ -212,7 +216,8 @@ export class AuthService {
   /**
    * Flujo completo de login:
    * 1. POST Accounts /find-or-create → obtiene { account, isNew }
-   * 2. Si isNew → POST Player /characters → crea character con stats base
+   * 2. Si isNew → POST Player /characters → crea el primer character (fighter por defecto)
+   *    El usuario puede crear más characters de otras clases después desde el frontend.
    * 3. Retorna datos para generar JWT
    */
   async findOrCreateUser(ftRaw: FtApiUserResponse, ftAccessToken?: string): Promise<AuthenticatedUser> {

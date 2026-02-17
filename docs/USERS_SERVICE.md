@@ -316,6 +316,7 @@ SELECT id, login, role, "lastLoginAt" FROM users;
 | `GET` | `/:id` | Obtener usuario por UUID | **Auth JWT Strategy**, Game |
 | `GET` | `/by-ft-id/:ftId` | Buscar por ID de 42 | Internal |
 | `GET` | `/by-login/:login` | Buscar por login de 42 | Chat, Game |
+| `GET` | `/:id/points-info` | Coalition y scores de proyectos | **Player Service**, Game |
 | `PATCH` | `/:id` | Actualizar usuario parcialmente | Game (rpgStats), Admin |
 | `DELETE` | `/:id` | Eliminar usuario | Admin |
 

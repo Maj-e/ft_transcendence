@@ -1,6 +1,6 @@
 # 🏗️ Arquitectura de Microservicios — Accounts & Player
 
-> **Última actualización:** 16 de Febrero de 2026  
+> **Última actualización:** 17 de Febrero de 2026  
 > **Autor:** Technical Lead  
 > **Estado:** ✅ Implementado y operativo
 
@@ -76,12 +76,14 @@ graph TB
 
     AUTH -->|"1. OAuth2 Code Exchange"| FT_API
     AUTH -->|"2. POST /find-or-create"| ACCOUNTS
-    AUTH -.->|"3. POST /characters<br/>(solo si isNew)"| PLAYER
+    AUTH -.->|"3. POST /characters<br/>(solo si isNew, crea fighter)"| PLAYER
 
     ACCOUNTS --> PG_ACC
     PLAYER --> PG_PLAY
 
     GAME -->|"PATCH /characters/:id<br/>(stats, inventory)"| PLAYER
+    FE_GAME["🖥️ Frontend"] -->|"POST /characters<br/>(crear nueva clase)"| GW
+    GW -->|forward| PLAYER
 
     style AUTH fill:#f9e79f,stroke:#f39c12,color:#000
     style ACCOUNTS fill:#aed6f1,stroke:#2980b9,color:#000
@@ -164,8 +166,11 @@ sequenceDiagram
             DB_P-->>PLAY: CharacterEntity
             PLAY-->>AUTH: {id, name, className:"fighter", str:7, ...}
         else isNew === false
-            Note over AUTH: Skip — Character ya existe
+            Note over AUTH: Skip — Al menos un character ya existe
         end
+    end
+
+    Note over FE: El usuario puede crear más characters<br/>de otras clases después (POST /characters)
     end
 
     rect rgb(253, 237, 236)
@@ -182,6 +187,7 @@ sequenceDiagram
 1. **Auth es stateless**: No tiene base de datos propia. Solo orquesta.
 2. **La creación del Character es tolerante a fallos**: Si el Player Service no responde, el Account de todas formas se crea. El character se puede crear después manualmente.
 3. **El JWT contiene solo datos mínimos**: `{sub, login, role}`. Los datos completos se obtienen de los servicios.
+4. **Multi-character**: Al primer login se crea un fighter por defecto. El usuario puede crear characters adicionales (uno por clase, hasta 5) desde el frontend.
 
 ---
 
@@ -203,7 +209,7 @@ erDiagram
 
     characters {
         uuid id PK "PrimaryGeneratedColumn('uuid')"
-        uuid user_id UK "Ref. lógica a user_accounts.id"
+        uuid user_id "Ref. lógica a user_accounts.id (índice)"
         varchar(50) name "Nombre del personaje"
         enum class_name "fighter|mage|rogue|ranger|barbarian"
         int str "Fuerza"
@@ -223,10 +229,10 @@ erDiagram
         timestamptz updated_at "Auto-generado"
     }
 
-    user_accounts ||--o| characters : "1:1 relación lógica (user_id)"
+    user_accounts ||--o{ characters : "1:N relación lógica (user_id + className UNIQUE)"
 ```
 
-> **⚠️ Nota importante**: La relación entre `user_accounts` y `characters` es **lógica, no una Foreign Key real**. Al estar en bases de datos separadas, la integridad referencial se mantiene a nivel de aplicación (el Auth Service es el orquestador).
+> **⚠️ Nota importante**: La relación entre `user_accounts` y `characters` es **lógica, no una Foreign Key real**. Al estar en bases de datos separadas, la integridad referencial se mantiene a nivel de aplicación (el Auth Service es el orquestador). Cada usuario puede tener **hasta 5 characters** (uno por clase: fighter, mage, rogue, ranger, barbarian). La unicidad se garantiza con un constraint compuesto `UNIQUE(user_id, class_name)`.
 
 ---
 
@@ -329,7 +335,7 @@ Los stats del Character mapean **directamente** el diseño del Game Designer, de
 │  BaseClass.js                                                    │
 │  ├── Stats base:  str, dex, int, con                             │
 │  ├── Skills:      melee, ranged, magic                           │
-│  ├── Derivados:   maxHP = 15 + (con * 2), magicPoints = 10      │
+│  ├── Derivados:   maxHP = 15 + (con * 2), magicPoints = 10       │
 │  └── Progresión:  talents[], inventory[], spells[]               │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -468,7 +474,8 @@ Timeout: 5000ms
 
 ### 6.2 Auth → Player (`callPlayerService`, condicional)
 
-Solo se ejecuta cuando `isNew === true`:
+Solo se ejecuta cuando `isNew === true` (crea el primer character, fighter por defecto).
+El usuario puede crear characters de otras clases después con la misma ruta:
 
 ```
 POST http://player:3000/characters
@@ -477,9 +484,12 @@ Timeout: 5000ms
 
 {
   "userId": "a1b2c3d4-e5f6-...",
-  "name": "jdoe"
+  "name": "jdoe",
+  "className": "fighter"
 }
 ```
+
+> Un usuario puede tener **hasta 5 characters** (uno por clase). Si intenta crear un segundo fighter, recibe `409 Conflict`.
 
 **Respuesta:**
 ```json
@@ -517,7 +527,7 @@ Content-Type: application/json
 | Accounts Service caído | Auth **lanza excepción** → login falla (es crítico) |
 | Player Service caído | Auth **logea warning** → login continúa sin character |
 | Timeout (>5s) | AbortController cancela la petición |
-| Character ya existe (409) | Auth ignora — el character se creó en un login anterior |
+| Character ya existe (409) | Auth ignora — un character de esa clase ya se creó en un login anterior |
 
 ```typescript
 // En auth.service.ts — callPlayerService es fire-and-forget (non-fatal)
@@ -615,6 +625,7 @@ docker compose down -v   # Elimina volúmenes — BORRA TODOS LOS DATOS
 | **JSONB para `talents`, `inventory`, `spells`** | El Game Designer puede añadir nuevos items sin schema migration |
 | **UUID como PK** | Evita colisiones en entornos distribuidos; no expone información secuencial |
 | **`userId` como referencia lógica** (no FK) | DBs separadas no soportan FK cross-database |
+| **`UNIQUE(userId, className)`** | Permite múltiples characters por usuario, pero máximo uno por clase |
 | **`fetch` nativo vs Axios** | Menos dependencias; Node 18+ lo incluye nativamente |
 | **Timeout de 5s con AbortController** | Evita que el login se bloquee indefinidamente |
 | **Player call non-fatal** | Prioriza la creación del Account; el character se puede crear después |
@@ -623,7 +634,7 @@ docker compose down -v   # Elimina volúmenes — BORRA TODOS LOS DATOS
 
 | Trade-off | Impacto | Mitigación |
 |-----------|---------|------------|
-| Sin FK real entre `user_accounts` y `characters` | Posible inconsistencia (Account sin Character) | Auth orquesta la creación; endpoint manual `/characters` como fallback |
+| Sin FK real entre `user_accounts` y `characters` | Posible inconsistencia (Account sin Character) | Auth orquesta la creación del primer character; endpoint `POST /characters` como fallback para crear más |
 | Sin message queue (Redis/RabbitMQ) | Acoplamiento temporal entre servicios | Aceptable para el volumen actual; migrar a eventos si escala |
 | `DB_SYNC=true` en dev | TypeORM auto-crea tablas; inseguro en producción | Usar migraciones en producción (`synchronize: false`) |
 | Un solo proceso por servicio | Sin HA (High Availability) | Suficiente para el scope de 42; Docker restart policy como safety net |

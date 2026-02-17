@@ -78,7 +78,7 @@ function Block({ title, rows }: { title: string; rows: Row[] }) {
 
 export default function UserInfo() {
   const [account, setAccount] = useState<AccountData | null>(null);
-  const [character, setCharacter] = useState<CharacterData | null>(null);
+  const [characters, setCharacters] = useState<CharacterData[]>([]);
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +98,8 @@ export default function UserInfo() {
       ]);
 
       setAccount(aRes.ok ? await aRes.json() : null);
-      setCharacter(cRes.ok ? await cRes.json() : null);
+      const charData = cRes.ok ? await cRes.json() : [];
+      setCharacters(Array.isArray(charData) ? charData : charData ? [charData] : []);
       setShowModal(true);
     } catch (err: any) {
       setError(err.message);
@@ -172,54 +173,56 @@ export default function UserInfo() {
             {/* ── PLAYER_DB ── */}
             <div className="m-section-header">player_db (player service)</div>
 
-            {character ? (
-              <>
-                <Block title="Character" rows={[
-                  ["id", character.id],
-                  ["userId", character.userId],
-                  ["name", character.name],
-                  ["className", character.className],
-                ]} />
+            {characters.length > 0 ? (
+              characters.map((character) => (
+                <div key={character.id}>
+                  <Block title={`Character — ${character.className}`} rows={[
+                    ["id", character.id],
+                    ["userId", character.userId],
+                    ["name", character.name],
+                    ["className", character.className],
+                  ]} />
 
-                <Block title="Base Stats" rows={[
-                  ["str", character.str],
-                  ["dex", character.dex],
-                  ["int", character.int],
-                  ["con", character.con],
-                ]} />
+                  <Block title="Base Stats" rows={[
+                    ["str", character.str],
+                    ["dex", character.dex],
+                    ["int", character.int],
+                    ["con", character.con],
+                  ]} />
 
-                <Block title="Derived Stats" rows={[
-                  ["melee", character.melee],
-                  ["ranged", character.ranged],
-                  ["magic", character.magic],
-                  ["maxHP", character.maxHP],
-                  ["currentHP", character.currentHP],
-                  ["magicPoints", character.magicPoints],
-                ]} />
+                  <Block title="Derived Stats" rows={[
+                    ["melee", character.melee],
+                    ["ranged", character.ranged],
+                    ["magic", character.magic],
+                    ["maxHP", character.maxHP],
+                    ["currentHP", character.currentHP],
+                    ["magicPoints", character.magicPoints],
+                  ]} />
 
-                <Block title="Inventory (JSONB)" rows={
-                  character.inventory.length > 0
-                    ? character.inventory.map((item, i) => [`[${i}]`, item])
-                    : [["—", "empty"]]
-                } />
+                  <Block title="Inventory (JSONB)" rows={
+                    character.inventory.length > 0
+                      ? character.inventory.map((item, i) => [`[${i}]`, item])
+                      : [["—", "empty"]]
+                  } />
 
-                <Block title="Talents (JSONB)" rows={
-                  character.talents.length > 0
-                    ? character.talents.map((t, i) => [`[${i}]`, t])
-                    : [["—", "empty"]]
-                } />
+                  <Block title="Talents (JSONB)" rows={
+                    character.talents.length > 0
+                      ? character.talents.map((t, i) => [`[${i}]`, t])
+                      : [["—", "empty"]]
+                  } />
 
-                <Block title="Spells (JSONB)" rows={
-                  character.spells.length > 0
-                    ? character.spells.map((s, i) => [`[${i}]`, s])
-                    : [["—", "empty"]]
-                } />
+                  <Block title="Spells (JSONB)" rows={
+                    character.spells.length > 0
+                      ? character.spells.map((s, i) => [`[${i}]`, s])
+                      : [["—", "empty"]]
+                  } />
 
-                <Block title="Timestamps" rows={[
-                  ["createdAt", fmt(character.createdAt)],
-                  ["updatedAt", fmt(character.updatedAt)],
-                ]} />
-              </>
+                  <Block title="Timestamps" rows={[
+                    ["createdAt", fmt(character.createdAt)],
+                    ["updatedAt", fmt(character.updatedAt)],
+                  ]} />
+                </div>
+              ))
             ) : (
               <div className="m-block"><p>No character data</p></div>
             )}

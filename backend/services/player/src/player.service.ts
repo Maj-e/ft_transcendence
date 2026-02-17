@@ -26,27 +26,30 @@ export class PlayerService {
   ) {}
 
   // ══════════════════════════════════════════════════════════════════════════
-  // CREATE CHARACTER — Llamado por Auth tras el primer login
+  // CREATE CHARACTER
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
    * Crea un Character para un userId dado.
    * Los stats se inicializan según la clase elegida (default: fighter).
-   * Si ya existe un character para ese userId, retorna un 409.
+   * Un usuario puede tener hasta 5 characters, uno por cada clase
+   * (fighter, mage, rogue, ranger, barbarian).
+   * Si ya existe un character de esa clase para ese userId → 409.
    */
   async createCharacter(dto: CreateCharacterDto): Promise<CharacterEntity> {
-    // Verificar que no exista ya un character para este userId
+    const className = dto.className ?? ClassName.FIGHTER;
+
+    // Verificar que no exista ya un character de esa clase para este userId
     const existing = await this.charRepo.findOne({
-      where: { userId: dto.userId },
+      where: { userId: dto.userId, className },
     });
 
     if (existing) {
       throw new ConflictException(
-        `Character already exists for userId ${dto.userId}`,
+        `Character of class "${className}" already exists for userId ${dto.userId}`,
       );
     }
 
-    const className = dto.className ?? ClassName.FIGHTER;
     const defaults = CLASS_DEFAULTS[className];
 
     // maxHP = 15 + (con * 2)  — fórmula del BaseClass.js
@@ -88,7 +91,7 @@ export class PlayerService {
     } catch (error: any) {
       if (error.code === "23505") {
         throw new ConflictException(
-          `Character already exists for userId ${dto.userId}`,
+          `Character of class "${className}" already exists for userId ${dto.userId}`,
         );
       }
       console.error("[player] Failed to create character:", error);
@@ -112,8 +115,18 @@ export class PlayerService {
     return character;
   }
 
-  async findByUserId(userId: string): Promise<CharacterEntity | null> {
-    return this.charRepo.findOne({ where: { userId } });
+  async findByUserId(userId: string): Promise<CharacterEntity[]> {
+    return this.charRepo.find({
+      where: { userId },
+      order: { createdAt: "ASC" },
+    });
+  }
+
+  async findByUserIdAndClass(
+    userId: string,
+    className: ClassName,
+  ): Promise<CharacterEntity | null> {
+    return this.charRepo.findOne({ where: { userId, className } });
   }
 
   async update(id: string, dto: UpdateCharacterDto): Promise<CharacterEntity> {

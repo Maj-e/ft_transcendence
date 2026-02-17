@@ -74,6 +74,16 @@ export class AccountsController {
     return this.accountsService.findByLogin(login);
   }
 
+  @Get(":id/points-info")
+  async getUserPointsInfo(@Param("id", ParseUUIDPipe) id: string) {
+    const user = await this.accountsService.findById(id);
+
+    return {
+      coalition: user.profileData.coalition,
+      projectScores: user.profileData.projectScores
+    };
+  }
+
   @Patch(":id")
   async update(
     @Param("id", ParseUUIDPipe) id: string,
