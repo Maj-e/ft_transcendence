@@ -32,7 +32,8 @@ export function	attackPlayer(attacker, target) {
 			message: 'Target out of weapon range'
 		};
 	
-	if (attack(attacker, target, weapon.attack_skill)) {
+	let result = attack(attacker, target, weapon.attack_skill);
+	if (result.hit) {
 		let damage = rollDamage();
 		const previousHP = target.currentHP;
 		
@@ -57,6 +58,9 @@ export function	attackPlayer(attacker, target) {
 			targetName: target.name,
 			weapon: attacker.weapon.name,
 			weaponType: attacker.weapon.type,
+			roll: result.roll,
+			attackValue: result.attackValue,
+			defenderAC: result.defenderAC,
 			damage: damage,
 			previousHP: previousHP,
 			currentHP: target.currentHP,
@@ -71,7 +75,10 @@ export function	attackPlayer(attacker, target) {
 		attackerId: attacker.id,
 		attackerName: attacker.name,
 		targetId: target.id,
-		targetName: target.name
+		targetName: target.name,
+		roll: result.roll,
+		attackValue: result.attackValue,
+		defenderAC: result.defenderAC
 	};
 }
 
