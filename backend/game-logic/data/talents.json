@@ -1,7 +1,8 @@
 {
   "fighter": [
     {
-      "id": "fighter_power_strike",
+      "id": "ta01",
+      "talentId": "fighter_power_strike",
       "class": "fighter",
       "name": "Power Strike",
       "type": "passive",
@@ -10,7 +11,8 @@
       "description": "Increase your melee attack modifier by 2 points."
     },
     {
-      "id": "fighter_defender",
+      "id": "ta02",
+      "talentId": "fighter_defender",
       "class": "fighter",
       "name": "Defender",
       "type": "passive",
@@ -19,7 +21,8 @@
       "description": "Increase your Armor Class by 1, making it harder to be hit."
     },
     {
-      "id": "fighter_toughness",
+      "id": "ta03",
+      "talentId": "fighter_toughness",
       "class": "fighter",
       "name": "Toughness",
       "type": "passive",
@@ -30,7 +33,8 @@
   ],
   "mage": [
     {
-      "id": "mage_spell_focus",
+      "id": "ta04",
+      "talentId": "mage_spell_focus",
       "class": "mage",
       "name": "Spell Focus",
       "type": "passive",
@@ -39,7 +43,8 @@
       "description": "Increase your magic attack modifier by 2 points."
     },
     {
-      "id": "mage_mana_boost",
+      "id": "ta05",
+      "talentId": "mage_mana_boost",
       "class": "mage",
       "name": "Mana Boost",
       "type": "passive",
@@ -48,7 +53,8 @@
       "description": "Increase your maximum mana by 3 points."
     },
     {
-      "id": "mage_arcane_resistance",
+      "id": "ta06",
+      "talentId": "mage_arcane_resistance",
       "class": "mage",
       "name": "Arcane Resistance",
       "type": "passive",
@@ -59,7 +65,8 @@
   ],
   "rogue": [
     {
-      "id": "rogue_backstab",
+      "id": "ta07",
+      "talentId": "rogue_backstab",
       "class": "rogue",
       "name": "Backstab",
       "type": "passive",
@@ -68,7 +75,8 @@
       "description": "Increase your melee attack modifier by 2 points when attacking from behind."
     },
     {
-      "id": "rogue_evasion",
+      "id": "ta08",
+      "talentId": "rogue_evasion",
       "class": "rogue",
       "name": "Evasion",
       "type": "passive",
@@ -77,7 +85,8 @@
       "description": "Increase your Armor Class by 1, making it harder to be hit."
     },
     {
-      "id": "rogue_agility",
+      "id": "ta09",
+      "talentId": "rogue_agility",
       "class": "rogue",
       "name": "Agility",
       "type": "passive",
@@ -88,7 +97,8 @@
   ],
   "ranger": [
     {
-      "id": "ranger_marksman",
+      "id": "ta10",
+      "talentId": "ranger_marksman",
       "class": "ranger",
       "name": "Marksman",
       "type": "passive",
@@ -97,7 +107,8 @@
       "description": "Increase your ranged attack modifier by 2 points."
     },
     {
-      "id": "ranger_scout",
+      "id": "ta11",
+      "talentId": "ranger_scout",
       "class": "ranger",
       "name": "Scout",
       "type": "passive",
@@ -106,7 +117,8 @@
       "description": "Increase your Dexterity by 1, improving ranged attacks and evasion."
     },
     {
-      "id": "ranger_hardiness",
+      "id": "ta12",
+      "talentId": "ranger_hardiness",
       "class": "ranger",
       "name": "Hardiness",
       "type": "passive",
@@ -117,7 +129,8 @@
   ],
   "barbarian": [
     {
-      "id": "barbarian_rage",
+      "id": "ta13",
+      "talentId": "barbarian_rage",
       "class": "barbarian",
       "name": "Rage",
       "type": "passive",
@@ -126,7 +139,8 @@
       "description": "Increase your Strength by 2, improving melee attack modifiers."
     },
     {
-      "id": "barbarian_toughness",
+      "id": "ta14",
+      "talentId": "barbarian_toughness",
       "class": "barbarian",
       "name": "Toughness",
       "type": "passive",
@@ -135,7 +149,8 @@
       "description": "Increase your maximum HP by 5 points."
     },
     {
-      "id": "barbarian_resilience",
+      "id": "ta15",
+      "talentId": "barbarian_resilience",
       "class": "barbarian",
       "name": "Resilience",
       "type": "passive",

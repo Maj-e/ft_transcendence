@@ -1,5 +1,6 @@
 {
   "healing_potion": {
+    "id": "it01",
     "name": "Healing potion",
     "type": "active",
     "range": 0,
@@ -10,6 +11,7 @@
   },
 
   "small_shield": {
+    "id": "it02",
     "name": "Small shield",
     "type": "passive",
     "range": 0,

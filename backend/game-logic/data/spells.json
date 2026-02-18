@@ -1,6 +1,7 @@
 [
   {
-    "id": "mage_teleport",
+    "id": "sp01",
+    "spellId": "mage_teleport",
     "name": "Teleport",
     "class": "mage",
     "type": "active",
@@ -12,7 +13,8 @@
     "effects": { "teleport": true }
   },
   {
-    "id": "mage_armor",
+    "id": "sp02",
+    "spellId": "mage_armor",
     "name": "Mage Armor",
     "class": "mage",
     "type": "active",
@@ -24,7 +26,8 @@
     "effects": { "buff": { "ac": 2, "duration": 3 } }
   },
   {
-    "id": "mage_lightning_bolt",
+    "id": "sp03",
+    "spellId": "mage_lightning_bolt",
     "name": "Lightning Bolt",
     "class": "mage",
     "type": "active",
@@ -36,7 +39,8 @@
     "effects": { "damage": { "type": "magic", "amount": 6 } }
   },
   {
-    "id": "mage_fireball",
+    "id": "sp04",
+    "spellId": "mage_fireball",
     "name": "Fireball",
     "class": "mage",
     "type": "active",
@@ -48,7 +52,8 @@
     "effects": { "aoeDamage": { "type": "magic", "amount": 10, "radius": 1 } }
   },
   {
-    "id": "mage_heal",
+    "id": "sp05",
+    "spellId": "mage_heal",
     "name": "Heal",
     "class": "mage",
     "type": "active",
@@ -60,7 +65,8 @@
     "effects": { "heal": 10 }
   },
   {
-    "id": "mage_healing_word",
+    "id": "sp06",
+    "spellId": "mage_healing_word",
     "name": "Healing Word",
     "class": "mage",
     "type": "active",
@@ -72,7 +78,8 @@
     "effects": { "heal": 4 }
   },
   {
-    "id": "mage_blindness",
+    "id": "sp07",
+    "spellId": "mage_blindness",
     "name": "Blindness",
     "class": "mage",
     "type": "active",
@@ -84,7 +91,8 @@
     "effects": { "debuff": { "blind": true, "duration": 1 } }
   },
   {
-    "id": "mage_tig",
+    "id": "sp08",
+    "spellId": "mage_tig",
     "name": "Tig",
     "class": "mage",
     "type": "active",
@@ -96,7 +104,8 @@
     "effects": { "debuff": { "stun": true, "duration": 1 } }
   },
   {
-    "id": "mage_segfault",
+    "id": "sp09",
+    "spellId": "mage_segfault",
     "name": "Segfault",
     "class": "mage",
     "type": "active",
@@ -108,7 +117,8 @@
     "effects": { "damage": { "type": "magic", "amount": 4 }, "debuff": { "silence": true, "duration": 1 } }
   },
   {
-    "id": "mage_memory_leak",
+    "id": "sp10",
+    "spellId": "mage_memory_leak",
     "name": "Memory Leak",
     "class": "mage",
     "type": "active",
@@ -120,7 +130,8 @@
     "effects": { "debuff": { "disableAbilities": true, "duration": 1 } }
   },
   {
-    "id": "mage_magic_missile",
+    "id": "sp11",
+    "spellId": "mage_magic_missile",
     "name": "Magic Missile",
     "class": "mage",
     "type": "active",
@@ -132,7 +143,8 @@
     "effects": { "damage": { "type": "magic", "amount": 3, "alwaysHit": true } }
   },
   {
-    "id": "mage_frost_bolt",
+    "id": "sp12",
+    "spellId": "mage_frost_bolt",
     "name": "Frost Bolt",
     "class": "mage",
     "type": "active",
@@ -144,7 +156,8 @@
     "effects": { "damage": { "type": "magic", "amount": 4 }, "debuff": { "mov": -2, "duration": 1 } }
   },
   {
-    "id": "mage_silence",
+    "id": "sp13",
+    "spellId": "mage_silence",
     "name": "Silence",
     "class": "mage",
     "type": "active",
@@ -156,7 +169,8 @@
     "effects": { "debuff": { "silence": true, "duration": 2 } }
   },
   {
-    "id": "mage_chain_lightning",
+    "id": "sp14",
+    "spellId": "mage_chain_lightning",
     "name": "Chain Lightning",
     "class": "mage",
     "type": "active",
@@ -168,7 +182,8 @@
     "effects": { "chainDamage": { "type": "magic", "amount": 4, "targets": 3 } }
   },
   {
-    "id": "mage_mirror_image",
+    "id": "sp15",
+    "spellId": "mage_mirror_image",
     "name": "Mirror Image",
     "class": "mage",
     "type": "active",
@@ -180,7 +195,8 @@
     "effects": { "buff": { "evadeNext": true, "duration": 1 } }
   },
   {
-    "id": "mage_fork_bomb",
+    "id": "sp16",
+    "spellId": "mage_fork_bomb",
     "name": "Fork Bomb",
     "class": "mage",
     "type": "active",

@@ -121,8 +121,8 @@ export default class BaseClass {
 		});
 	}
 
-	addSpell(id) {
-		this.spells.push(id);
+	addSpell(spellId) {
+		this.spells.push(spellId);
 	}
 
 	takeDamage(amount) {
