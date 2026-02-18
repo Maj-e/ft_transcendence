@@ -37,7 +37,6 @@ export default class BaseClass {
 		
 		//	Mechanics stats
 		this.currentHP = this.maxHP;
-		this.actionPoints = 2;	// Action Points
 		this.magicPoints = this.baseMagicPoints;	// Magic Points
 		this.hasMoved = false;	// Indicates if the character has moved during their turn
 		this.hasCommitted = false;	// Indicates if the character has used their main action (attack/spell)

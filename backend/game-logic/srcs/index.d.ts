@@ -44,7 +44,6 @@ export class BaseClass {
     
     // Mechanics stats
     currentHP: number;
-    actionPoints: number;
     magicPoints: number;
     hasMoved: boolean;
     hasCommitted: boolean;

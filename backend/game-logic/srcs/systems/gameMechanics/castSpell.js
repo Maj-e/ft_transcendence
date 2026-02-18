@@ -20,14 +20,10 @@ export function castSpell(caster, target, spellId) {
     // Cooldown?
     if (caster.cooldowns[spellId] > 0) return false;
 
-    // AP cost
-    if (caster.actionPoints < spell.costAP) return false;
-
     // MP cost
     if (spell.costMP && caster.magicPoints < spell.costMP) return false;
 
     // Pay costs
-    caster.actionPoints -= spell.costAP;
     if (spell.costMP) caster.magicPoints -= spell.costMP;
 
     // Resolve targets

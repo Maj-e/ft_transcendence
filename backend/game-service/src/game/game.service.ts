@@ -102,7 +102,6 @@ export class GameService {
           melee: actual?.melee ?? 0,
           ranged: actual?.ranged ?? 0,
           magic: actual?.magic ?? 0,
-          actionPoints: actual?.actionPoints ?? 1,
           magicPoints: actual?.magicPoints ?? 0,
           maxMagicPoints: actual?.maxMagicPoints ?? 0,
           spells: actual?.spells ?? [],
