@@ -43,9 +43,9 @@ export class PlayerController {
   /**
    * POST /characters
    * Crea un Character con stats iniciales según la clase.
-   * Un usuario puede tener hasta 5 characters (uno por clase).
+   * Un usuario puede tener múltiples characters sin límite de clase.
    * Llamado por el AuthService al primer login (fighter por defecto)
-   * y por el frontend/game para crear characters de otras clases.
+   * y por el frontend/game para crear characters adicionales.
    */
   @Post("characters")
   @HttpCode(HttpStatus.CREATED)
@@ -70,7 +70,7 @@ export class PlayerController {
   /**
    * GET /characters/by-user/:userId
    * Obtiene TODOS los characters de un Account userId.
-   * Retorna un array (puede tener entre 0 y 5 characters).
+   * Retorna un array (sin límite de cantidad).
    */
   @Get("characters/by-user/:userId")
   async findByUserId(@Param("userId", ParseUUIDPipe) userId: string) {
@@ -79,7 +79,8 @@ export class PlayerController {
 
   /**
    * GET /characters/by-user/:userId/class/:className
-   * Obtiene un character específico por userId y clase.
+   * Obtiene todos los characters de un usuario filtrados por clase.
+   * Retorna un array.
    */
   @Get("characters/by-user/:userId/class/:className")
   async findByUserIdAndClass(

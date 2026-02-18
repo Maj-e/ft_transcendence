@@ -10,7 +10,6 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   Index,
-  Unique,
 } from "typeorm";
 
 // ─── Enum de clases (coincide con game-logic) ──────────────────────────────
@@ -39,13 +38,12 @@ export const CLASS_DEFAULTS: Record<
 // ─── Entidad Character ─────────────────────────────────────────────────────
 
 @Entity("characters")
-@Unique("UQ_user_class", ["userId", "className"])
 export class CharacterEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;
 
   // Referencia lógica al Account (no FK real — DB separada)
-  // Un usuario puede tener hasta 5 characters (uno por clase)
+  // Un usuario puede tener múltiples characters, incluso de la misma clase
   @Index()
   @Column({ type: "uuid" })
   userId!: string;

@@ -5,7 +5,6 @@
 import {
   Injectable,
   NotFoundException,
-  ConflictException,
   InternalServerErrorException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
@@ -32,24 +31,10 @@ export class PlayerService {
   /**
    * Crea un Character para un userId dado.
    * Los stats se inicializan según la clase elegida (default: fighter).
-   * Un usuario puede tener hasta 5 characters, uno por cada clase
-   * (fighter, mage, rogue, ranger, barbarian).
-   * Si ya existe un character de esa clase para ese userId → 409.
+   * Un usuario puede tener múltiples characters sin restricciones de clase.
    */
   async createCharacter(dto: CreateCharacterDto): Promise<CharacterEntity> {
     const className = dto.className ?? ClassName.FIGHTER;
-
-    // Verificar que no exista ya un character de esa clase para este userId
-    const existing = await this.charRepo.findOne({
-      where: { userId: dto.userId, className },
-    });
-
-    if (existing) {
-      throw new ConflictException(
-        `Character of class "${className}" already exists for userId ${dto.userId}`,
-      );
-    }
-
     const defaults = CLASS_DEFAULTS[className];
 
     // maxHP = 15 + (con * 2)  — fórmula del BaseClass.js
@@ -89,11 +74,6 @@ export class PlayerService {
       );
       return saved;
     } catch (error: any) {
-      if (error.code === "23505") {
-        throw new ConflictException(
-          `Character of class "${className}" already exists for userId ${dto.userId}`,
-        );
-      }
       console.error("[player] Failed to create character:", error);
       throw new InternalServerErrorException("Failed to create character");
     }
@@ -125,8 +105,11 @@ export class PlayerService {
   async findByUserIdAndClass(
     userId: string,
     className: ClassName,
-  ): Promise<CharacterEntity | null> {
-    return this.charRepo.findOne({ where: { userId, className } });
+  ): Promise<CharacterEntity[]> {
+    return this.charRepo.find({
+      where: { userId, className },
+      order: { createdAt: "ASC" },
+    });
   }
 
   async update(id: string, dto: UpdateCharacterDto): Promise<CharacterEntity> {

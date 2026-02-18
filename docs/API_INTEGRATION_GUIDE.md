@@ -49,11 +49,11 @@ Todas las rutas pasan por el **API Gateway** en `https://localhost:8443`.
 
 | Método | Ruta | Auth | Descripción |
 |--------|------|------|-------------|
-| `POST` | `/api/player/characters` | Internal/JWT | Crea character (Auth al primer login, o frontend para nuevas clases) |
+| `POST` | `/api/player/characters` | Internal/JWT | Crea character (Auth al primer login, o frontend para más) |
 | `GET` | `/api/player/characters` | JWT | Lista todos los characters |
 | `GET` | `/api/player/characters/:id` | JWT | Obtiene character por UUID |
 | `GET` | `/api/player/characters/by-user/:userId` | JWT | Obtiene **todos** los characters del usuario (array) |
-| `GET` | `/api/player/characters/by-user/:userId/class/:className` | JWT | Obtiene character específico por clase |
+| `GET` | `/api/player/characters/by-user/:userId/class/:className` | JWT | Filtra characters del usuario por clase (array) |
 | `PATCH` | `/api/player/characters/:id` | JWT | Actualiza stats/inventario |
 | `DELETE` | `/api/player/characters/:id` | JWT | Elimina un character |
 | `GET` | `/api/player/health` | — | Health check |
@@ -222,8 +222,8 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ### `POST /api/player/characters`
 
 > Llamado por Auth al primer login (crea fighter por defecto).
-> También puede ser llamado por el **frontend** para crear characters de otras clases.
-> Un usuario puede tener **hasta 5 characters** (uno por clase).
+> También puede ser llamado por el **frontend** para crear characters adicionales.
+> Un usuario puede tener **múltiples characters** de cualquier clase, sin límite.
 
 **Request Body:**
 ```json
@@ -235,7 +235,6 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ```
 
 > `className` es **opcional** (default: `"fighter"`). Valores posibles: `fighter`, `mage`, `rogue`, `ranger`, `barbarian`.
-> Si el usuario ya tiene un character de esa clase → **409 Conflict**.
 
 **Response (201 Created):**
 ```json
@@ -256,7 +255,7 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 ### `GET /api/player/characters/by-user/:userId` ⭐
 
 > Este es el endpoint más importante para el **frontend** y el **game engine**.
-> Retorna un **array** de characters (puede tener entre 0 y 5 elements).
+> Retorna un **array** de characters (sin límite de cantidad).
 
 **Response (200 OK):**
 ```json
@@ -299,28 +298,30 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
 ### `GET /api/player/characters/by-user/:userId/class/:className`
 
-> Obtiene un character específico por clase. Útil para el game engine cuando
-> el jugador elige con qué clase jugar.
+> Filtra los characters de un usuario por clase. Retorna un **array**
+> (un usuario puede tener múltiples characters de la misma clase).
 
 **Response (200 OK):**
 ```json
-{
-  "id": "f7g8h9i0-...",
-  "userId": "a1b2c3d4-...",
-  "name": "jmondon",
-  "className": "fighter",
-  "str": 7, "dex": 5, "int": 4, "con": 7,
-  "melee": 2, "ranged": 0, "magic": 0,
-  "maxHP": 29, "currentHP": 29, "magicPoints": 10,
-  "talents": [], "inventory": [], "spells": [],
-  "createdAt": "2026-02-16T10:00:00.000Z",
-  "updatedAt": "2026-02-16T10:00:00.000Z"
-}
+[
+  {
+    "id": "f7g8h9i0-...",
+    "userId": "a1b2c3d4-...",
+    "name": "jmondon",
+    "className": "fighter",
+    "str": 7, "dex": 5, "int": 4, "con": 7,
+    "melee": 2, "ranged": 0, "magic": 0,
+    "maxHP": 29, "currentHP": 29, "magicPoints": 10,
+    "talents": [], "inventory": [], "spells": [],
+    "createdAt": "2026-02-16T10:00:00.000Z",
+    "updatedAt": "2026-02-16T10:00:00.000Z"
+  }
+]
 ```
 
-**Si no tiene character de esa clase → Response (200 OK):**
+**Si no tiene characters de esa clase → Response (200 OK):**
 ```json
-null
+[]
 ```
 
 ### `PATCH /api/player/characters/:id` ⭐
@@ -548,7 +549,7 @@ const { account, characters } = await getFullProfile(user.id);
 console.log(`Nombre: ${account.profileData.displayName}`);
 console.log(`Nivel 42: ${account.profileData.cursusLevel}`);
 console.log(`Coalición: ${account.profileData.coalition ?? "Sin coalición"}`);
-console.log(`Characters (${characters.length}/5):`);
+console.log(`Characters (${characters.length}):`);
 
 for (const character of characters) {
   console.log(`  ${character.className}: HP ${character.currentHP}/${character.maxHP}`);
@@ -926,7 +927,6 @@ await onGameEnd(
 | **401 Unauthorized** | Token inválido | Token manipulado o corrupto | Limpiar `localStorage` y re-autenticar |
 | **404 Not Found** | Character no encontrado | `GET /characters/:id` con UUID inválido | Verificar el UUID |
 | **200 + `[]`** | Usuario sin characters | `GET /characters/by-user/:userId` | Ningún character fue creado; reintentar login o crear manualmente |
-| **409 Conflict** | Character duplicado | `POST /characters` con userId + className que ya existe | Ya tiene un character de esa clase; ignorar |
 | **500 Internal** | Accounts Service caído | Auth no pudo contactar a Accounts |  Revisar logs del container `users` |
 | **503 Service Unavailable** | Player Service caído | Auth no pudo contactar a Player | El account se crea bien; el character se crea en el siguiente login |
 
@@ -1077,7 +1077,7 @@ await apiFetch("/player/characters", {
 // El fighter sigue existiendo con su propio progreso.
 ```
 
-> Cada usuario puede tener hasta **5 characters** (uno por clase: fighter, mage, rogue, ranger, barbarian). Los stats y progreso de cada character son independientes.
+> Cada usuario puede crear **múltiples characters** de cualquier clase. Los stats y progreso de cada character son completamente independientes.
 
 ### ❓ ¿Qué IDs uso para `talents`, `inventory` y `spells`?
 

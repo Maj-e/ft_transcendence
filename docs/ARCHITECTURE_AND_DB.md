@@ -187,7 +187,7 @@ sequenceDiagram
 1. **Auth es stateless**: No tiene base de datos propia. Solo orquesta.
 2. **La creación del Character es tolerante a fallos**: Si el Player Service no responde, el Account de todas formas se crea. El character se puede crear después manualmente.
 3. **El JWT contiene solo datos mínimos**: `{sub, login, role}`. Los datos completos se obtienen de los servicios.
-4. **Multi-character**: Al primer login se crea un fighter por defecto. El usuario puede crear characters adicionales (uno por clase, hasta 5) desde el frontend.
+4. **Multi-character**: Al primer login se crea un fighter por defecto. El usuario puede crear characters adicionales de cualquier clase sin límite.
 
 ---
 
@@ -229,10 +229,10 @@ erDiagram
         timestamptz updated_at "Auto-generado"
     }
 
-    user_accounts ||--o{ characters : "1:N relación lógica (user_id + className UNIQUE)"
+    user_accounts ||--o{ characters : "1:N relación lógica (user_id)"
 ```
 
-> **⚠️ Nota importante**: La relación entre `user_accounts` y `characters` es **lógica, no una Foreign Key real**. Al estar en bases de datos separadas, la integridad referencial se mantiene a nivel de aplicación (el Auth Service es el orquestador). Cada usuario puede tener **hasta 5 characters** (uno por clase: fighter, mage, rogue, ranger, barbarian). La unicidad se garantiza con un constraint compuesto `UNIQUE(user_id, class_name)`.
+> **⚠️ Nota importante**: La relación entre `user_accounts` y `characters` es **lógica, no una Foreign Key real**. Al estar en bases de datos separadas, la integridad referencial se mantiene a nivel de aplicación (el Auth Service es el orquestador). Cada usuario puede tener **múltiples characters** de cualquier clase, sin límite.
 
 ---
 
@@ -489,7 +489,7 @@ Timeout: 5000ms
 }
 ```
 
-> Un usuario puede tener **hasta 5 characters** (uno por clase). Si intenta crear un segundo fighter, recibe `409 Conflict`.
+> Un usuario puede tener **múltiples characters** de cualquier clase. Si intenta crear uno, simplemente se crea un character nuevo.
 
 **Respuesta:**
 ```json
@@ -625,7 +625,6 @@ docker compose down -v   # Elimina volúmenes — BORRA TODOS LOS DATOS
 | **JSONB para `talents`, `inventory`, `spells`** | El Game Designer puede añadir nuevos items sin schema migration |
 | **UUID como PK** | Evita colisiones en entornos distribuidos; no expone información secuencial |
 | **`userId` como referencia lógica** (no FK) | DBs separadas no soportan FK cross-database |
-| **`UNIQUE(userId, className)`** | Permite múltiples characters por usuario, pero máximo uno por clase |
 | **`fetch` nativo vs Axios** | Menos dependencias; Node 18+ lo incluye nativamente |
 | **Timeout de 5s con AbortController** | Evita que el login se bloquee indefinidamente |
 | **Player call non-fatal** | Prioriza la creación del Account; el character se puede crear después |
