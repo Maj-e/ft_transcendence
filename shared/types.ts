@@ -1,26 +1,8 @@
 // ══════════════════════════════════════════════════════════════════════════════
-// AUTH TYPES
+// SHARED TYPES (Accounts + Player microservices architecture)
 // ══════════════════════════════════════════════════════════════════════════════
 
-/**
- * Datos del usuario de 42 relevantes para el RPG
- * Extraídos de /v2/me de la API de 42
- */
-export interface FtUserData {
-  id: number;                    // ID único en la Intra
-  login: string;                 // Login de 42 (ej: "jdoe")
-  email: string;                 // Email de 42
-  firstName: string;             // Nombre
-  lastName: string;              // Apellido
-  displayName: string;           // Nombre mostrado (usual_full_name)
-  imageUrl: string | null;       // URL del avatar
-  poolYear: string | null;       // Año de piscina (ej: "2023")
-  poolMonth: string | null;      // Mes de piscina (ej: "july")
-  wallet: number;                // Wallet de la Intra
-  correctionPoints: number;      // Puntos de corrección
-  cursusLevel: number;           // Nivel del cursus principal
-  isStaff: boolean;              // Si es staff de 42
-}
+// ── Roles ───────────────────────────────────────────────────────────────────
 
 /**
  * Stats del RPG derivados de los datos de 42
@@ -63,49 +45,105 @@ export enum UserRole {
   GUEST = 'GUEST',
 }
 
-/**
- * Payload del JWT interno
- */
-export interface JwtPayload {
-  sub: string;          // ID del usuario (UUID interno)
-  login: string;        // Login de 42
-  role: UserRole;
-  iat?: number;         // Issued at (automático)
-  exp?: number;         // Expiration (automático)
+// ── Account (Accounts Service) ──────────────────────────────────────────────
+
+export interface ProfileData {
+  firstName: string;
+  lastName: string;
+  displayName: string;
+  poolYear: string | null;
+  poolMonth: string | null;
+  wallet: number;
+  correctionPoints: number;
+  cursusLevel: number;
+  isStaff: boolean;
+  coalition: string | null;
+  approvedProjects: Array<{
+    id: number;
+    name: string;
+    slug: string;
+    finalMark: number | null;
+  }>;
+  projectScores: Record<string, number>;
 }
 
-/**
- * Respuesta del endpoint /auth/callback
- */
+export interface AccountUser {
+  id: string;
+  ftId: number;
+  login: string;
+  email: string;
+  imageUrl: string | null;
+  profileData: ProfileData;
+  createdAt: string;
+  updatedAt: string;
+  lastLoginAt: string | null;
+}
+
+// ── Character (Player Service) ──────────────────────────────────────────────
+
+export enum CharacterClass {
+  FIGHTER = 'fighter',
+  MAGE = 'mage',
+  ROGUE = 'rogue',
+  RANGER = 'ranger',
+  BARBARIAN = 'barbarian',
+}
+
+export interface Character {
+  id: string;
+  userId: string;
+  name: string;
+  className: CharacterClass;
+  level: number;
+  experience: number;
+  str: number;
+  dex: number;
+  int: number;
+  con: number;
+  melee: number;
+  ranged: number;
+  magic: number;
+  maxHP: number;
+  currentHP: number;
+  magicPoints: number;
+  talents: unknown[];
+  inventory: unknown[];
+  spells: unknown[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ── JWT ─────────────────────────────────────────────────────────────────────
+
+export interface JwtPayload {
+  sub: string;
+  login: string;
+  role: UserRole;
+  iat?: number;
+  exp?: number;
+}
+
+// ── API Responses ───────────────────────────────────────────────────────────
+
+export interface UserPublic {
+  id: string;
+  login: string;
+  email: string;
+  imageUrl: string | null;
+}
+
 export interface AuthResponse {
   accessToken: string;
   user: UserPublic;
 }
 
-/**
- * Datos públicos del usuario (sin info sensible)
- */
-export interface UserPublic {
-  id: string;
-  login: string;
-  displayName: string;
-  imageUrl: string | null;
-  role: UserRole;
-  rpgStats: RpgStats;
-  ftData: FtUserData;
-}
-
-/**
- * Estado de la sesión actual
- */
 export interface SessionStatus {
   authenticated: boolean;
   user: UserPublic | null;
 }
 
-/**
- * Error de autenticación
- */
+// ── Errors ──────────────────────────────────────────────────────────────────
+
 export interface AuthError {
   code: AuthErrorCode;
   message: string;

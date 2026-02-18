@@ -69,16 +69,13 @@ export class AuthController {
       // 2. Obtener datos del usuario de 42
       const ftUserRaw = await this.authService.fetchUserFromFt(tokenData.access_token);
 
-      // 3. Transformar datos a nuestro formato
-      const ftUserData = this.authService.transformFtUser(ftUserRaw);
+      // 3. Orchestrate: Accounts findOrCreate + Player createCharacter (si nuevo)
+      const user = await this.authService.findOrCreateUser(ftUserRaw, tokenData.access_token);
 
-      // 4. Crear o actualizar usuario en nuestra BD
-      const user = await this.authService.findOrCreateUser(ftUserData);
-
-      // 5. Generar JWT interno
+      // 4. Generar JWT interno
       const accessToken = this.authService.generateJwt(user);
 
-      // 6. Redirigir al frontend con el token
+      // 5. Redirigir al frontend con el token
       // Opción A: Query param (menos seguro, pero simple para desarrollo)
       const redirectUrl = new URL("/auth/success", authConfig.frontendUrl);
       redirectUrl.searchParams.set("token", accessToken);
@@ -117,7 +114,6 @@ export class AuthController {
   @Get("me")
   @UseGuards(JwtAuthGuard)
   async getMe(@Req() req: Request): Promise<SessionStatus> {
-    // El usuario viene del JwtStrategy después de validar el token
     const user = (req as any).user;
     
     if (!user) {
@@ -129,7 +125,12 @@ export class AuthController {
 
     return {
       authenticated: true,
-      user: this.authService.toPublicUser(user),
+      user: {
+        id: user.id,
+        login: user.login,
+        email: user.email ?? null,
+        imageUrl: user.imageUrl ?? null,
+      },
     };
   }
 
@@ -158,11 +159,20 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   async refresh(@Req() req: Request): Promise<AuthResponse> {
     const user = (req as any).user;
-    const newToken = this.authService.generateJwt(user);
+    // Reconstruct an AuthenticatedUser-like object from the Account data
+    const authUser = {
+      accountId: user.id,
+      login: user.login,
+      email: user.email ?? null,
+      imageUrl: user.imageUrl ?? null,
+      isStaff: user.profileData?.isStaff ?? false,
+      isNew: false,
+    };
+    const newToken = this.authService.generateJwt(authUser);
     
     return {
       accessToken: newToken,
-      user: this.authService.toPublicUser(user),
+      user: this.authService.toPublicUser(authUser),
     };
   }
 

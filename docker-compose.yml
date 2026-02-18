@@ -71,12 +71,105 @@ services:
       - JWT_SECRET=${JWT_SECRET}
       - JWT_EXPIRATION=7d
       - FRONTEND_URL=${FRONTEND_URL:-https://localhost:8443}
-      - USERS_SERVICE_URL=http://users:3000
+      - ACCOUNTS_SERVICE_URL=http://users:3000
+      - PLAYER_SERVICE_URL=http://player:3000
     networks:
       - backend-net
       - service-net
     depends_on:
       - gateway
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # ACCOUNTS (Identidad & Datos 42)
+  # ══════════════════════════════════════════════════════════════════════════
+
+  postgres-accounts:
+    image: postgres:16-alpine
+    container_name: postgres-accounts
+    environment:
+      - POSTGRES_USER=${ACCOUNTS_DB_USER:-accounts}
+      - POSTGRES_PASSWORD=${ACCOUNTS_DB_PASSWORD:-accounts_secret}
+      - POSTGRES_DB=${ACCOUNTS_DB_NAME:-accounts_db}
+    volumes:
+      - accounts-db-data:/var/lib/postgresql/data
+    networks:
+      - service-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ACCOUNTS_DB_USER:-accounts} -d ${ACCOUNTS_DB_NAME:-accounts_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  users:
+    build:
+      context: ./backend/services/users
+      dockerfile: Dockerfile.dev
+    container_name: users
+    volumes:
+      - ./backend/services/users:/app
+      - ./shared:/app/shared
+      - /app/node_modules
+    environment:
+      - PORT=3000
+      - DB_HOST=postgres-accounts
+      - DB_PORT=5432
+      - DB_USER=${ACCOUNTS_DB_USER:-accounts}
+      - DB_PASSWORD=${ACCOUNTS_DB_PASSWORD:-accounts_secret}
+      - DB_NAME=${ACCOUNTS_DB_NAME:-accounts_db}
+      - DB_SYNC=true
+      - DB_LOGGING=false
+    networks:
+      - backend-net
+      - service-net
+    depends_on:
+      postgres-accounts:
+        condition: service_healthy
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # PLAYER (Lógica de Juego / RPG)
+  # ══════════════════════════════════════════════════════════════════════════
+
+  postgres-player:
+    image: postgres:16-alpine
+    container_name: postgres-player
+    environment:
+      - POSTGRES_USER=${PLAYER_DB_USER:-player}
+      - POSTGRES_PASSWORD=${PLAYER_DB_PASSWORD:-player_secret}
+      - POSTGRES_DB=${PLAYER_DB_NAME:-player_db}
+    volumes:
+      - player-db-data:/var/lib/postgresql/data
+    networks:
+      - service-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PLAYER_DB_USER:-player} -d ${PLAYER_DB_NAME:-player_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  player:
+    build:
+      context: ./backend/services/player
+      dockerfile: Dockerfile.dev
+    container_name: player
+    volumes:
+      - ./backend/services/player:/app
+      - ./shared:/app/shared
+      - /app/node_modules
+    environment:
+      - PORT=3000
+      - DB_HOST=postgres-player
+      - DB_PORT=5432
+      - DB_USER=${PLAYER_DB_USER:-player}
+      - DB_PASSWORD=${PLAYER_DB_PASSWORD:-player_secret}
+      - DB_NAME=${PLAYER_DB_NAME:-player_db}
+      - DB_SYNC=true
+      - DB_LOGGING=false
+    networks:
+      - backend-net
+      - service-net
+    depends_on:
+      postgres-player:
+        condition: service_healthy
 
   prueba:
     build:
@@ -88,6 +181,12 @@ services:
       - /app/node_modules
     networks:
       - service-net
+
+volumes:
+  accounts-db-data:
+    name: accounts-db-data
+  player-db-data:
+    name: player-db-data
 
   game:
     build:
