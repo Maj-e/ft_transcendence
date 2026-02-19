@@ -19,8 +19,8 @@ export default function HeroStatsRadar({ stats, width = 220, height = 180 }: Sta
         <RadarChart cx="50%" cy="50%" outerRadius="80%" data={data}>
           <PolarGrid />
           <PolarAngleAxis dataKey="stat" style={{ fontSize: 12 }} />
-          <PolarRadiusAxis angle={30} domain={[0, Math.max(...data.map(d => d.value), 1)]} />
-          <Radar name="Stats" dataKey="value" stroke="#c4a35a" fill="#c4a35a" fillOpacity={0.5} />
+          {/* PolarRadiusAxis removed to hide segments and numbers */}
+          <Radar name="Stats" dataKey="value" stroke="#ffffff" fill="#ffffff" fillOpacity={1} activeDot={false} />
         </RadarChart>
       </ResponsiveContainer>
     </div>
