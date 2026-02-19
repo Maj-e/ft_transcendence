@@ -16,6 +16,7 @@ import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useNavigate } from "react-router-dom";
 
 /* ── Error Boundary — catches 3D / runtime rendering errors ── */
 class CanvasErrorBoundary extends React.Component<
@@ -1230,16 +1231,13 @@ export default function Game() {
         onCreateRoom={() => mpActions.createGame(playerName, selectedClass)}
         onJoinRoom={(roomId) => mpActions.joinGame(roomId, playerName, selectedClass)}
         onStartGame={async () => {
-          /* Start the game on the server */
-          const res = await fetch('/api/game/start', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-          });
-          const data = await res.json();
-          if (!data.success) return;
-          await mpActions.startGame();
+          /* Start the game via the hook (single call, uses buildUrl) */
+          const success = await mpActions.startGame();
+          if (!success) return;
+          const data = mpState.serverState;
+          if (!data) return;
           /* Go directly to playing (initiative animation disabled) */
-          const sp = data.gameState?.players ?? [];
+          const sp = data.players ?? [];
           const fakePlayers: GamePlayer[] = sp.map((p: any) => ({
             id: p.id, name: p.name,
             position: p.position ?? { x: 0, y: 0 },

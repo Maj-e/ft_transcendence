@@ -171,18 +171,6 @@ services:
       postgres-player:
         condition: service_healthy
 
-  prueba:
-    build:
-      context: ./backend/services/prueba
-      dockerfile: Dockerfile.dev
-    container_name: prueba
-    volumes:
-      - ./backend/services/prueba:/app
-      - /app/node_modules
-    networks:
-      - service-net
-
-
   game:
     build:
       context: ./backend/game-service
