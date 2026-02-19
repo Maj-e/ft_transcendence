@@ -76,10 +76,6 @@ class   TurnManager {
         const moveCount = player.moveCount || 0;
         if (moveCount >= 2) {
             return { success: false, message: "Already used all movement actions this turn" };
-        // 2 actions per turn: allow up to 2 moves if no attack
-        const moveCount = player.moveCount || 0;
-        if (moveCount >= 2) {
-            return { success: false, message: "Already used all movement actions this turn" };
         }
         
         // Validate map limits
@@ -93,7 +89,6 @@ class   TurnManager {
         }
         
         // Check movement range (Manhattan distance — orthogonal movement)
-        // Check movement range (Manhattan distance — orthogonal movement)
         const distance = getManhattanDistance(player.position, targetPosition);
         if (distance > player.movement) {
             return { 
@@ -105,7 +100,6 @@ class   TurnManager {
         // Execute the move
         player.position = targetPosition;
         player.moveCount = (player.moveCount || 0) + 1;
-        player.moveCount = (player.moveCount || 0) + 1;
         player.hasMoved = true;
         
         return { success: true, message: "Move executed", position: targetPosition };
@@ -113,7 +107,6 @@ class   TurnManager {
 
     //  Initiative system. Rolls a D20 for each character and adds the Initiative stat
     //  The characters will be added to the character queue from highest to lowest
-    //  Returns { players: sorted, rolls: [{id, name, roll, modifier, total}] }
     //  Returns { players: sorted, rolls: [{id, name, roll, modifier, total}] }
     rollInitiative(players) {
         //  Create a map with a character and their initiative

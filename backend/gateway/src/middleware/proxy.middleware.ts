@@ -1,87 +1,70 @@
+import { Injectable, NestMiddleware } from '@nestjs/common';
 import { Request, Response, NextFunction } from 'express';
-import { createProxyMiddleware as createHttpProxyMiddleware, Options, RequestHandler } from 'http-proxy-middleware';
+import { createProxyMiddleware as createHttpProxyMiddleware, Options } from 'http-proxy-middleware';
 import { RegistryService } from '../services/registry.service';
 import { MonitorService } from '../services/monitor.service';
 
 /**
- * Factory function that creates a proxy middleware class with injected services.
- * Returns a class that NestJS can use as middleware.
+ * Proxy middleware for routing requests to microservices
  */
-export function createProxyMiddleware(
-  registryService: RegistryService,
-  monitorService: MonitorService,
-) {
-  console.log('[ProxyMiddleware] Creating with services:', {
-    hasRegistryService: !!registryService,
-    hasMonitorService: !!monitorService,
-  });
+@Injectable()
+export class ProxyMiddleware implements NestMiddleware {
+  private proxy: any = createHttpProxyMiddleware;
 
-  // Return a class that NestJS can instantiate
-  return class ProxyMiddlewareClass {
-    use(req: Request, res: Response, next: NextFunction) {
-      const pathname = req.path;
-      const method = req.method;
+  constructor(
+    private readonly registryService: RegistryService,
+    private readonly monitorService: MonitorService,
+  ) {}
 
-      // Try to match a service
-      const service = registryService.matchService(pathname);
+  use(req: Request, res: Response, next: NextFunction) {
+    const pathname = req.path;
+    const method = req.method;
 
-      if (!service) {
-        // No service matched, let NestJS handle it (404)
-        return next();
-      }
+    console.log('[proxy] incoming request:', { method, path: pathname });
 
-      // Log to monitor (except monitor requests to avoid loops)
-      if (!pathname.startsWith('/api/monitor')) {
-        void monitorService.sendEvent({
-          type: 'audit',
-          source: 'gateway',
-          message: 'Proxy request',
-          payload: {
-            method,
-            path: pathname,
-            service: service.key,
-          },
-        });
-      }
+    // Try to match a service
+    const service = this.registryService.matchService(pathname);
 
-      // Create proxy options
-      const proxyOptions: Options = {
-        target: service.target,
-        changeOrigin: true,
-        pathRewrite: (path) => {
-          // Remove the basePath prefix
-          if (path.startsWith(service.basePath)) {
-            const suffix = path.slice(service.basePath.length);
-            return suffix === '' ? '/' : suffix;
-          }
-          return path;
-        },
-        // WebSocket support
-        ws: true,
-        // Log proxy events
-        on: {
-          proxyReq: (proxyReq, reqProxy) => {
-            console.log('[gateway] proxying:', {
-              method: reqProxy.method,
-              path: (reqProxy as Request).path,
-              target: service.target,
-            });
-          },
-          error: (err, reqProxy, resProxy) => {
-            console.error('[gateway] proxy error:', err.message);
-            if (resProxy && typeof (resProxy as Response).status === 'function' && !(resProxy as Response).headersSent) {
-              (resProxy as Response).status(502).json({
-                status: 'bad_gateway',
-                error: 'Service unavailable',
-              });
-            }
-          },
-        },
-      };
-
-      // Create and execute the proxy
-      const proxy: RequestHandler = createHttpProxyMiddleware(proxyOptions);
-      proxy(req, res, next);
+    if (!service) {
+      console.log('[proxy] no service matched for path:', pathname);
+      return next();
     }
-  };
+
+    console.log('[proxy] matched service:', { key: service.key, target: service.target });
+
+    // Log to monitor
+    if (!pathname.startsWith('/api/monitor')) {
+      void this.monitorService.sendEvent({
+        type: 'audit',
+        source: 'gateway',
+        message: 'Proxy request',
+        payload: { method, path: pathname, service: service.key },
+      });
+    }
+
+    // Create proxy options
+    const proxyOptions: Options = {
+      target: service.target,
+      changeOrigin: true,
+      timeout: 30000,
+      proxyTimeout: 30000,
+      pathRewrite: (path) => {
+        if (path.startsWith(service.basePath)) {
+          const suffix = path.slice(service.basePath.length);
+          return suffix === '' ? '/' : suffix;
+        }
+        return path;
+      },
+      ws: true,
+      on: {
+        error: (err: any) => {
+          console.error('[gateway] proxy error:', err.message);
+        },
+      },
+    };
+
+    // Execute proxy
+    const proxyHandler = createHttpProxyMiddleware(proxyOptions);
+    return proxyHandler(req, res, next);
+  }
 }

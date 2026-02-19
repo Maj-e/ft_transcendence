@@ -55,6 +55,13 @@ export interface MultiplayerActions {
 
 const POLL_INTERVAL_MS = 1500;
 
+/**
+ * TEMP(no-auth): Generate a stable anonymous user ID per browser tab.
+ * This is sent as X-User-Id header until the real auth system is integrated.
+ * TODO(auth): Remove this and use the real auth token/userId instead.
+ */
+const TEMP_USER_ID = `anon-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
 /* ──────────────────────────────────────────────
  * Hook
  * ────────────────────────────────────────────── */
@@ -141,7 +148,10 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
     try {
       const res = await fetch(buildUrl('/api/game/join'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
+        },
         body: JSON.stringify({ name, classType }),
       });
       if (!res.ok) throw new Error(`Join failed: ${res.status}`);
@@ -195,7 +205,10 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
     try {
       const res = await fetch(buildUrl('/api/game/action'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
+        },
         body: JSON.stringify({ playerId: cur.playerId, action }),
       });
       if (!res.ok) throw new Error(`Action failed: ${res.status}`);

@@ -9,12 +9,19 @@ import { GameService } from './game.service';
 export class GameController {
   constructor(private readonly game: GameService) {}
 
-  private extractUserId(headers: any): string {
-    const userId = headers['x-user-id'] || headers['authorization']?.split(' ')[1];
-    if (!userId) {
-      throw new BadRequestException('User ID is required in headers (X-User-Id)');
-    }
-    return userId;
+  // TODO(auth): Restore when login system is integrated
+  // private extractUserId(headers: any): string {
+  //   const userId = headers['x-user-id'] || headers['authorization']?.split(' ')[1];
+  //   if (!userId) {
+  //     throw new BadRequestException('User ID is required in headers (X-User-Id)');
+  //   }
+  //   return userId;
+  // }
+
+  /** TEMP(no-auth): Generate a temporary userId from headers or fallback to a random one.
+   *  Remove this method and uncomment extractUserId above when auth is ready. */
+  private getTempUserId(headers: any): string {
+    return headers['x-user-id'] || headers['authorization']?.split(' ')[1] || `anon-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   }
 
   @Post('create')
@@ -27,12 +34,12 @@ export class GameController {
   @Get('state')
   getState() {
     return this.game.getState();
-    return this.game.getState();
   }
 
   @Post('join')
   join(@Body() body: { name: string; classType: string }, @Headers() headers: any) {
-    const userId = this.extractUserId(headers);
+    // TODO(auth): Replace getTempUserId with extractUserId when login is integrated
+    const userId = this.getTempUserId(headers);
     const { name, classType } = body;
     return this.game.joinGame(userId, name, classType);
   }
@@ -42,15 +49,11 @@ export class GameController {
     return this.game.startGame();
   }
 
-  @Post('start')
-  start() {
-    return this.game.startGame();
-  }
-
   @Post('action')
-  performAction(@Body() body: { playerId: string; action: any }, @Headers() headers: any) {
-    const userId = this.extractUserId(headers);
-    const result = this.game.performAction(userId, body.action);
+  performAction(@Body() body: { playerId: number; action: any }, @Headers() headers: any) {
+    // TODO(auth): Replace getTempUserId with extractUserId when login is integrated
+    const _userId = this.getTempUserId(headers);
+    const result = this.game.performAction(body.playerId, body.action);
 
     //  Return result directly with game state embedded
     return {
@@ -80,7 +83,8 @@ export class GameController {
 
   @Post(':gameId/action')
   performGameAction(@Param('gameId') gameId: string, @Body() body: { playerId: string; action: any }, @Headers() headers: any) {
-    const userId = this.extractUserId(headers);
+    // TODO(auth): Replace getTempUserId with extractUserId when login is integrated
+    const userId = this.getTempUserId(headers);
     
     const gameState = this.game.getGameState(gameId);
     if (!gameState) {

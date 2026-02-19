@@ -32,6 +32,11 @@ export class RegistryService {
       {
         key: 'player',
         basePath: '/api/player',
+        target: env.PLAYER_SERVICE_URL ?? 'http://player:3000',
+      },
+      {
+        key: 'game',
+        basePath: '/api/game',
         target: env.GAME_SERVICE_URL ?? 'http://game:3000',
       },
       {

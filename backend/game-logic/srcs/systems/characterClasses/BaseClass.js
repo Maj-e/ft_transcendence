@@ -36,7 +36,7 @@ export default class BaseClass {
 		this.magic = 0;	//	Magic use modifier
 		
 		//	Mechanics stats
-		this.currentHP = this.maxHP;
+		this._currentHP = this.maxHP;
 		this.magicPoints = this.baseMagicPoints;	// Magic Points
 		this.hasMoved = false;	// Indicates if the character has moved during their turn
 		this.hasCommitted = false;	// Indicates if the character has used their main action (attack/spell)
@@ -81,11 +81,11 @@ export default class BaseClass {
 	}
 
 	get currentHP() {
-		return this.currentHP;
+		return this._currentHP;
 	}
 
 	set currentHP(value) {
-		this.currentHP = value;
+		this._currentHP = value;
 	}
 
 	get	meleeAttack() {

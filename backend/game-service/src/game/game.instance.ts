@@ -24,8 +24,7 @@ export class GameInstance {
         });
 
         this.turnManager = new TurnManager(characters, map);
-        const initiativeResult = this.turnManager.rollInitiative(this.turnManager.players);
-        this.turnManager.players = initiativeResult.players;
+        this.turnManager.rollInitiative(this.turnManager.players);
     }
 
     performAction(playerId: string, action: any) {
