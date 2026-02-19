@@ -3,6 +3,7 @@
   background: #000;
   color: #fff;
   font-family: "Courier New", Courier, monospace;
+  padding-top: 64px; /* leave space for navbar */
 }
 
 .heroes-main {

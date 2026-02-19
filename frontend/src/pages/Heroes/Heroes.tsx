@@ -1,30 +1,28 @@
 import "./Heroes.css";
+import { useEffect, useState } from "react";
+// import heroes from './heroes.json'
 import Navbar from "../../components/Navbar/Navbar";
-import HeroModule from "./HeroModule";
-import StatisticsModule from "./StatisticsModule";
-import AbilitiesModule from "./AbilitiesModule";
-import InventoryModule from "./InventoryModule";
-import { useState } from "react";
+import HeroCard from "./HeroCard";
+
 
 export default function Heroes() {
-  const [selectedClass, setSelectedClass] = useState<string | undefined>(undefined);
+  const [heroes, setHeroes] = useState<any[]>([]);
+  useEffect(() => {
+    fetch('/src/pages/Heroes/heroes.json')
+      .then(res => res.json())
+      .then(setHeroes)
+      .catch(() => setHeroes([]));
+  }, []);
+
   return (
     <div className="heroes-container">
       <Navbar />
-      <main className="heroes-main">
-        <div className="heroes-layout">
-          <div className="heroes-left">
-            <HeroModule onSelect={(ct) => setSelectedClass(ct)} />
-          </div>
-          <div className="heroes-right">
-            <section className="heroes-details">
-              <StatisticsModule classType={selectedClass} />
-              <AbilitiesModule classType={selectedClass} />
-              <InventoryModule classType={selectedClass} />
-            </section>
-          </div>
-        </div>
-      </main>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, marginTop: 32, justifyContent: 'center' }}>
+        {heroes.length === 0 && <div style={{ color: '#999' }}>No heroes found.</div>}
+        {heroes.map((hero: any) => (
+          <HeroCard key={hero.id} hero={hero} />
+        ))}
+      </div>
     </div>
   );
 }

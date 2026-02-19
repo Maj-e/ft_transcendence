@@ -14,11 +14,11 @@ export default function HeroCard({ hero }: { hero: Hero }) {
       <div style={{ fontWeight: 700, fontSize: 20, marginBottom: 4 }}>{hero.name}</div>
       <div style={{ color: "#c4a35a", fontSize: 14, marginBottom: 8 }}>{hero.class}</div>
       <div style={{ marginTop: 8 }}>
-        <strong>Stats :</strong>
+        <strong>Stats:</strong>
         <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
           {Object.entries(hero.stats).map(([key, value]) => (
             <li key={key} style={{ fontSize: 13 }}>
-              <span style={{ textTransform: "capitalize" }}>{key}</span> : {value}
+              <span style={{ textTransform: "capitalize" }}>{key}</span>: {value}
             </li>
           ))}
         </ul>
