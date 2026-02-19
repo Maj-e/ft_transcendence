@@ -25,18 +25,10 @@ class   TurnManager {
         this.players.push(player);
     }
 
-
     //  Returns current active player
     get activePlayer() {
         return this.players[this.currentIndex];
     }
-
-
-    //  Checks if it's the player's turn
-    isPlayerTurn(playerId) {
-        return this.activePlayer.id === playerId;
-    }
-
 
 	// Generates a random initial position for a new player
     generateRandomPosition() {
@@ -50,7 +42,6 @@ class   TurnManager {
         }
     }
 
-
 	// checks if there's a player in a cell
 	isEmptyCell(position) {
 		return !this.players.some(player =>
@@ -58,11 +49,10 @@ class   TurnManager {
 		);
 	}
 
-
 	// Checks if there's a player with the name passed as a parameter    
     isValidName(name) {
     return !this.players.some(p => p.name === name);
-}
+    }
 
     // Validates map limits
     isValidPosition(position) {
@@ -86,6 +76,10 @@ class   TurnManager {
         const moveCount = player.moveCount || 0;
         if (moveCount >= 2) {
             return { success: false, message: "Already used all movement actions this turn" };
+        // 2 actions per turn: allow up to 2 moves if no attack
+        const moveCount = player.moveCount || 0;
+        if (moveCount >= 2) {
+            return { success: false, message: "Already used all movement actions this turn" };
         }
         
         // Validate map limits
@@ -99,6 +93,7 @@ class   TurnManager {
         }
         
         // Check movement range (Manhattan distance — orthogonal movement)
+        // Check movement range (Manhattan distance — orthogonal movement)
         const distance = getManhattanDistance(player.position, targetPosition);
         if (distance > player.movement) {
             return { 
@@ -110,6 +105,7 @@ class   TurnManager {
         // Execute the move
         player.position = targetPosition;
         player.moveCount = (player.moveCount || 0) + 1;
+        player.moveCount = (player.moveCount || 0) + 1;
         player.hasMoved = true;
         
         return { success: true, message: "Move executed", position: targetPosition };
@@ -117,6 +113,7 @@ class   TurnManager {
 
     //  Initiative system. Rolls a D20 for each character and adds the Initiative stat
     //  The characters will be added to the character queue from highest to lowest
+    //  Returns { players: sorted, rolls: [{id, name, roll, modifier, total}] }
     //  Returns { players: sorted, rolls: [{id, name, roll, modifier, total}] }
     rollInitiative(players) {
         //  Create a map with a character and their initiative
@@ -140,8 +137,11 @@ class   TurnManager {
             modifier: item.modifier,
             total: item.total,
         }));
-        // Return the sorted characters
-        return combined.map(item => item.player);
+        // Return both sorted players and roll details
+        return {
+            players: combined.map(item => item.player),
+            rolls: this._lastInitiativeRolls
+        };
     }
 
 
@@ -213,9 +213,10 @@ class   TurnManager {
 
 
     //  Next player's turn
-    nextTurn() {
+    nextTurn() {        
         this.activePlayer.hasMoved = false; //  movement flag reset
         this.activePlayer.hasCommitted = false; //  action flag reset
+        this.activePlayer.moveCount = 0; //  movement count reset
         this.activePlayer.moveCount = 0; //  movement count reset
         
         // Skip dead players
@@ -234,6 +235,7 @@ class   TurnManager {
             attempts++;
         } while (this.activePlayer.isDead && attempts < maxAttempts);
         
+        
         // If all players are dead, game over
         if (attempts >= maxAttempts && this.activePlayer.isDead) {
             console.log('Game Over: All players are dead');
@@ -247,9 +249,24 @@ class   TurnManager {
             map: this.map,
             turnNumber: this.turnNumber,
             activePlayerId: this.players.length > 0 ? this.activePlayer.id : null,
+            activePlayer: this.activePlayer ? {
+                id: this.activePlayer.id,
+                name: this.activePlayer.name,
+                className: this.activePlayer.className,
+                position: this.activePlayer.position,
+                maxHP: this.activePlayer.maxHP,
+                currentHP: this.activePlayer.currentHP,
+                movement: this.activePlayer.movement,
+                weapon: this.activePlayer.weapon,
+                str: this.activePlayer.str,
+                dex: this.activePlayer.dex,
+                int: this.activePlayer.int,
+                con: this.activePlayer.con,
+            } : null,
             players: this.players.map(p => ({
                 id: p.id,
                 name: p.name,
+                className: p.className,
                 position: p.position,
                 maxHP: p.maxHP,
                 currentHP: p.currentHP,
@@ -257,6 +274,13 @@ class   TurnManager {
                 weapon: p.weapon,
                 inventory: p.inventory,
                 isDead: p.isDead,
+                hasMoved: p.hasMoved || false,
+                hasCommitted: p.hasCommitted || false,
+                moveCount: p.moveCount || 0,
+                str: p.str,
+                dex: p.dex,
+                int: p.int,
+                con: p.con,
                 hasMoved: p.hasMoved || false,
                 hasCommitted: p.hasCommitted || false,
                 moveCount: p.moveCount || 0,
@@ -272,6 +296,10 @@ class   TurnManager {
         const currentPlayer = this.activePlayer;
         if (currentPlayer.hasCommitted) {
             return { success: false, message: 'Main action already used this turn' };
+        }
+        // If player already moved twice, they've used both actions
+        if ((currentPlayer.moveCount || 0) >= 2) {
+            return { success: false, message: 'No actions remaining (moved twice)' };
         }
         // If player already moved twice, they've used both actions
         if ((currentPlayer.moveCount || 0) >= 2) {

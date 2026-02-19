@@ -39,9 +39,18 @@ export function attack(attacker, defender, type = 'melee') {
 			attackValue = 0;
 	}
 	const roll = rolld20();
-	if (roll == 1) return false;
-	if (roll == 20) return true;
-	return (roll + attackValue >= defender.armorClass);
+	const isCriticalFail = roll === 1;
+	const isCriticalHit = roll === 20;
+	const hit = isCriticalHit || (!isCriticalFail && roll + attackValue >= defender.armorClass);
+
+	return ({
+		hit: hit,
+		roll: roll,
+		attackValue: attackValue,
+		defenderAC: defender.armorClass,
+		isCriticalHit: isCriticalHit,
+		isCriticalFail: isCriticalFail
+	});
 }
 
 /*

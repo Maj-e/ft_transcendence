@@ -1,46 +1,162 @@
 {
-  "fighter_power_strike": {
-    "name": "Power Strike",
-    "class": "fighter",
-    "type": "passive",
-    "effects": {
-      "melee": 2
+  "fighter": [
+    {
+      "id": "ta01",
+      "talentId": "fighter_power_strike",
+      "class": "fighter",
+      "name": "Power Strike",
+      "type": "passive",
+      "cost": 2,
+      "effects": { "melee": 2 },
+      "description": "Increase your melee attack modifier by 2 points."
+    },
+    {
+      "id": "ta02",
+      "talentId": "fighter_defender",
+      "class": "fighter",
+      "name": "Defender",
+      "type": "passive",
+      "cost": 3,
+      "effects": { "armor": 1 },
+      "description": "Increase your Armor Class by 1, making it harder to be hit."
+    },
+    {
+      "id": "ta03",
+      "talentId": "fighter_toughness",
+      "class": "fighter",
+      "name": "Toughness",
+      "type": "passive",
+      "cost": 2,
+      "effects": { "hp": 5 },
+      "description": "Increase your maximum HP by 5 points."
     }
-  },
-
-  "ranger_marksman": {
-    "name": "Marksman",
-    "class": "ranger",
-    "type": "passive",
-    "effects": {
-      "ranged": 2
+  ],
+  "mage": [
+    {
+      "id": "ta04",
+      "talentId": "mage_spell_focus",
+      "class": "mage",
+      "name": "Spell Focus",
+      "type": "passive",
+      "cost": 2,
+      "effects": { "magic": 2 },
+      "description": "Increase your magic attack modifier by 2 points."
+    },
+    {
+      "id": "ta05",
+      "talentId": "mage_mana_boost",
+      "class": "mage",
+      "name": "Mana Boost",
+      "type": "passive",
+      "cost": 3,
+      "effects": { "mana": 3 },
+      "description": "Increase your maximum mana by 3 points."
+    },
+    {
+      "id": "ta06",
+      "talentId": "mage_arcane_resistance",
+      "class": "mage",
+      "name": "Arcane Resistance",
+      "type": "passive",
+      "cost": 2,
+      "effects": { "armor": 1 },
+      "description": "Increase your Armor Class by 1 against magical attacks."
     }
-  },
-
-  "rogue_backstab": {
-    "name": "Backstab",
-    "class": "rogue",
-    "type": "passive",
-    "effects": {
-      "melee": 2
+  ],
+  "rogue": [
+    {
+      "id": "ta07",
+      "talentId": "rogue_backstab",
+      "class": "rogue",
+      "name": "Backstab",
+      "type": "passive",
+      "cost": 2,
+      "effects": { "melee": 2 },
+      "description": "Increase your melee attack modifier by 2 points when attacking from behind."
+    },
+    {
+      "id": "ta08",
+      "talentId": "rogue_evasion",
+      "class": "rogue",
+      "name": "Evasion",
+      "type": "passive",
+      "cost": 3,
+      "effects": { "armor": 1 },
+      "description": "Increase your Armor Class by 1, making it harder to be hit."
+    },
+    {
+      "id": "ta09",
+      "talentId": "rogue_agility",
+      "class": "rogue",
+      "name": "Agility",
+      "type": "passive",
+      "cost": 2,
+      "effects": { "dexterity": 1 },
+      "description": "Increase your Dexterity by 1, improving ranged and melee modifiers."
     }
-  },
-
-  "mage_spell_focus": {
-    "name": "Spell Focus",
-    "class": "mage",
-    "type": "passive",
-    "effects": {
-      "magic": 2
+  ],
+  "ranger": [
+    {
+      "id": "ta10",
+      "talentId": "ranger_marksman",
+      "class": "ranger",
+      "name": "Marksman",
+      "type": "passive",
+      "cost": 2,
+      "effects": { "ranged": 2 },
+      "description": "Increase your ranged attack modifier by 2 points."
+    },
+    {
+      "id": "ta11",
+      "talentId": "ranger_scout",
+      "class": "ranger",
+      "name": "Scout",
+      "type": "passive",
+      "cost": 3,
+      "effects": { "dexterity": 1 },
+      "description": "Increase your Dexterity by 1, improving ranged attacks and evasion."
+    },
+    {
+      "id": "ta12",
+      "talentId": "ranger_hardiness",
+      "class": "ranger",
+      "name": "Hardiness",
+      "type": "passive",
+      "cost": 2,
+      "effects": { "hp": 3 },
+      "description": "Increase your maximum HP by 3 points."
     }
-  },
-
-  "barbarian_rage": {
-    "name": "Rage",
-    "class": "barbarian",
-    "type": "passive",
-    "effects": {
-      "str": 2
+  ],
+  "barbarian": [
+    {
+      "id": "ta13",
+      "talentId": "barbarian_rage",
+      "class": "barbarian",
+      "name": "Rage",
+      "type": "passive",
+      "cost": 2,
+      "effects": { "str": 2 },
+      "description": "Increase your Strength by 2, improving melee attack modifiers."
+    },
+    {
+      "id": "ta14",
+      "talentId": "barbarian_toughness",
+      "class": "barbarian",
+      "name": "Toughness",
+      "type": "passive",
+      "cost": 3,
+      "effects": { "hp": 5 },
+      "description": "Increase your maximum HP by 5 points."
+    },
+    {
+      "id": "ta15",
+      "talentId": "barbarian_resilience",
+      "class": "barbarian",
+      "name": "Resilience",
+      "type": "passive",
+      "cost": 2,
+      "effects": { "armor": 1 },
+      "description": "Increase your Armor Class by 1, making it harder to be hit."
     }
-  }
+  ]
 }

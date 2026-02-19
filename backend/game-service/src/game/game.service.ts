@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { TurnManager, CharacterFactory } from '@game/logic';
 import { map } from '@game/logic';
+import { GameInstance } from './game.instance';
+
 
 @Injectable()
 export class GameService {
@@ -17,8 +19,10 @@ export class GameService {
     timestamp: number;
   }> = [];
   private chatId = 0;
+  private games = new Map<string, GameInstance>();
 
   constructor() {
+    this.gameId = this.generateId();
     this.gameId = this.generateId();
     this.turnManager = new TurnManager([], map);
   }
@@ -43,7 +47,7 @@ export class GameService {
     };
   }
 
-  joinGame(name: string, classType: string) {
+  joinGame(userId: string, name: string, classType: string) {
     if (!this.turnManager.isValidName(name)) {
       return {
         error: 'Name already taken',
@@ -56,6 +60,7 @@ export class GameService {
     const id = this.nextPlayerId++;
     player.id = id;
     player.position = this.turnManager.generateRandomPosition();
+    this.playerClasses[id] = classType;
     this.playerClasses[id] = classType;
     this.turnManager.addPlayer(player);
 
@@ -168,6 +173,30 @@ export class GameService {
     return result;
   }
 
+  // New instance-based methods
+  registerGame(gameId: string, game: GameInstance) {
+    this.games.set(gameId, game);
+  }
+
+  getGame(gameId: string): GameInstance {
+    const game = this.games.get(gameId);
+    if (!game) {
+      throw new Error(`Game ${gameId} not found`);
+    }
+    return game;
+  }
+
+  getGameState(gameId: string) {
+    const game = this.getGame(gameId);
+    return game.state();
+  }
+
+  performGameAction(gameId: string, playerId: string, action: any) {
+    const game = this.getGame(gameId);
+
+    return game.performAction(playerId, action);
+  }
+
   addChatMessage(sender: string, text: string) {
     this.chatMessages.push({
       id: this.chatId++,
@@ -180,5 +209,12 @@ export class GameService {
       this.chatMessages.splice(0, this.chatMessages.length - 100);
     }
     return { success: true, messages: this.chatMessages };
+  }
+  listGames() {
+    return [...this.games.keys()].map(gameId => ({
+      gameId,
+      activePlayerId: this.games.get(gameId)?.activePlayerId,
+      playerCount: this.games.get(gameId)?.players.length || 0,
+    }));
   }
 }

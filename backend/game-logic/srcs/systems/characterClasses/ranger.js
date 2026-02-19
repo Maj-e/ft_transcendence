@@ -4,6 +4,8 @@ export	class Ranger extends BaseClass {
 	constructor(name) {
 		super(name); // Calls baseClass constructor
 
+		this.className = "ranger";
+
 		// Ranger initial stats
 		this.str = 5;
 		this.dex = 7;

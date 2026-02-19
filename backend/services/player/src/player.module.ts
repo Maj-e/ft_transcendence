@@ -1,0 +1,24 @@
+// backend/services/player/src/player.module.ts
+
+import { Module, OnModuleInit } from "@nestjs/common";
+import { TypeOrmModule } from "@nestjs/typeorm";
+import { databaseConfig, validateDatabaseConfig } from "./config/database.config";
+import { CharacterEntity } from "./entities/character.entity";
+import { PlayerController } from "./player.controller";
+import { PlayerService } from "./player.service";
+
+@Module({
+  imports: [
+    TypeOrmModule.forRoot(databaseConfig),
+    TypeOrmModule.forFeature([CharacterEntity]),
+  ],
+  controllers: [PlayerController],
+  providers: [PlayerService],
+  exports: [PlayerService],
+})
+export class PlayerModule implements OnModuleInit {
+  onModuleInit() {
+    validateDatabaseConfig();
+    console.log("[player] Module initialized successfully");
+  }
+}

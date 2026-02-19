@@ -1,0 +1,70 @@
+.navbar{
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  padding: 8px 14px;
+  background: rgba(255,255,255,0.03);
+  backdrop-filter: blur(6px);
+  border-radius: 999px; /* capsule shape */
+  box-shadow: 0 6px 20px rgba(0,0,0,0.55);
+  border: 1px solid rgba(255,255,255,0.06);
+  z-index: 100;
+}
+
+
+.nav-circle{
+  min-width: 48px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.03);
+  border: none; /* remove visible border */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 160ms ease, background 160ms ease, box-shadow 160ms ease, color 160ms ease;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+/* visible label inside the circle */
+.nav-label{
+  color: rgba(255,255,255,0.92);
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.nav-circle:hover{
+  transform: translateY(-4px);
+  background: #fff; /* white hover */
+}
+
+/* label should become black on hover */
+.nav-circle:hover .nav-label{
+  color: #000;
+}
+
+.nav-circle.active{
+  transform: translateY(-4px);
+  background: #fff; /* active highlighted as white */
+  box-shadow: 0 6px 14px rgba(0,0,0,0.6);
+}
+
+.nav-circle.active .nav-label{
+  color: #000; /* label black on active */
+}
+
+/* screen-reader only label */
+.sr-only{ 
+  position: absolute !important; 
+  height: 1px; width: 1px; 
+  overflow: hidden; 
+  clip: rect(1px, 1px, 1px, 1px); 
+  white-space: nowrap; 
+}

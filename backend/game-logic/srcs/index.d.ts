@@ -28,6 +28,8 @@ export class CharacterFactory {
 
 export class BaseClass {
     constructor(name?: string);
+
+    className: string;
     
     // Stats
     str: number;
@@ -42,7 +44,6 @@ export class BaseClass {
     
     // Mechanics stats
     currentHP: number;
-    actionPoints: number;
     magicPoints: number;
     hasMoved: boolean;
     hasCommitted: boolean;
@@ -80,7 +81,7 @@ export class BaseClass {
     // Methods
     addTalent(talentId: any): void;
     addBuff(buffId: any, duration: number): void;
-    addSpell(id: any): void;
+    addSpell(spellId: any): void;
     takeDamage(amount: number): void;
     heal(amount: number): void;
     equipWeapon(weaponId: string): { success: boolean; message: string; weapon?: any };
@@ -103,6 +104,11 @@ export class Ranger extends BaseClass {
 }
 
 export const map: number[][];
+
+// Talent System
+export function applyTalents(character: BaseClass): void;
+export function getTalent(talentId: string): any;
+export function loadTalentsFromData(talentsData: Record<string, any[]>): void;
 
 // Weapon System
 export function getWeapon(id: string): any;

@@ -1,0 +1,71 @@
+// backend/services/users/src/entities/user-account.entity.ts
+
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  CreateDateColumn,
+  UpdateDateColumn,
+  Index,
+} from "typeorm";
+
+// ─── Profile Data (JSONB) ──────────────────────────────────────────────────
+// Datos variables de la API de 42.
+// Se almacenan en jsonb para extensibilidad sin migraciones.
+
+export interface ProfileDataJson {
+  firstName: string;
+  lastName: string;
+  displayName: string;
+  poolYear: string | null;
+  poolMonth: string | null;
+  wallet: number;
+  correctionPoints: number;
+  cursusLevel: number;
+  isStaff: boolean;
+  coalition: string | null;
+  approvedProjects: ApprovedProject[];
+  projectScores: Record<string, number>;
+}
+
+export interface ApprovedProject {
+  id: number;
+  name: string;
+  slug: string;
+  finalMark: number | null;
+}
+
+// ─── Entidad UserAccount ───────────────────────────────────────────────────
+
+@Entity("user_accounts")
+export class UserAccountEntity {
+  @PrimaryGeneratedColumn("uuid")
+  id!: string;
+
+  @Index({ unique: true })
+  @Column({ type: "int", unique: true })
+  ftId!: number;
+
+  @Index({ unique: true })
+  @Column({ type: "varchar", length: 50, unique: true })
+  login!: string;
+
+  @Index({ unique: true })
+  @Column({ type: "varchar", length: 255, unique: true })
+  email!: string;
+
+  @Column({ type: "varchar", length: 500, nullable: true })
+  imageUrl!: string | null;
+
+  @Column({ type: "jsonb", default: {} })
+  profileData!: ProfileDataJson;
+
+  @CreateDateColumn({ type: "timestamptz" })
+  createdAt!: Date;
+
+  @UpdateDateColumn({ type: "timestamptz" })
+  updatedAt!: Date;
+
+  @Column({ type: "timestamptz", nullable: true })
+  lastLoginAt!: Date | null;
+}

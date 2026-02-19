@@ -1,55 +1,73 @@
 {
   "one_handed_sword": {
+    "id": "we01",
     "name": "One-Handed Sword",
     "type": "melee",
     "handedness": "one",
     "range": 1,
+    "cost": 0,
     "attack_skill": "melee",
-    "animation_key": "attack_sword_1h"
+    "animation_key": "attack_sword_1h",
+    "description": "A regular one-handed sword"
   },
 
   "two_handed_sword": {
+    "id": "we02",
     "name": "Two-Handed Sword",
     "type": "melee",
     "handedness": "two",
     "range": 1,
+    "cost": 0,
     "attack_skill": "melee",
-    "animation_key": "attack_sword_2h"
+    "animation_key": "attack_sword_2h",
+    "description": "A regular two-handed sword"
   },
 
   "bow": {
+    "id": "we03",
     "name": "Bow",
     "type": "ranged",
     "handedness": "two",
     "range": 10,
+    "cost": 0,
     "attack_skill": "ranged",
-    "animation_key": "attack_bow"
+    "animation_key": "attack_bow",
+    "description": "A regular bow and arrows"
   },
 
   "dagger": {
+    "id": "we04",
     "name": "Dagger",
     "type": "ranged",
     "handedness": "one",
     "range": 4,
+    "cost": 0,
     "attack_skill": "ranged",
-    "animation_key": "throw"
+    "animation_key": "throw",
+    "description": "A regular throwable dagger"
   },
 
   "staff": {
+    "id": "we05",
     "name": "Staff",
     "type": "melee",
     "handedness": "two",
     "range": 1,
+    "cost": 0,
     "attack_skill": "melee",
-    "animation_key": "attack_sword_1h"
+    "animation_key": "attack_sword_1h",
+    "description": "A regular mage staff"
   },
 
   "two_handed_axe": {
+    "id": "we06",
     "name": "Two-Handed Axe",
     "type": "melee",
     "handedness": "two",
     "range": 1,
+    "cost": 0,
     "attack_skill": "melee",
-    "animation_key": "attack_sword_2h"
+    "animation_key": "attack_sword_2h",
+    "description": "A regular two-handed axe"
   }
 }

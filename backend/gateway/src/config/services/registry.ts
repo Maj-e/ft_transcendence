@@ -15,6 +15,11 @@ export const services: ServiceConfig[] = [
 		target: env.USERS_SERVICE_URL ?? "http://users:3000",
 	},
 	{
+		key: "player",
+		basePath: "/api/player",
+		target: env.PLAYER_SERVICE_URL ?? "http://player:3000",
+	},
+	{
 		key: "auth",
 		basePath: "/api/auth",
 		target: env.AUTH_SERVICE_URL ?? "http://auth:3000",

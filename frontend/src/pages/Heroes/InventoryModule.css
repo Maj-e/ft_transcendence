@@ -1,0 +1,65 @@
+.inventory-module h2{ margin:0 0 8px 0; }
+.inventory-meta{ color:#9aa; font-size:0.85rem; margin-bottom:8px; }
+
+.inventory-grid{
+  display:grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap:10px;
+}
+
+.inventory-slot{
+  background: rgba(255,255,255,0.02);
+  border: 1px dashed rgba(255,255,255,0.12);
+  border-radius:6px;
+  min-height:60px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  color: rgba(255,255,255,0.6);
+  position:relative;
+  transition: background 120ms, border-color 120ms, transform 120ms;
+}
+
+.inventory-slot:focus{
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.06);
+  transform: translateY(-2px);
+}
+
+.inventory-slot:hover{
+  background: rgba(255,255,255,0.03);
+  border-color: rgba(255,255,255,0.22);
+}
+
+.slot-index{
+  position:absolute;
+  top:6px;
+  right:8px;
+  font-size:0.7rem;
+  color: rgba(255,255,255,0.35);
+}
+
+.ability-name{ font-size:0.9rem; color: #e6eef8; }
+
+/* Statistics bars */
+.stat-row{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin:8px 0;
+}
+.stat-label{ width:64px; font-weight:700; color:#e6eef8; }
+.stat-bar-outer{
+  flex:1;
+  height:12px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 8px;
+  overflow:hidden;
+}
+.stat-bar-inner{
+  height:100%;
+  background: linear-gradient(90deg, #6ee7b7, #3b82f6);
+  border-radius: 8px 0 0 8px;
+  transition: width 220ms ease;
+}
+.stat-value{ width:40px; text-align:right; color:#cfe7ff; font-weight:700; }

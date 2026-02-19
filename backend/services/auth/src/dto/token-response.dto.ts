@@ -1,12 +1,8 @@
-import { UserRole, RpgStats } from "../../shared/types";
-
 export class UserPublicDto {
   id!: string;
   login!: string;
-  displayName!: string;
+  email!: string;
   imageUrl!: string | null;
-  role!: UserRole;
-  rpgStats!: RpgStats;
 }
 
 export class AuthResponseDto {

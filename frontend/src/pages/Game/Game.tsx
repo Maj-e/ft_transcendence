@@ -195,6 +195,8 @@ interface PlayerAnim {
  * ══════════════════════════════════════════════ */
 
 export default function Game() {
+  const navigate = useNavigate();
+  
   /* Phase */
   const [phase, setPhase] = useState<GamePhase>('nameEntry');
   const [playerName, setPlayerName] = useState('');
@@ -735,6 +737,11 @@ export default function Game() {
     engine.spawnEnemies(NUM_ENEMIES);
     const rollData = engine.startGame();
     engineRef.current = engine;
+    // TODO: Initiative roll animation — commented out until visual bugs are fixed
+    // const rolls = engine.startGame(); // was used instead of the line above
+    // setInitiativeRolls(rolls as InitiativeRollData[]);
+    // setPhase('initiative');
+    /* Go directly to playing */
     const snap = engine.getSnapshot();
     setGameState(snap);
     initAnims(snap.players);
@@ -1212,8 +1219,6 @@ export default function Game() {
   }
 
   if (phase === 'lobby') {
-    const serverHostId = mpState.serverState?.hostPlayerId ?? null;
-    const isHost = serverHostId != null ? mpState.playerId === serverHostId : mpState.playerId === 1;
     return (
       <LobbyScreen
         playerName={playerName}
@@ -1222,13 +1227,36 @@ export default function Game() {
         gameId={mpState.gameId}
         status={mpState.status}
         error={mpState.error}
-        isHost={isHost}
         onCreateRoom={() => mpActions.createGame(playerName, selectedClass)}
         onJoinRoom={(roomId) => mpActions.joinGame(roomId, playerName, selectedClass)}
         onStartGame={async () => {
-          /* Start the game on the server (single call — lobby detection effect
-             handles the transition for the host, same as non-host) */
+          /* Start the game on the server */
+          const res = await fetch('/api/game/start', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+          });
+          const data = await res.json();
+          if (!data.success) return;
           await mpActions.startGame();
+          /* Go directly to playing (initiative animation disabled) */
+          const sp = data.gameState?.players ?? [];
+          const fakePlayers: GamePlayer[] = sp.map((p: any) => ({
+            id: p.id, name: p.name,
+            position: p.position ?? { x: 0, y: 0 },
+            classType: (p.classType ?? 'fighter') as CharacterClass,
+            isAI: false,
+            actionPoints: 1, defaultActionPoints: 1, alreadyAttacked: false,
+            str: 5, dex: 5, con: 5, int: 5, melee: 0, ranged: 0, magic: 0,
+            maxHP: 20, currentHP: 20, movement: 6, weapon: null, inventory: [],
+            talents: [], buffs: [], hasMoved: false, hasCommitted: false,
+            alive: true, magicPoints: 0, maxMagicPoints: 0, spells: [], cooldowns: {},
+          }));
+          initAnims(fakePlayers);
+          setPhase('playing');
+          // TODO: Initiative roll animation — commented out until visual bugs are fixed
+          // const rolls: InitiativeRollData[] = (data.initiativeRolls ?? []).map(...);
+          // setInitiativeRolls(rolls);
+          // setPhase('initiative');
         }}
         onBack={() => {
           mpActions.disconnect();
@@ -1237,6 +1265,23 @@ export default function Game() {
       />
     );
   }
+
+  // TODO: Initiative roll animation — commented out until visual bugs are fixed
+  // if (phase === 'initiative') {
+  //   return (
+  //     <div style={{
+  //       width: '100vw',
+  //       height: '100vh',
+  //       background: 'radial-gradient(ellipse at center, #1f1a12 0%, #0d0a06 60%, #050403 100%)',
+  //       display: 'flex',
+  //       alignItems: 'center',
+  //       justifyContent: 'center',
+  //       position: 'relative',
+  //     }}>
+  //       <InitiativeRoll rolls={initiativeRolls} onComplete={onInitiativeComplete} />
+  //     </div>
+  //   );
+  // }
 
   const players = gameState?.players ?? [];
   const alivePlayers = players.filter((p) => p.alive);
