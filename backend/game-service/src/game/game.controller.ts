@@ -27,6 +27,7 @@ export class GameController {
   @Get('state')
   getState() {
     return this.game.getState();
+    return this.game.getState();
   }
 
   @Post('join')
@@ -34,6 +35,11 @@ export class GameController {
     const userId = this.extractUserId(headers);
     const { name, classType } = body;
     return this.game.joinGame(userId, name, classType);
+  }
+
+  @Post('start')
+  start() {
+    return this.game.startGame();
   }
 
   @Post('start')
@@ -53,6 +59,15 @@ export class GameController {
     };
   }
 
+  @Post('abandon')
+  abandon(@Body() body: { playerId: number }) {
+    return this.game.abandonPlayer(body.playerId);
+  }
+
+  @Post('chat')
+  chat(@Body() body: { sender: string; text: string }) {
+    return this.game.addChatMessage(body.sender, body.text);
+  }
   // New instance-based endpoints
   @Get(':gameId/state')
   getGameState(@Param('gameId') gameId: string) {

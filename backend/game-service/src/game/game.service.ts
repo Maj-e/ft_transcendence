@@ -8,9 +8,21 @@ import { GameInstance } from './game.instance';
 export class GameService {
   private turnManager: TurnManager;
   private nextPlayerId = 1;
+  private gameId: string;
+  private playerClasses: Record<number, string> = {};
+  private started = false;
+  private hostPlayerId: number | null = null;
+  private chatMessages: Array<{
+    id: number;
+    sender: string;
+    text: string;
+    timestamp: number;
+  }> = [];
+  private chatId = 0;
   private games = new Map<string, GameInstance>();
 
   constructor() {
+    this.gameId = this.generateId();
     this.gameId = this.generateId();
     this.turnManager = new TurnManager([], map);
   }
@@ -25,6 +37,9 @@ export class GameService {
     this.nextPlayerId = 1;
     this.playerClasses = {};
     this.started = false;
+    this.hostPlayerId = null;
+    this.chatMessages = [];
+    this.chatId = 0;
     return {
       gameId: this.gameId,
       mapSize,
@@ -32,9 +47,7 @@ export class GameService {
     };
   }
 
-  // Legacy methods for backward compatibility
   joinGame(userId: string, name: string, classType: string) {
-    // Validate unique name
     if (!this.turnManager.isValidName(name)) {
       return {
         error: 'Name already taken',
@@ -44,11 +57,17 @@ export class GameService {
     }
 
     const player = CharacterFactory.create(classType, name);
-
-    player.id = userId;
+    const id = this.nextPlayerId++;
+    player.id = id;
     player.position = this.turnManager.generateRandomPosition();
     this.playerClasses[id] = classType;
+    this.playerClasses[id] = classType;
     this.turnManager.addPlayer(player);
+
+    // First player to join is the host
+    if (this.hostPlayerId === null) {
+      this.hostPlayerId = id;
+    }
 
     return {
       playerId: id,
@@ -57,21 +76,47 @@ export class GameService {
   }
 
   startGame() {
+    /* Guard: if already started, return current state without re-rolling */
+    if (this.started) {
+      return {
+        success: true,
+        gameState: this.getState(),
+        initiativeRolls: (this.turnManager._lastInitiativeRolls ?? []).map((r: any) => ({
+          ...r,
+          classType: this.playerClasses[r.id] || 'fighter',
+        })),
+      };
+    }
     if (this.turnManager.players.length < 2) {
       return { success: false, message: 'Need at least 2 players' };
     }
     // Roll initiative to determine turn order (d20 + dex modifier)
-    const initiativeResult = this.turnManager.rollInitiative(
+    this.turnManager.players = this.turnManager.rollInitiative(
       this.turnManager.players,
     );
-    this.turnManager.players = initiativeResult.players;
     this.turnManager.currentIndex = 0;
     this.started = true;
     return {
       success: true,
       gameState: this.getState(),
-      initiativeRolls: this.turnManager._lastInitiativeRolls ?? [],
+      initiativeRolls: (this.turnManager._lastInitiativeRolls ?? []).map((r: any) => ({
+        ...r,
+        classType: this.playerClasses[r.id] || 'fighter',
+      })),
     };
+  }
+
+  /** Mark a player as dead (abandoned) and skip their turn if active */
+  abandonPlayer(playerId: number) {
+    const player = this.turnManager.players.find((p: any) => p.id === playerId);
+    if (!player) return { success: false, message: 'Player not found' };
+    player.currentHP = 0;
+    player.isDead = true;
+    // If it was this player's turn, advance to next
+    if (this.started && this.turnManager.activePlayer?.id === playerId) {
+      this.turnManager.nextTurn();
+    }
+    return { success: true, gameState: this.getState() };
   }
 
   getState() {
@@ -81,7 +126,12 @@ export class GameService {
       ...base,
       gameId: this.gameId,
       started: this.started,
-      initiativeRolls: this.turnManager._lastInitiativeRolls ?? [],
+      hostPlayerId: this.hostPlayerId,
+      initiativeRolls: (this.turnManager._lastInitiativeRolls ?? []).map((r: any) => ({
+        ...r,
+        classType: this.playerClasses[r.id] || 'fighter',
+      })),
+      chatMessages: this.chatMessages,
       players: base.players.map((p: any) => {
         // Get the actual player object for hasMoved/hasCommitted and stats
         const actual = this.turnManager.players.find(
@@ -102,6 +152,7 @@ export class GameService {
           melee: actual?.melee ?? 0,
           ranged: actual?.ranged ?? 0,
           magic: actual?.magic ?? 0,
+          actionPoints: actual?.actionPoints ?? 1,
           magicPoints: actual?.magicPoints ?? 0,
           maxMagicPoints: actual?.maxMagicPoints ?? 0,
           spells: actual?.spells ?? [],
@@ -146,6 +197,19 @@ export class GameService {
     return game.performAction(playerId, action);
   }
 
+  addChatMessage(sender: string, text: string) {
+    this.chatMessages.push({
+      id: this.chatId++,
+      sender,
+      text,
+      timestamp: Date.now(),
+    });
+    // Keep last 100 messages
+    if (this.chatMessages.length > 100) {
+      this.chatMessages.splice(0, this.chatMessages.length - 100);
+    }
+    return { success: true, messages: this.chatMessages };
+  }
   listGames() {
     return [...this.games.keys()].map(gameId => ({
       gameId,

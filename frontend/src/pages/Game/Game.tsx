@@ -16,7 +16,6 @@ import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
 
 /* ── Error Boundary — catches 3D / runtime rendering errors ── */
 class CanvasErrorBoundary extends React.Component<
@@ -47,8 +46,6 @@ class CanvasErrorBoundary extends React.Component<
   }
 }
 
-/* Audio is managed globally by audioManager in App.tsx */
-
 /* Game modules */
 import type {
   Position,
@@ -58,6 +55,7 @@ import type {
   GamePhase,
   GameMode,
   AttackResult,
+  CombatLogEntry,
 } from './types';
 import { THEME, DEFAULT_GRID_SIZE, getMeleeAttack, getRangedAttack, getMagicAttack } from './types';
 import { SPELLS } from './gameData';
@@ -77,9 +75,8 @@ import ChatPanel from './ChatPanel';
 import MedievalBg from './MedievalBg';
 import WeaponsPanel from './WeaponsPanel';
 import LobbyScreen from './LobbyScreen';
-// TODO: Initiative roll animation — commented out until visual bugs are fixed
-// import InitiativeRoll from './InitiativeRoll';
-// import type { InitiativeRollData } from './InitiativeRoll';
+import InitiativeRoll from './InitiativeRoll';
+import type { InitiativeRollData } from './InitiativeRoll';
 import { useMultiplayer } from './useMultiplayer';
 
 /* ──────────────────────────────────────────────
@@ -229,8 +226,18 @@ export default function Game() {
   /* Click-vs-drag tracking */
   const pointerDown = useRef<{ time: number; x: number; y: number } | null>(null);
 
-  // TODO: Initiative roll animation — commented out until visual bugs are fixed
-  // const [initiativeRolls, setInitiativeRolls] = useState<InitiativeRollData[]>([]);
+  /* Initiative roll data for the animation overlay */
+  const [initiativeRolls, setInitiativeRolls] = useState<InitiativeRollData[]>([]);
+
+  /* Multiplayer combat log (separate from engine log) */
+  const [mpCombatLog, setMpCombatLog] = useState<CombatLogEntry[]>([]);
+  const mpLogId = useRef(0);
+
+  /* Movement sync refs for other players in multiplayer */
+  const prevPositionsRef = useRef<Record<number, Position>>({});
+  const animatingPlayersRef = useRef<Set<number>>(new Set());
+  const prevHPRef = useRef<Record<number, number>>({});
+  const prevTurnNumberRef = useRef<number>(0);
 
   /* Collapsible panel states (must be before early returns to respect hooks order) */
   const [leftOpen, setLeftOpen] = useState(true);
@@ -299,26 +306,75 @@ export default function Game() {
       turnNumber: ss.turnNumber ?? 1,
       phase: onlyOneAlive ? 'gameOver' : 'playing',
       winner: onlyOneAlive ? alivePlayers[0] ?? null : null,
-      log: [],
-      logIdCounter: 0,
+      log: mpCombatLog,
+      logIdCounter: mpLogId.current,
     };
     setGameState(gs);
 
-    /* Update anim positions from server — snap to server's authoritative positions */
+    /* Detect new round (turnNumber increased) → show initiative rolls overlay */
+    const serverTurn = ss.turnNumber ?? 1;
+    if (serverTurn > prevTurnNumberRef.current && prevTurnNumberRef.current > 0 && phase === 'playing' && !onlyOneAlive) {
+      const rolls = ss.initiativeRolls;
+      if (rolls && rolls.length > 0) {
+        setInitiativeRolls(rolls.map((r: any, idx: number) => ({
+          id: r.id ?? idx,
+          name: r.name ?? r.playerName ?? 'Player',
+          roll: r.roll ?? r.value ?? 10,
+          modifier: r.modifier ?? 0,
+          total: r.total ?? r.roll ?? 10,
+          classType: r.classType ?? 'fighter',
+        })));
+        setPhase('initiative');
+      }
+    }
+    prevTurnNumberRef.current = serverTurn;
+
+    /* Update anim positions — animate movement for other players instead of snapping */
     setPlayerAnims((prev) => {
       const next = { ...prev };
       for (const p of serverPlayers) {
         const w = gridToWorld(p.position);
+        if (animatingPlayersRef.current.has(p.id)) continue; // skip — being animated
         if (!next[p.id]) {
           next[p.id] = { animState: p.alive ? 'idle' : 'death', worldPos: w, facingAngle: 0 };
         } else {
-          /* Update position from server, keep anim state */
           next[p.id] = { ...next[p.id], worldPos: w };
         }
       }
       return next;
     });
-  }, [mpState.serverState, gameMode, phase]);
+
+    /* Detect position changes for other players and animate walks */
+    for (const p of serverPlayers) {
+      const prevPos = prevPositionsRef.current[p.id];
+      if (prevPos && p.id !== mpState.playerId &&
+          (prevPos.x !== p.position.x || prevPos.y !== p.position.y) &&
+          !animatingPlayersRef.current.has(p.id)) {
+        animateRemoteMove(p.id, prevPos, p.position);
+      }
+      prevPositionsRef.current[p.id] = { ...p.position };
+    }
+
+    /* Detect HP changes for hit/death animations on other players */
+    for (const p of serverPlayers) {
+      const prevHP = prevHPRef.current[p.id];
+      if (prevHP !== undefined && p.currentHP < prevHP && p.id !== mpState.playerId) {
+        setPlayerAnims((prev) => ({
+          ...prev,
+          [p.id]: { ...prev[p.id], animState: p.alive ? 'hit' : 'death' },
+        }));
+        if (p.alive) {
+          setTimeout(() => {
+            setPlayerAnims((prev) => ({
+              ...prev,
+              [p.id]: { ...prev[p.id], animState: 'idle' },
+            }));
+          }, 500);
+        }
+      }
+      prevHPRef.current[p.id] = p.currentHP;
+    }
+  }, [mpState.serverState, gameMode, phase, mpCombatLog]);
 
   /* ── Derived ── */
 
@@ -352,12 +408,20 @@ export default function Game() {
     setPlayerAnims(map);
   }, []);
 
+  /* ── Add a multiplayer combat log entry ── */
+  const addMpLog = useCallback((message: string, type: CombatLogEntry['type'] = 'info') => {
+    setMpCombatLog((prev) => [
+      ...prev,
+      { id: mpLogId.current++, turn: gameState?.turnNumber ?? 0, message, type },
+    ]);
+  }, [gameState?.turnNumber]);
+
   /* ── Auto-transition: non-host sees started=true during lobby polling ── */
   useEffect(() => {
     if (gameMode !== 'online' || phase !== 'lobby') return;
     const ss = mpState.serverState;
     if (!ss?.started) return;
-    /* Server says game has started — go straight to playing */
+    /* Server says game has started — set up game state + init anims, then show initiative */
     const sp = ss.players ?? [];
     const fakePlayers: GamePlayer[] = sp.map((p: any) => ({
       id: p.id, name: p.name,
@@ -370,39 +434,35 @@ export default function Game() {
       talents: [], buffs: [], hasMoved: false, hasCommitted: false,
       alive: true, magicPoints: 0, maxMagicPoints: 0, spells: [], cooldowns: {},
     }));
+    setGameState({ players: fakePlayers, currentTurnIndex: 0, turnNumber: 1, phase: 'playing', log: [], winner: null } as any);
     initAnims(fakePlayers);
-    setPhase('playing');
+    /* If initiative rolls are available, show initiative overlay */
+    const rolls = ss.initiativeRolls;
+    if (rolls && rolls.length > 0) {
+      setInitiativeRolls(rolls.map((r: any, idx: number) => ({
+        id: r.id ?? idx,
+        name: r.name ?? r.playerName ?? 'Player',
+        roll: r.roll ?? r.value ?? 10,
+        modifier: r.modifier ?? 0,
+        total: r.total ?? r.roll ?? 10,
+        classType: r.classType ?? 'fighter',
+      })));
+      setPhase('initiative');
+    } else {
+      setPhase('playing');
+    }
   }, [mpState.serverState, gameMode, phase, initAnims]);
 
-  // TODO: Initiative roll animation — commented out until visual bugs are fixed
-  // /* ── Initiative roll complete callback ── */
-  // const onInitiativeComplete = useCallback(() => {
-  //   if (gameMode === 'online') {
-  //     const ss = mpState.serverState;
-  //     const sp = ss?.players ?? [];
-  //     const fakePlayers: GamePlayer[] = sp.map((p: any) => ({
-  //       id: p.id, name: p.name,
-  //       position: p.position ?? { x: 0, y: 0 },
-  //       classType: (p.classType ?? 'fighter') as CharacterClass,
-  //       isAI: false,
-  //       actionPoints: 1, defaultActionPoints: 1, alreadyAttacked: false,
-  //       str: 5, dex: 5, con: 5, int: 5, melee: 0, ranged: 0, magic: 0,
-  //       maxHP: 20, currentHP: 20, movement: 6, weapon: null, inventory: [],
-  //       talents: [], buffs: [], hasMoved: false, hasCommitted: false,
-  //       alive: true, magicPoints: 0, maxMagicPoints: 0, spells: [], cooldowns: {},
-  //     }));
-  //     initAnims(fakePlayers);
-  //   } else {
-  //     /* Local mode — engine already started, just init anims */
-  //     const engine = engineRef.current;
-  //     if (engine) {
-  //       const snap = engine.getSnapshot();
-  //       setGameState(snap);
-  //       initAnims(snap.players);
-  //     }
-  //   }
-  //   setPhase('playing');
-  // }, [gameMode, mpState.serverState, initAnims]);
+  /* ── Initiative roll complete callback ── */
+  const [initiativeFading, setInitiativeFading] = useState(false);
+  const onInitiativeComplete = useCallback(() => {
+    /* Start fade-out, then switch to playing after the transition */
+    setInitiativeFading(true);
+    setTimeout(() => {
+      setPhase('playing');
+      setInitiativeFading(false);
+    }, 500);
+  }, []);
 
   /* ── Ranges (only when human selected and it's their turn) ── */
   const moveCells = useMemo(() => {
@@ -544,6 +604,23 @@ export default function Game() {
   }, []);
 
   /* ──────────────────────────────────────────
+   * REMOTE MOVE ANIMATION (fire-and-forget)
+   * Plays walk cell-by-cell for another player
+   * ────────────────────────────────────────── */
+  const animateRemoteMove = useCallback(async (playerId: number, from: Position, to: Position) => {
+    animatingPlayersRef.current.add(playerId);
+    const path = orthogonalPath(from, to);
+    for (let i = 1; i < path.length; i++) {
+      await animateWalk(playerId, path[i - 1], path[i]);
+    }
+    setPlayerAnims((prev) => ({
+      ...prev,
+      [playerId]: { ...prev[playerId], animState: 'idle', worldPos: gridToWorld(to) },
+    }));
+    animatingPlayersRef.current.delete(playerId);
+  }, [animateWalk]);
+
+  /* ──────────────────────────────────────────
    * MOVE with animation
    * ────────────────────────────────────────── */
 
@@ -554,10 +631,13 @@ export default function Game() {
       const player = gameState?.players.find((p) => p.id === playerId);
       if (player) {
         const from = { ...player.position };
+        animatingPlayersRef.current.add(playerId);
         const path = orthogonalPath(from, target);
         for (let i = 1; i < path.length; i++) {
           await animateWalk(playerId, path[i - 1], path[i]);
         }
+        animatingPlayersRef.current.delete(playerId);
+        addMpLog(`${player.name} moves to (${target.x}, ${target.y})`, 'move');
       }
       await mpActions.sendAction({ type: 'move', x: target.x, y: target.y });
       setAnimBusy(false);
@@ -583,7 +663,7 @@ export default function Game() {
 
     setGameState(engine.getSnapshot());
     setAnimBusy(false);
-  }, [animateWalk, gameMode, gameState, mpActions]);
+  }, [animateWalk, gameMode, gameState, mpActions, addMpLog]);
 
   /* ──────────────────────────────────────────
    * ATTACK with animation
@@ -599,7 +679,16 @@ export default function Game() {
       setAnimBusy(true);
       const isRanged = skill === 'ranged' || skill === 'magic';
       await animateAttack(attackerId, targetId, attacker.position, target.position, isRanged);
-      await mpActions.sendAction({ type: 'attack', targetId });
+      const result = await mpActions.sendAction({ type: 'attack', targetId });
+      /* Generate combat log from server response */
+      if (result?.combat) {
+        const c = result.combat;
+        const hitMiss = c.hit ? 'HIT' : 'MISS';
+        addMpLog(`${attacker.name} attacks ${target.name} (${skill}) — ${hitMiss}${c.hit ? `, ${c.damage} dmg` : ''}`, c.hit ? 'hit' : 'miss');
+        if (c.targetDead) addMpLog(`${target.name} has been defeated!`, 'kill');
+      } else {
+        addMpLog(`${attacker.name} attacks ${target.name} (${skill})`, 'info');
+      }
       setAnimBusy(false);
       return;
     }
@@ -629,7 +718,7 @@ export default function Game() {
     }
 
     setAnimBusy(false);
-  }, [animateAttack, gameMode, gameState, mpActions]);
+  }, [animateAttack, gameMode, gameState, mpActions, addMpLog]);
 
   /* ──────────────────────────────────────────
    * Start game
@@ -646,7 +735,7 @@ export default function Game() {
     engine.onStateChange(onEngineStateChange);
     engine.addPlayer(playerName, classType, false);
     engine.spawnEnemies(NUM_ENEMIES);
-    engine.startGame();
+    const rollData = engine.startGame();
     engineRef.current = engine;
     // TODO: Initiative roll animation — commented out until visual bugs are fixed
     // const rolls = engine.startGame(); // was used instead of the line above
@@ -656,7 +745,20 @@ export default function Game() {
     const snap = engine.getSnapshot();
     setGameState(snap);
     initAnims(snap.players);
-    setPhase('playing');
+    /* Show initiative roll overlay (game scene visible behind it) */
+    if (rollData && rollData.length > 0) {
+      setInitiativeRolls(rollData.map((r: any, idx: number) => ({
+        id: r.id ?? idx,
+        name: r.name ?? r.playerName ?? 'Player',
+        roll: r.roll ?? 10,
+        modifier: r.modifier ?? 0,
+        total: r.total ?? r.roll ?? 10,
+        classType: r.classType ?? 'fighter',
+      })));
+      setPhase('initiative');
+    } else {
+      setPhase('playing');
+    }
   }, [playerName, gameMode, onEngineStateChange, initAnims]);
 
   /* ── Weapon change handler (free action) ── */
@@ -708,8 +810,25 @@ export default function Game() {
         await sleep(AI_DELAY_MS);
       }
 
+      const prevTurn = engine.state.turnNumber;
       engine.endTurn();
       setGameState(engine.getSnapshot());
+
+      /* If a new round started, show initiative overlay and break out */
+      if (engine.state.turnNumber > prevTurn && engine._lastInitiativeRolls.length > 0) {
+        setInitiativeRolls(engine._lastInitiativeRolls.map((r, idx) => ({
+          id: r.id ?? idx,
+          name: r.name ?? 'Player',
+          roll: r.roll ?? 10,
+          modifier: r.modifier ?? 0,
+          total: r.total ?? r.roll ?? 10,
+          classType: r.classType ?? 'fighter',
+        })));
+        setPhase('initiative');
+        setAiTurnActive(false);
+        setAnimBusy(false);
+        return; // exit — AI trigger effect will restart after initiative completes
+      }
 
       /* Init anim for new player's turn */
       const nextPlayer = engine.getCurrentPlayer();
@@ -783,13 +902,35 @@ export default function Game() {
   /* Trigger AI turns when it's an AI's turn (local mode only) */
   useEffect(() => {
     if (gameMode === 'online') return;
+    if (phase !== 'playing') return; // don't move during initiative overlay
     if (!currentPlayer || !gameState || isGameOver || aiTurnActive) return;
     if (currentPlayer.isAI) runAITurns();
-  }, [currentPlayer?.id, isGameOver, gameMode]);
+  }, [currentPlayer?.id, isGameOver, gameMode, phase]);
 
   /* ──────────────────────────────────────────
    * Player actions
    * ────────────────────────────────────────── */
+
+  /** Run local endTurn and show initiative overlay if a new round started */
+  const doLocalEndTurn = useCallback(() => {
+    if (!engineRef.current) return;
+    const prevTurn = engineRef.current.state.turnNumber;
+    engineRef.current.endTurn();
+    const snap = engineRef.current.getSnapshot();
+    setGameState(snap);
+    /* Check if a new round started (turnNumber increased) → show initiative */
+    if (engineRef.current.state.turnNumber > prevTurn && engineRef.current._lastInitiativeRolls.length > 0) {
+      setInitiativeRolls(engineRef.current._lastInitiativeRolls.map((r, idx) => ({
+        id: r.id ?? idx,
+        name: r.name ?? 'Player',
+        roll: r.roll ?? 10,
+        modifier: r.modifier ?? 0,
+        total: r.total ?? r.roll ?? 10,
+        classType: r.classType ?? 'fighter',
+      })));
+      setPhase('initiative');
+    }
+  }, []);
 
   const handleEndTurn = useCallback(() => {
     if (!isPlayerTurn || animBusy) return;
@@ -797,14 +938,35 @@ export default function Game() {
     setSelectedPlayerId(null);
 
     if (gameMode === 'online') {
+      addMpLog(`${humanPlayer?.name ?? 'Player'} ends their turn`, 'info');
       mpActions.sendAction({ type: 'endTurn' });
       return;
     }
 
-    if (!engineRef.current) return;
-    engineRef.current.endTurn();
-    setGameState(engineRef.current.getSnapshot());
-  }, [isPlayerTurn, animBusy, gameMode, mpActions]);
+    doLocalEndTurn();
+  }, [isPlayerTurn, animBusy, gameMode, mpActions, humanPlayer, addMpLog, doLocalEndTurn]);
+
+  /* ── Auto end turn when no actions available ── */
+  useEffect(() => {
+    if (!isPlayerTurn || animBusy || !humanPlayer || isGameOver) return;
+    if (phase !== 'playing') return;
+    const moveCount = (humanPlayer as any).moveCount ?? 0;
+    const hasCommitted = humanPlayer.hasCommitted;
+    /* If moved twice or committed (attacked/missed) → no more actions */
+    if (moveCount >= 2 || hasCommitted) {
+      const timer = setTimeout(() => {
+        if (gameMode === 'online') {
+          addMpLog(`${humanPlayer.name} — turn auto-ended (no actions left)`, 'info');
+          mpActions.sendAction({ type: 'endTurn' });
+        } else {
+          doLocalEndTurn();
+        }
+        setActionTarget(null);
+        setSelectedPlayerId(null);
+      }, 800);
+      return () => clearTimeout(timer);
+    }
+  }, [humanPlayer?.hasCommitted, (humanPlayer as any)?.moveCount, isPlayerTurn, animBusy, gameMode, phase, isGameOver, humanPlayer, mpActions, addMpLog, doLocalEndTurn]);
 
   /* ──────────────────────────────────────────
    * Click-vs-drag detection on the canvas
@@ -995,7 +1157,33 @@ export default function Game() {
 
   if (phase === 'modeSelect') {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: THEME.bgGradient, fontFamily: "'Segoe UI', sans-serif", gap: 24 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '100vh', background: THEME.bgGradient, fontFamily: "'Segoe UI', sans-serif", gap: 24, position: 'relative' }}>
+        {/* Back button */}
+        <button
+          onClick={() => setPhase('nameEntry')}
+          style={{
+            position: 'absolute',
+            top: 24,
+            left: 24,
+            background: 'rgba(0,0,0,0.4)',
+            border: '1px solid rgba(196,163,90,0.3)',
+            borderRadius: 8,
+            color: '#d4c5a0',
+            fontSize: 14,
+            fontWeight: 600,
+            cursor: 'pointer',
+            padding: '8px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            transition: 'background 0.15s',
+            zIndex: 10,
+          }}
+          onMouseEnter={e => e.currentTarget.style.background = 'rgba(196,163,90,0.25)'}
+          onMouseLeave={e => e.currentTarget.style.background = 'rgba(0,0,0,0.4)'}
+        >
+          ← Back
+        </button>
         <div style={{ background: THEME.panelBg, border: `1px solid ${THEME.panelBorder}`, borderRadius: 14, padding: '40px 48px', boxShadow: THEME.panelShadow, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
           <h1 style={{ color: THEME.gold, fontSize: 26, fontWeight: 700, margin: 0, letterSpacing: 2 }}>⚔ Choose Mode</h1>
           <p style={{ color: THEME.textSecondary, fontSize: 13, margin: 0 }}>Welcome, <span style={{ color: THEME.parchment }}>{playerName}</span></p>
@@ -1027,7 +1215,7 @@ export default function Game() {
   }
 
   if (phase === 'classSelect') {
-    return <ClassSelect playerName={playerName} onSelect={startGame} />;
+    return <ClassSelect playerName={playerName} onSelect={startGame} onBack={() => setPhase('modeSelect')} />;
   }
 
   if (phase === 'lobby') {
@@ -1098,6 +1286,7 @@ export default function Game() {
   const players = gameState?.players ?? [];
   const alivePlayers = players.filter((p) => p.alive);
   const selectedCell = selectedPlayerId === humanPlayer?.id ? humanPlayer?.position ?? null : null;
+  const showInitiative = phase === 'initiative' || initiativeFading;
 
   return (
     <div
@@ -1106,14 +1295,34 @@ export default function Game() {
         height: '100vh',
         background: 'radial-gradient(ellipse at center, #1f1a12 0%, #0d0a06 60%, #050403 100%)',
         display: 'flex',
-        position: 'relative',
+        position: 'fixed',
+        top: 0,
+        left: 0,
         overflow: 'hidden',
         fontFamily: "'Segoe UI', sans-serif",
       }}
       onPointerDown={handlePointerDown}
     >
+      {/* Initiative roll overlay — game scene visible behind */}
+      {showInitiative && (
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          zIndex: 100,
+          background: 'rgba(5,4,3,0.75)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: initiativeFading ? 0 : 1,
+          transition: 'opacity 0.5s ease',
+          pointerEvents: initiativeFading ? 'none' : 'auto',
+        }}>
+          <InitiativeRoll rolls={initiativeRolls} onComplete={onInitiativeComplete} />
+        </div>
+      )}
+
       {/* Left sidebar — collapsible responsive panels */}
-      <div style={{
+      {!showInitiative && <div style={{
         position: 'absolute',
         top: 52,
         left: 12,
@@ -1180,7 +1389,7 @@ export default function Game() {
             <TurnOrder players={players} currentPlayerId={currentPlayer?.id ?? null} />
           </div>
         </Collapsible>
-      </div>
+      </div>}
 
       {/* 3D Canvas — medieval themed background */}
       <CanvasErrorBoundary>
@@ -1191,16 +1400,16 @@ export default function Game() {
         >
         <ambientLight intensity={0.4} />
         <directionalLight
-          position={[10, 20, 10]}
+          position={[10, 25, 10]}
           intensity={1.2}
           castShadow
-          shadow-mapSize-width={1024}
-          shadow-mapSize-height={1024}
-          shadow-camera-far={60}
-          shadow-camera-left={-15}
-          shadow-camera-right={15}
-          shadow-camera-top={15}
-          shadow-camera-bottom={-15}
+          shadow-mapSize-width={2048}
+          shadow-mapSize-height={2048}
+          shadow-camera-far={80}
+          shadow-camera-left={-22}
+          shadow-camera-right={22}
+          shadow-camera-top={22}
+          shadow-camera-bottom={-22}
         />
         <hemisphereLight args={['#c0a060', '#2d2d1a', 0.5]} />
 
@@ -1249,7 +1458,7 @@ export default function Game() {
       </CanvasErrorBoundary>
 
       {/* Right sidebar — collapsible combat log + chat */}
-      <div style={{
+      {!showInitiative && <div style={{
         position: 'absolute',
         top: 52,
         right: 12,
@@ -1264,21 +1473,69 @@ export default function Game() {
         scrollbarColor: `${THEME.panelBorder} transparent`,
       }}>
         <Collapsible title="Combat Log" defaultOpen={true}>
-          <CombatLog entries={gameState?.log ?? []} />
+          <CombatLog entries={gameMode === 'online' ? mpCombatLog : (gameState?.log ?? [])} />
         </Collapsible>
 
         <Collapsible title="💬 Chat" defaultOpen={false}>
-          <ChatPanel playerName={playerName} />
+          <ChatPanel
+            playerName={playerName}
+            gameMode={gameMode}
+            externalMessages={mpState.serverState?.chatMessages ?? []}
+            onSendMessage={(text: string) => {
+              fetch('/api/game/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sender: playerName, text }),
+              });
+            }}
+          />
         </Collapsible>
-      </div>
+      </div>}
 
       {/* HUD: Turn banner */}
+      {!showInitiative && (
+        <button
+          onClick={() => {
+            if (gameMode === 'online') mpActions.disconnect();
+            engineRef.current = null;
+            setGameState(null);
+            setSelectedPlayerId(null);
+            setActionTarget(null);
+            setPlayerAnims({});
+            setPhase('modeSelect');
+          }}
+          title="Abandon battle"
+          style={{
+            position: 'absolute',
+            top: 12,
+            left: 12,
+            zIndex: 30,
+            background: 'rgba(0,0,0,0.5)',
+            border: '1px solid rgba(180,60,60,0.4)',
+            borderRadius: 8,
+            color: '#e0b0b0',
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: 'pointer',
+            padding: '6px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            transition: 'background 0.15s',
+          }}
+          onMouseEnter={e => { e.currentTarget.style.background = 'rgba(180,60,60,0.35)'; e.currentTarget.style.color = '#ffcccc'; }}
+          onMouseLeave={e => { e.currentTarget.style.background = 'rgba(0,0,0,0.5)'; e.currentTarget.style.color = '#e0b0b0'; }}
+        >
+          ← Abandon
+        </button>
+      )}
       <TurnBanner
         currentPlayer={currentPlayer}
         turnNumber={gameState?.turnNumber ?? 0}
         isPlayerTurn={isPlayerTurn}
         isGameOver={isGameOver}
         winner={gameState?.winner ?? null}
+        humanPlayerId={gameMode === 'online' ? mpState.playerId : null}
       />
 
       {/* HUD: Action bar */}
@@ -1287,6 +1544,15 @@ export default function Game() {
         isGameOver={isGameOver}
         onEndTurn={handleEndTurn}
         onRestart={handleRestart}
+        onBackToMenu={() => {
+          if (gameMode === 'online') mpActions.disconnect();
+          engineRef.current = null;
+          setGameState(null);
+          setSelectedPlayerId(null);
+          setActionTarget(null);
+          setPlayerAnims({});
+          setPhase('modeSelect');
+        }}
         selectedPlayerId={selectedPlayerId}
         humanPlayer={humanPlayer}
       />

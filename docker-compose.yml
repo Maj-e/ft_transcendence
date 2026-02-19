@@ -182,11 +182,6 @@ services:
     networks:
       - service-net
 
-volumes:
-  accounts-db-data:
-    name: accounts-db-data
-  player-db-data:
-    name: player-db-data
 
   game:
     build:
@@ -199,6 +194,12 @@ volumes:
       - /app/node_modules
     networks:
       - service-net
+
+volumes:
+  accounts-db-data:
+    name: accounts-db-data
+  player-db-data:
+    name: player-db-data
       
 networks:
   frontend-net:

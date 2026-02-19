@@ -192,6 +192,7 @@ export class GameEngine {
   state: GameState;
   private onChange: EngineCallback | null = null;
   private gridSize: number;
+  _lastInitiativeRolls: { id: number; name: string; classType: CharacterClass; roll: number; modifier: number; total: number }[] = [];
 
   constructor(gridSize: number = DEFAULT_GRID_SIZE) {
     this.gridSize = gridSize;
@@ -528,10 +529,36 @@ export class GameEngine {
     /* Advance index. */
     this.state.currentTurnIndex = (this.state.currentTurnIndex + 1) % alive.length;
 
-    /* If we've gone around to index 0, it's a new round. */
+    /* If we've gone around to index 0, it's a new round — re-roll initiative. */
     if (this.state.currentTurnIndex === 0) {
       this.state.turnNumber += 1;
       this.log(`── Round ${this.state.turnNumber} ──`, 'system');
+      
+      /* Re-roll initiative for the new round */
+      const rollData = alive.map((p) => {
+        const roll = d20();
+        const modifier = getInitiative(p);
+        return { player: p, roll, modifier, total: roll + modifier };
+      });
+      rollData.sort((a, b) => {
+        const diff = b.total - a.total;
+        return diff !== 0 ? diff : Math.random() - 0.5;
+      });
+      
+      /* Reorder alive players in state.players, keeping dead ones in place */
+      const deadPlayers = this.state.players.filter(p => !p.alive);
+      this.state.players = [...rollData.map(r => r.player), ...deadPlayers];
+      this.state.currentTurnIndex = 0;
+      
+      /* Store roll data for UI display */
+      this._lastInitiativeRolls = rollData.map((r) => ({
+        id: r.player.id,
+        name: r.player.name,
+        classType: r.player.classType,
+        roll: r.roll,
+        modifier: r.modifier,
+        total: r.total,
+      }));
     }
 
     /* Prepare the next player's turn. */

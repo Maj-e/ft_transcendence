@@ -76,6 +76,10 @@ class   TurnManager {
         const moveCount = player.moveCount || 0;
         if (moveCount >= 2) {
             return { success: false, message: "Already used all movement actions this turn" };
+        // 2 actions per turn: allow up to 2 moves if no attack
+        const moveCount = player.moveCount || 0;
+        if (moveCount >= 2) {
+            return { success: false, message: "Already used all movement actions this turn" };
         }
         
         // Validate map limits
@@ -89,6 +93,7 @@ class   TurnManager {
         }
         
         // Check movement range (Manhattan distance — orthogonal movement)
+        // Check movement range (Manhattan distance — orthogonal movement)
         const distance = getManhattanDistance(player.position, targetPosition);
         if (distance > player.movement) {
             return { 
@@ -100,6 +105,7 @@ class   TurnManager {
         // Execute the move
         player.position = targetPosition;
         player.moveCount = (player.moveCount || 0) + 1;
+        player.moveCount = (player.moveCount || 0) + 1;
         player.hasMoved = true;
         
         return { success: true, message: "Move executed", position: targetPosition };
@@ -107,6 +113,7 @@ class   TurnManager {
 
     //  Initiative system. Rolls a D20 for each character and adds the Initiative stat
     //  The characters will be added to the character queue from highest to lowest
+    //  Returns { players: sorted, rolls: [{id, name, roll, modifier, total}] }
     //  Returns { players: sorted, rolls: [{id, name, roll, modifier, total}] }
     rollInitiative(players) {
         //  Create a map with a character and their initiative
@@ -210,6 +217,7 @@ class   TurnManager {
         this.activePlayer.hasMoved = false; //  movement flag reset
         this.activePlayer.hasCommitted = false; //  action flag reset
         this.activePlayer.moveCount = 0; //  movement count reset
+        this.activePlayer.moveCount = 0; //  movement count reset
         
         // Skip dead players
         let attempts = 0;
@@ -220,6 +228,9 @@ class   TurnManager {
             if (this.currentIndex >= this.players.length) {
                 this.currentIndex = 0;
                 this.turnNumber++;
+                // Re-roll initiative at the start of each new round
+                this.players = this.rollInitiative(this.players);
+                this.currentIndex = 0;
             }
             attempts++;
         } while (this.activePlayer.isDead && attempts < maxAttempts);
@@ -263,6 +274,9 @@ class   TurnManager {
                 weapon: p.weapon,
                 inventory: p.inventory,
                 isDead: p.isDead,
+                hasMoved: p.hasMoved || false,
+                hasCommitted: p.hasCommitted || false,
+                moveCount: p.moveCount || 0,
                 str: p.str,
                 dex: p.dex,
                 int: p.int,
@@ -282,6 +296,10 @@ class   TurnManager {
         const currentPlayer = this.activePlayer;
         if (currentPlayer.hasCommitted) {
             return { success: false, message: 'Main action already used this turn' };
+        }
+        // If player already moved twice, they've used both actions
+        if ((currentPlayer.moveCount || 0) >= 2) {
+            return { success: false, message: 'No actions remaining (moved twice)' };
         }
         // If player already moved twice, they've used both actions
         if ((currentPlayer.moveCount || 0) >= 2) {

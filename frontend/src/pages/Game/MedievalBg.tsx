@@ -345,14 +345,14 @@ function Banner({ position, color = C.fabric }: { position: [number, number, num
  * GROUND
  * ═══════════════════════════════════════ */
 
-function ArenaGround({ boardSize }: { boardSize: number }) {
+function ArenaGround({ boardSize, wd }: { boardSize: number; wd: number }) {
   const half = boardSize / 2;
 
   return (
     <group>
-      {/* Wide green grass field */}
+      {/* Green grass field — exactly within castle walls */}
       <mesh position={[0, -0.58, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[boardSize * 2, 32]} />
+        <planeGeometry args={[wd * 2 - 0.5, wd * 2 - 0.5]} />
         <meshStandardMaterial color={C.grassDark} />
       </mesh>
       {/* Arena dirt floor */}
@@ -427,18 +427,36 @@ export default function MedievalBg({ boardSize }: { boardSize: number }) {
     const dummies: { pos: [number, number, number]; rot: number }[] = [];
     for (let i = 0; i < 3; i++) dummies.push({ pos: randomArenaPos(-0.15), rot: seededRandom() * Math.PI * 2 });
 
+    /* Trees placed INSIDE the castle walls, in the margin between arena and walls */
     const trees: { pos: [number, number, number]; scale: number }[] = [];
-    for (let i = 0; i < 14; i++) {
-      const angle = seededRandom() * Math.PI * 2;
-      const dist = wd + 2 + seededRandom() * 5;
-      trees.push({ pos: [Math.cos(angle) * dist, -0.3, Math.sin(angle) * dist], scale: 0.7 + seededRandom() * 0.6 });
+    for (let i = 0; i < 10; i++) {
+      const side = Math.floor(seededRandom() * 4);
+      const offset = minR + seededRandom() * (maxR - minR);
+      const along = (seededRandom() - 0.5) * 2 * (maxR - 1);
+      let pos: [number, number, number];
+      switch (side) {
+        case 0: pos = [along, -0.3, -offset]; break;
+        case 1: pos = [along, -0.3, offset]; break;
+        case 2: pos = [-offset, -0.3, along]; break;
+        default: pos = [offset, -0.3, along]; break;
+      }
+      trees.push({ pos, scale: 0.6 + seededRandom() * 0.5 });
     }
 
+    /* Bushes also INSIDE the castle walls */
     const bushes: { pos: [number, number, number]; scale: number }[] = [];
-    for (let i = 0; i < 10; i++) {
-      const angle = seededRandom() * Math.PI * 2;
-      const dist = wd + 0.5 + seededRandom() * 3;
-      bushes.push({ pos: [Math.cos(angle) * dist, -0.35, Math.sin(angle) * dist], scale: 0.6 + seededRandom() * 0.5 });
+    for (let i = 0; i < 8; i++) {
+      const side = Math.floor(seededRandom() * 4);
+      const offset = minR + seededRandom() * (maxR - minR);
+      const along = (seededRandom() - 0.5) * 2 * (maxR - 1);
+      let pos: [number, number, number];
+      switch (side) {
+        case 0: pos = [along, -0.35, -offset]; break;
+        case 1: pos = [along, -0.35, offset]; break;
+        case 2: pos = [-offset, -0.35, along]; break;
+        default: pos = [offset, -0.35, along]; break;
+      }
+      bushes.push({ pos, scale: 0.5 + seededRandom() * 0.4 });
     }
 
     return { barrels, crates, hays, racks, dummies, trees, bushes };
@@ -446,9 +464,9 @@ export default function MedievalBg({ boardSize }: { boardSize: number }) {
 
   return (
     <group>
-      <ArenaGround boardSize={boardSize} />
+      <ArenaGround boardSize={boardSize} wd={wd} />
 
-      {/* Corner Towers */}
+      {/* Corner Towers — receiveShadow to fix dark corner artifacts */}
       <Tower position={[-wd, 1.7, -wd]} roofColor={C.roof} />
       <Tower position={[wd, 1.7, -wd]} roofColor={C.roofDark} />
       <Tower position={[-wd, 1.7, wd]} roofColor={C.roofDark} />

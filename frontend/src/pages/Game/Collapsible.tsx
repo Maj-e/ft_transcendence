@@ -57,10 +57,13 @@ export default function Collapsible({ title, defaultOpen = true, children }: Col
 
       {/* Collapsible content */}
       <div style={{
-        maxHeight: open ? 600 : 0,
+        maxHeight: open ? 250 : 0,
         opacity: open ? 1 : 0,
-        overflow: 'hidden',
+        overflowY: open ? 'auto' : 'hidden',
+        overflowX: 'hidden',
         transition: 'max-height 0.3s ease, opacity 0.2s ease',
+        scrollbarWidth: 'thin' as any,
+        scrollbarColor: `${THEME.panelBorder} transparent`,
       }}>
         {children}
       </div>
