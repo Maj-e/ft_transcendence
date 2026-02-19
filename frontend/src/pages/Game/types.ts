@@ -81,7 +81,7 @@ export interface Spell {
 /**
  * Full player state — flat object with all computed values.
  * No class instances, easy to serialize and pass as React state.
- */
+ **/
 export interface GamePlayer {
   id: number;
   name: string;
