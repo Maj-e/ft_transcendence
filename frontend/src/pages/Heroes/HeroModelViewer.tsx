@@ -18,7 +18,7 @@ export default function HeroModelViewer({ classType }: { classType: string }) {
             enableZoom={false}
             enableRotate={true}
             autoRotate
-            autoRotateSpeed={0.6}
+            autoRotateSpeed={0}
             minPolarAngle={Math.PI / 2}
             maxPolarAngle={Math.PI / 2}
           />

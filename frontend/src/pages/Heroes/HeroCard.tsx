@@ -1,5 +1,6 @@
 import React from "react";
 import HeroModelViewer from "./HeroModelViewer";
+import HeroStatsRadar from "./HeroStatsRadar";
 
 type Hero = {
   id: string;
@@ -26,6 +27,9 @@ export default function HeroCard({ hero }: { hero: Hero }) {
             </li>
           ))}
         </ul>
+        <div style={{ marginTop: 8 }}>
+          <HeroStatsRadar stats={hero.stats} />
+        </div>
       </div>
     </div>
   );
