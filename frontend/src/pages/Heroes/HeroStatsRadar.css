@@ -1,0 +1,7 @@
+.hero-stats-radar-container svg [focusable="true"],
+.hero-stats-radar-container svg [tabindex],
+.hero-stats-radar-container svg:focus,
+.hero-stats-radar-container svg *:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}
