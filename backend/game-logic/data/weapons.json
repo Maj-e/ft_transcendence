@@ -1,5 +1,6 @@
 {
   "one_handed_sword": {
+    "id": "we01",
     "name": "One-Handed Sword",
     "type": "melee",
     "handedness": "one",
@@ -11,6 +12,7 @@
   },
 
   "two_handed_sword": {
+    "id": "we02",
     "name": "Two-Handed Sword",
     "type": "melee",
     "handedness": "two",
@@ -22,6 +24,7 @@
   },
 
   "bow": {
+    "id": "we03",
     "name": "Bow",
     "type": "ranged",
     "handedness": "two",
@@ -33,6 +36,7 @@
   },
 
   "dagger": {
+    "id": "we04",
     "name": "Dagger",
     "type": "ranged",
     "handedness": "one",
@@ -44,6 +48,7 @@
   },
 
   "staff": {
+    "id": "we05",
     "name": "Staff",
     "type": "melee",
     "handedness": "two",
@@ -55,6 +60,7 @@
   },
 
   "two_handed_axe": {
+    "id": "we06",
     "name": "Two-Handed Axe",
     "type": "melee",
     "handedness": "two",

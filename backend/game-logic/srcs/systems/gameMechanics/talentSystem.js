@@ -40,7 +40,7 @@ export function loadTalentsFromData(talentsData) {
     talents = {};
     for (const className in talentsData) {
         for (const talent of talentsData[className]) {
-            talents[talent.id] = talent;
+            talents[talent.talentId] = talent;
         }
     }
     console.log(`✅ Loaded ${Object.keys(talents).length} talents from data`);
@@ -55,10 +55,10 @@ loadTalents();
 **  If the id provided is a valid talent, returns the appropriate
 **  talent object.
 */
-export function getTalent(id) {
-    if (!Object.prototype.hasOwnProperty.call(talents, id)) {
-        throw new Error(`Talent with id "${id}" does not exist in talents registry.`);
+export function getTalent(talentId) {
+    if (!Object.prototype.hasOwnProperty.call(talents, talentId)) {
+        throw new Error(`Talent with talentId "${talentId}" does not exist in talents registry.`);
     }
-    return talents[id];
+    return talents[talentId];
 }
 

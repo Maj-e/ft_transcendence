@@ -1,5 +1,6 @@
 {
   "strength_potion": {
+    "id": "buff01",
     "name": "Strength Potion",
     "duration": 3,
     "effects": {
@@ -8,6 +9,7 @@
   },
 
   "haste": {
+    "id": "buff02",
     "name": "Haste",
     "duration": 2,
     "effects": {
@@ -16,6 +18,7 @@
   },
 
   "battle_focus": {
+    "id": "buff03",
     "name": "Battle Focus",
     "duration": 2,
     "effects": {

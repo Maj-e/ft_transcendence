@@ -1,20 +1,22 @@
 {
   "healing_potion": {
+    "id": "it01",
     "name": "Healing potion",
-    "type": "heal",
+    "type": "active",
     "range": 0,
     "uses": 1,
     "cost": 2,
-    "effect": 10,
+    "effect": { "hp": 10 },
     "description": "Recover 10 hit points"
   },
 
   "small_shield": {
+    "id": "it02",
     "name": "Small shield",
-    "type": "armor_class",
+    "type": "passive",
     "range": 0,
     "cost": 5,
-    "effect": 2,
+    "effect": { "armor": 2 },
     "description": "+2 Armor class"
   }
 }
