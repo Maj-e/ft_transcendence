@@ -1,0 +1,12 @@
+# Obtener todo el catálogo
+curl http://localhost:3001/shop
+
+# Obtener items por categoría
+curl http://localhost:3001/shop/category/weapon
+curl http://localhost:3001/shop/category/item
+curl http://localhost:3001/shop/category/spell
+curl http://localhost:3001/shop/category/talent
+
+# Obtener item específico
+curl http://localhost:3001/shop/item/we01
+curl http://localhost:3001/shop/item/it01
