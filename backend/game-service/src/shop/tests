@@ -2,7 +2,7 @@
 curl http://localhost:3001/shop
 
 # Obtener items por categoría
-curl http://localhost:3001/shop/category/weapon
+curl https://localhost:8443/api/shop/category/weapon
 curl http://localhost:3001/shop/category/item
 curl http://localhost:3001/shop/category/spell
 curl http://localhost:3001/shop/category/talent

@@ -5,8 +5,14 @@
   "main": "srcs/index.js",
   "types": "srcs/index.d.ts",
   "files": [
-    "srcs/**/*"
+    "srcs/**/*",
+    "data/**/*"
   ],
+  "exports": {
+    ".": "./srcs/index.js",
+    "./data/*": "./data/*",
+    "./srcs/*": "./srcs/*"
+  },
   "scripts": {
     "dev": "live-server --open=index.html"
   },

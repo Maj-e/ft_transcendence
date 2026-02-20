@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { ShopCategory, ShopItem, ShopCatalogResponse } from './shop.types';
-import * as items from '../../../game-logic/data/items.json';
-import * as weapons from '../../../game-logic/data/weapons.json';
-import * as spells from '../../../game-logic/data/spells.json';
-import * as talents from '../../../game-logic/data/talents.json';
+import * as items from '@game/logic/data/items.json';
+import * as weapons from '@game/logic/data/weapons.json';
+import * as spells from '@game/logic/data/spells.json';
+import * as talents from '@game/logic/data/talents.json';
 
 @Injectable()
 export class ShopService {
