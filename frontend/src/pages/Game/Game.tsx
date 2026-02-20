@@ -312,23 +312,8 @@ export default function Game() {
     };
     setGameState(gs);
 
-    /* Detect new round (turnNumber increased) → show initiative rolls overlay */
-    const serverTurn = ss.turnNumber ?? 1;
-    if (serverTurn > prevTurnNumberRef.current && prevTurnNumberRef.current > 0 && phase === 'playing' && !onlyOneAlive) {
-      const rolls = ss.initiativeRolls;
-      if (rolls && rolls.length > 0) {
-        setInitiativeRolls(rolls.map((r: any, idx: number) => ({
-          id: r.id ?? idx,
-          name: r.name ?? r.playerName ?? 'Player',
-          roll: r.roll ?? r.value ?? 10,
-          modifier: r.modifier ?? 0,
-          total: r.total ?? r.roll ?? 10,
-          classType: r.classType ?? 'fighter',
-        })));
-        setPhase('initiative');
-      }
-    }
-    prevTurnNumberRef.current = serverTurn;
+    /* Track turn number for reference (initiative only shown at game start, not each round) */
+    prevTurnNumberRef.current = ss.turnNumber ?? 1;
 
     /* Update anim positions — animate movement for other players instead of snapping */
     setPlayerAnims((prev) => {
@@ -1228,6 +1213,7 @@ export default function Game() {
         gameId={mpState.gameId}
         status={mpState.status}
         error={mpState.error}
+        isHost={mpState.serverState?.hostPlayerId === mpState.playerId}
         onCreateRoom={() => mpActions.createGame(playerName, selectedClass)}
         onJoinRoom={(roomId) => mpActions.joinGame(roomId, playerName, selectedClass)}
         onStartGame={async () => {

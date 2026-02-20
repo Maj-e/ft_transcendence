@@ -30,6 +30,11 @@ class   TurnManager {
         return this.players[this.currentIndex];
     }
 
+    //  Check if it's a player's turn
+    isPlayerTurn(playerId) {
+        return this.currentIndex >= 0 && this.players[this.currentIndex]?.id === playerId;
+    }
+
 	// Generates a random initial position for a new player
     generateRandomPosition() {
         while (true) {
@@ -210,7 +215,7 @@ class   TurnManager {
         this.activePlayer.hasMoved = false; //  movement flag reset
         this.activePlayer.hasCommitted = false; //  action flag reset
         this.activePlayer.moveCount = 0; //  movement count reset
-        this.activePlayer.moveCount = 0; //  movement count reset
+        this.activePlayer.isPlayerTurn = false;
         
         // Skip dead players
         let attempts = 0;
@@ -221,9 +226,8 @@ class   TurnManager {
             if (this.currentIndex >= this.players.length) {
                 this.currentIndex = 0;
                 this.turnNumber++;
-                // Re-roll initiative at the start of each new round
-                this.players = this.rollInitiative(this.players);
-                this.currentIndex = 0;
+                // Initiative order stays fixed for the entire game (set at startGame)
+                this.activePlayer.isPlayerTurn = true;
             }
             attempts++;
         } while (this.activePlayer.isDead && attempts < maxAttempts);
