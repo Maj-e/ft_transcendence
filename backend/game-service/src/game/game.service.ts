@@ -91,9 +91,10 @@ export class GameService {
       return { success: false, message: 'Need at least 2 players' };
     }
     // Roll initiative to determine turn order (d20 + dex modifier)
-    this.turnManager.players = this.turnManager.rollInitiative(
+    const initResult = this.turnManager.rollInitiative(
       this.turnManager.players,
-    );
+    ) as unknown as { players: any[]; rolls: any[] };
+    this.turnManager.players = initResult.players;
     this.turnManager.currentIndex = 0;
     this.started = true;
     return {
