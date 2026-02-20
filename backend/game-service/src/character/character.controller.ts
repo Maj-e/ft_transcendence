@@ -1,6 +1,6 @@
 import { Controller, Get, Post, Patch, Delete, Body, Param, Headers, BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CharacterService } from './character.service';
-import { BaseClass } from '@game/logic/srcs/systems/characterClasses/BaseClass';
+import { BaseClass } from '@game/logic';
 
 interface CreateCharacterDto {
   name: string;
