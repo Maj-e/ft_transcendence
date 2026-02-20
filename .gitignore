@@ -86,3 +86,9 @@ proxy/letsencrypt/*
 # Cosas mías
 # =========================================
 docs/DOCUJUAN.MD
+
+# =========================================
+# Héctor
+# =========================================
+setup-local.sh
+docker-compose-override.yml
