@@ -61,7 +61,6 @@ export class GameService {
     player.id = id;
     player.position = this.turnManager.generateRandomPosition();
     this.playerClasses[id] = classType;
-    this.playerClasses[id] = classType;
     this.turnManager.addPlayer(player);
 
     // First player to join is the host
