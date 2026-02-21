@@ -1,5 +1,6 @@
 import { getSpell } from "./spellSystem.js";
 import { applyBuffs } from "./applyBuffs.js";
+import { rolld20 } from "./mechanics.js";
 
 /*
 **  Cast a spell from the caster to target(s)
@@ -34,22 +35,37 @@ export function castSpell(caster, players, action) {
 
     // Pay costs
     if (spell.costMP) caster.magicPoints -= spell.costMP;
-
+    
     // Resolve targets
     const targets = resolveSpellTargets(spell, caster, players, action);
     if (!targets || targets.length === 0) {
         return { success: false, message: 'No valid targets' };
     }
 
+    let targetsToAffect = null;
+    let rollResult = null;
+    if (spell.target !== "self" && spell.target !== "ally") {
+        rollResult = caster.magic + rolld20();
+        targetsToAffect = targets.filter(t => rollResult >= t.armorClass());
+    } else {
+        targetsToAffect = targets;
+    }
+
     // Apply effects
     const effectsLog = [];
-    targets.forEach(t => {
+    targetsToAffect.forEach(t => {
         const applied = applySpellEffects(caster, t, spell);
-        effectsLog.push({ target: t.name, effects: applied });
+        effectsLog.push({
+            target: t.name,
+            effects: applied,
+            roll: rollResult,
+            armorClass: t.armorClass()
+        });
     });
 
     // Set cooldown
     caster.cooldowns[spellId] = spell.cooldown;
+    caster.hasCommitted = true;
 
     return {
         success: true,
@@ -100,9 +116,11 @@ function resolveSpellTargets(spell, caster, players, action) {
         case "self":
             return [caster];
         case "ally":
+            if (!action.targetId) return [];
+            return players.filter(p => p.id === action.targetId && p.id !== caster.id && p.team === caster.team && !p.isDead);
         case "enemy":
             if (!action.targetId) return [];
-            return players.filter(p => p.id === action.targetId);
+            return players.filter(p => p.id === action.targetId && p.id !== caster.id && p.team !== caster.team && p.isEnemy);
         case "area":
             if (!action.areaCenter) return [];
             const radius = spell.effects.aoeDamage?.radius || 1;
