@@ -1,7 +1,7 @@
 {
-  "healing_potion": {
+  "small_healing_potion": {
     "id": "it01",
-    "name": "Healing potion",
+    "name": "Small healing potion",
     "type": "active",
     "range": 0,
     "uses": 1,
@@ -18,5 +18,78 @@
     "cost": 5,
     "effect": { "armor": 2 },
     "description": "+2 Armor class"
+  },
+
+  "leather_armor": {
+    "id": "it03",
+    "name": "Leather armor",
+    "type": "passive",
+    "range": 0,
+    "cost": 10,
+    "effect": { "armor": 3 },
+    "description": "+3 Armor class"
+  },
+
+  "full_armor": {
+    "id": "it04",
+    "name": "Full armor",
+    "type": "passive",
+    "range": 0,
+    "cost": 15,
+    "effect": { "armor": 4, "movement": -2 },
+    "description": "+4 Armor class, -2 Movement"
+  },
+
+  "speed_boots": {
+    "id": "it05",
+    "name": "Speed boots",
+    "type": "passive",
+    "range": 0,
+    "cost": 10,
+    "effect": { "movement": 2 },
+    "description": "+2 Movement"
+  },
+
+  "small_mana_potion": {
+    "id": "it06",
+    "name": "Small mana potion",
+    "type": "active",
+    "range": 0,
+    "uses": 1,
+    "cost": 10,
+    "effect": { "magicPoints": 5 },
+    "description": "+5 magic points"
+  },
+
+  "large_shield": {
+    "id": "it07",
+    "name": "Large shield",
+    "type": "passive",
+    "range": 0,
+    "cost": 10,
+    "effect": { "armor": 3, "movement": -1 },
+    "description": "+3 Armor class, -1 movement"
+  },
+
+  "large_healing_potion": {
+    "id": "it08",
+    "name": "Large healing potion",
+    "type": "active",
+    "range": 0,
+    "uses": 1,
+    "cost": 4,
+    "effect": { "hp": 20 },
+    "description": "Recover 20 hit points"
+  },
+  
+  "large_mana_potion": {
+    "id": "it09",
+    "name": "Large mana potion",
+    "type": "active",
+    "range": 0,
+    "uses": 1,
+    "cost": 15,
+    "effect": { "magicPoints": 10 },
+    "description": "+10 magic points"
   }
 }

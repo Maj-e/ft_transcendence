@@ -19,5 +19,8 @@ export class Mage extends BaseClass {
 
 		//	Initial Hit Points recalculated
 		this.currentHP = this.maxHP;
+
+		//	Initial magic points recovered each turn
+		this.magicPointsRecoveredPerTurn = 1;
 	}
 }

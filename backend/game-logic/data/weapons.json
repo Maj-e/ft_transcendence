@@ -19,8 +19,9 @@
     "range": 1,
     "cost": 0,
     "attack_skill": "melee",
+    "bonus": { "damage" : 2 },
     "animation_key": "attack_sword_2h",
-    "description": "A regular two-handed sword"
+    "description": "A regular two-handed sword, +2 damage"
   },
 
   "bow": {
@@ -28,7 +29,7 @@
     "name": "Bow",
     "type": "ranged",
     "handedness": "two",
-    "range": 10,
+    "range": 15,
     "cost": 0,
     "attack_skill": "ranged",
     "animation_key": "attack_bow",
@@ -40,7 +41,7 @@
     "name": "Dagger",
     "type": "ranged",
     "handedness": "one",
-    "range": 4,
+    "range": 8,
     "cost": 0,
     "attack_skill": "ranged",
     "animation_key": "throw",
@@ -69,5 +70,30 @@
     "attack_skill": "melee",
     "animation_key": "attack_sword_2h",
     "description": "A regular two-handed axe"
+  },
+
+  "long_bow": {
+    "id": "we07",
+    "name": "Long bow",
+    "type": "ranged",
+    "handedness": "two",
+    "range": 20,
+    "cost": 0,
+    "attack_skill": "ranged",
+    "animation_key": "attack_bow",
+    "description": "A long bow and arrows, better range"
+  },
+
+    "precission_bow": {
+    "id": "we08",
+    "name": "Bow",
+    "type": "ranged",
+    "handedness": "two",
+    "range": 15,
+    "cost": 0,
+    "attack_skill": "ranged",
+    "bonus": { "ranged" : 2 },
+    "animation_key": "attack_bow",
+    "description": "A well balanced bow and arrows, +2 ranged attacks"
   }
 }

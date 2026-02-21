@@ -32,7 +32,7 @@ export function	attackPlayer(attacker, target) {
 			message: 'Target out of weapon range'
 		};
 	
-	let result = attack(attacker, target, weapon.attack_skill);
+	let result = attack(attacker, target, weapon);
 	if (result.hit) {
 		let damage = rollDamage();
 		const previousHP = target.currentHP;
@@ -47,6 +47,10 @@ export function	attackPlayer(attacker, target) {
 			case 'magic':
 				damage += attacker.int_mod;
 				break;
+		}
+
+		if (weapon.bonus && weapon.bonus.damage) {
+			damage += weapon.bonus.damage;
 		}
 
 		target.takeDamage(damage);

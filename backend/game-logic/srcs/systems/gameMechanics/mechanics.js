@@ -23,8 +23,9 @@ export function rollDamage(dice = 6) {
 **	Gets the attack modifier of the type received, rolls a die
 **	and checks if the attack hits comparing to the defender's Armor Class
 */
-export function attack(attacker, defender, type = 'melee') {
+export function attack(attacker, defender, weapon) {
 	let	attackValue;
+	const type = weapon.attack_skill;
 	switch(type) {
 		case 'melee' :
 			attackValue = attacker.meleeAttack;
@@ -38,6 +39,11 @@ export function attack(attacker, defender, type = 'melee') {
 		default:
 			attackValue = 0;
 	}
+
+	if (weapon.bonus && weapon.bonus[type]) {
+		attackValue += weapon.bonus[type];
+	}
+
 	const roll = rolld20();
 	const isCriticalFail = roll === 1;
 	const isCriticalHit = roll === 20;

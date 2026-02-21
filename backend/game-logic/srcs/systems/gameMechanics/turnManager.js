@@ -216,6 +216,7 @@ class   TurnManager {
         this.activePlayer.hasCommitted = false; //  action flag reset
         this.activePlayer.moveCount = 0; //  movement count reset
         this.activePlayer.isPlayerTurn = false;
+        this.activePlayer.recoverMagicPoints();
         
         // Skip dead players
         let attempts = 0;

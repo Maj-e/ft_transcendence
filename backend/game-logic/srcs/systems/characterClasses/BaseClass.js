@@ -52,6 +52,7 @@ export default class BaseClass {
 		// Spells
 		this.spells = [];
 		this.cooldowns = {};
+		this.magicPointsRecoveredPerTurn = 0;
 
 		//	Flag for character death
 		this.isDead = false;
@@ -161,6 +162,10 @@ export default class BaseClass {
 		} catch (error) {
 			return { success: false, message: error.message };
 		}
+	}
+
+	recoverMagicPoints() {
+		this.magicPoints += this.magicPointsRecoveredPerTurn;
 	}
 }
 
