@@ -1,6 +1,8 @@
 import { rolld20, getManhattanDistance } from './mechanics.js'
 import BaseClass from '../characterClasses/BaseClass.js'
 import { attackPlayer } from './combat.js'
+import { castSpell } from './castSpell.js';
+import { getSpell } from './spellSystem.js';
 
 /*
 
@@ -183,8 +185,8 @@ class   TurnManager {
                 return attackResult;
             
             case "castSpell":
-                //  TO DO
-                break ;
+                const spellResult = this._handleSpellCast(this.activePlayer, action);
+                return spellResult;
             
             case "endTurn":
                 // Manually end turn without performing any action
@@ -339,6 +341,12 @@ class   TurnManager {
             combat: combatResult
         };
     }
+
+    // Spell casting handler
+    _handleSpellCast(caster, action) {
+        return castSpell(caster, this.players, action);
+    }
+
 }
 
 export default TurnManager;

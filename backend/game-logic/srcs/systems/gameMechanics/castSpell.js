@@ -9,40 +9,36 @@ import { applyBuffs } from "./applyBuffs.js";
 **  @returns {object|false} - Object with cast info or false if invalid
 */
 
-export function castSpell(caster, target, spellId) {
+export function castSpell(caster, players, action) {
     
-    const spell = getSpell(spellId);
-    if (!spell) return false;
+    const spell = getSpell(action.spellId);
+    if (!spell) {
+        return { success: false, message: 'Spell not found' };
+    }
 
     // Has spell?
-    if (!caster.spells.includes(spellId)) return false;
+    if (!caster.spells.includes(spellId)) {
+        return { success: false, message: 'Caster doesn\'t know that spell' };
+    }
 
     // Cooldown?
-    if (caster.cooldowns[spellId] > 0) return false;
+    if (caster.cooldowns[spellId] > 0) {
+        return { success: false, message : 'Spell is on cooldown' };
+    }
+
 
     // MP cost
-    if (spell.costMP && caster.magicPoints < spell.costMP) return false;
+    if (spell.costMP && caster.magicPoints < spell.costMP){
+        return { success: false, message: 'Not enough MP' };
+    }
 
     // Pay costs
     if (spell.costMP) caster.magicPoints -= spell.costMP;
 
     // Resolve targets
-    let targets = [];
-    switch (spell.target) {
-        case "self":
-            targets = [caster];
-            break;
-        case "ally":
-        case "enemy":
-            if (!Array.isArray(target)) targets = [target];
-            else targets = target;
-            break;
-        case "area":
-            if (!Array.isArray(target)) throw new Error("Area spells require an array of targets");
-            targets = target;
-            break;
-        default:
-            throw new Error(`Unknown target type: ${spell.target}`);
+    const targets = resolveSpellTargets(spell, caster, players, action);
+    if (!targets || targets.length === 0) {
+        return { success: false, message: 'No valid targets' };
     }
 
     // Apply effects
@@ -56,8 +52,9 @@ export function castSpell(caster, target, spellId) {
     caster.cooldowns[spellId] = spell.cooldown;
 
     return {
+        success: true,
         caster: caster.name,
-        spell: spellId,
+        spell: action.spellId,
         targets: effectsLog
     };
 }
@@ -96,4 +93,29 @@ function applySpellEffects(caster, target, spell) {
         appliedEffects.debuff = effects.debuff;
     }
     return appliedEffects;
+}
+
+function resolveSpellTargets(spell, caster, players, action) {
+    switch (spell.target) {
+        case "self":
+            return [caster];
+        case "ally":
+        case "enemy":
+            if (!action.targetId) return [];
+            return players.filter(p => p.id === action.targetId);
+        case "area":
+            if (!action.areaCenter) return [];
+            const radius = spell.effects.aoeDamage?.radius || 1;
+            return getPlayersInArea(action.areaCenter, radius, players);
+        default:
+            return [];
+    }
+}
+
+function getPlayersInArea(center, radius, players) {
+    return players.filter(player => {
+        const dx = Math.abs(player.position.x - center.x);
+        const dy = Math.abs(player.position.y - center.y);
+        return (dx + dy <= radius);
+    });
 }
