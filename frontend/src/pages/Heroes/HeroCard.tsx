@@ -18,18 +18,8 @@ export default function HeroCard({ hero }: { hero: Hero }) {
       <div style={{ width: '100%', height: 180, marginBottom: 8 }}>
         <HeroModelViewer classType={hero.class} />
       </div>
-      <div style={{ marginTop: 8 }}>
-        <strong>Stats:</strong>
-        <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
-          {Object.entries(hero.stats).map(([key, value]) => (
-            <li key={key} style={{ fontSize: 13 }}>
-              <span style={{ textTransform: "capitalize" }}>{key}</span>: {value}
-            </li>
-          ))}
-        </ul>
-        <div style={{ marginTop: 8 }}>
-          <HeroStatsRadar stats={hero.stats} />
-        </div>
+      <div style={{ marginTop: 8, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+        <HeroStatsRadar stats={hero.stats} />
       </div>
     </div>
   );

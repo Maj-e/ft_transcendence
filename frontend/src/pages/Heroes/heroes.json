@@ -1,7 +1,7 @@
 [
   {
     "id": "fighter",
-    "name": "Fighter",
+    "name": "Fighter name",
     "class": "fighter",
     "stats": { "str": 8, "dex": 6, "con": 7, "int": 3, "melee": 9, "ranged": 4, "magic": 2 }
   },
