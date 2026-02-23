@@ -3,6 +3,7 @@
 ** Shared atributes and skills across all game classes
 */
 //import { Stats } from "../../../models/Character";
+import { getTalent } from '../../index.js';
 import { getWeapon } from '../gameMechanics/weaponSystem.js';
 
 export default class BaseClass {
@@ -56,6 +57,10 @@ export default class BaseClass {
 
 		//	Flag for character death
 		this.isDead = false;
+
+		//	Shop system variables
+		this.maxCustomizationPoints = 0;
+		this.currentCustomizationPoints = 0;
 	}
 
 	//	Modifiers
@@ -166,6 +171,55 @@ export default class BaseClass {
 
 	recoverMagicPoints() {
 		this.magicPoints += this.magicPointsRecoveredPerTurn;
+	}
+
+	buyCustomizationElement(elementId) {
+		const found = findElementById(elementId);
+		if (!found)
+			return { success: false, message: "Element not found" };
+
+		const { type, data } = found;
+		const cost = data.cost ?? 0;
+
+		if (cost > this.currentCustomizationPoints)
+			return { success: false, message: "Not enough customization points" };
+
+		if (data.class && data.class !== this.className)
+			return { success: false, message: "This element is exclusive for class " + data.class };
+
+		if (type === "talent" && this.talents.includes(elementId))
+			return { success: false, message: "Talent already acquired" };
+		if (type === "spell" && this.spells.includes(elementId))
+			return { success: false, message: "Spell already acquired" };
+		if ((type === "weapon" || type === "item") && this.inventory.includes(elementId))
+			return { success: false, message: "Already acquired" };
+
+		if (type === "talent") this.addTalent(elementId);
+		if (type === "spell") this.addSpell(elementId);
+		if (type === "weapon" || type === "item") this.inventory.push(elementId);
+		this.currentCustomizationPoints -= cost;
+
+		return { success: true, message: "Element acquired", cost};
+	}
+
+	findElementById(elementId) {
+		try {
+			const talentData = getTalent(elementId);
+			return { type: "talent", data: talentData };
+		} catch {}
+		try {
+			const weaponData = getWeapon(elementId);
+			return { type: "weapon", data: weaponData };
+		} catch {}
+		try {
+			const spellData = getSpell(elementId);
+			return { type: "spell", data: spellData };
+		} catch {}
+		try {
+			const itemData = getItem(elementId);
+			return { type: "item", data: itemData };
+		} catch {}
+		return null;
 	}
 }
 
