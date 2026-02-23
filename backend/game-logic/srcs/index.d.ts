@@ -61,6 +61,7 @@ export class BaseClass {
     // Game state (set externally)
     id?: number | string;
     position?: { x: number; y: number };
+    teamId?: string;
     
     // Stat modifiers (getters)
     readonly str_mod: number;

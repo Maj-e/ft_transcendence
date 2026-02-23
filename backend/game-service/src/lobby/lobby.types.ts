@@ -8,4 +8,5 @@ export interface LobbyPlayer {
     name: string;
     ready: boolean;
     selectedCharacterId?: string;
+    teamId?: string;
 }

@@ -6,6 +6,9 @@ import { LobbyPlayer } from "./lobby.types";
 import { GameService } from "../game/game.service";
 import { CharacterService } from "../character/character.service";
 
+//  Temporary TEAMS
+const TEAMS = ['red', 'blue', 'green'];
+
 @Injectable()
 export class LobbyManager implements OnModuleInit {
     private lobbies = new Map<string, Lobby>();
@@ -41,12 +44,19 @@ export class LobbyManager implements OnModuleInit {
             throw new Error("User must create a character first");
         }
 
+        const teamCounts = TEAMS.map(team =>
+            Array.from(lobby.players.values()).filter(p => p.teamId === team).length
+        ); 
+        const minCount = Math.min(...teamCounts);
+        const teamId = TEAMS[teamCounts.indexOf(minCount)];
+
         const lobby = this.getGlobalLobby();
         const player: LobbyPlayer = {
             id: userId,
             name: name,
             ready: false,
-            selectedCharacterId: characters[0].id // Autoselected by default
+            selectedCharacterId: characters[0].id, // Autoselected by default
+            teamId
         };
 
         lobby.addPlayer(player);

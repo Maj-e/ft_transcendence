@@ -61,6 +61,8 @@ export default class BaseClass {
 		//	Shop system variables
 		this.maxCustomizationPoints = 0;
 		this.currentCustomizationPoints = 0;
+
+		this.teamId;
 	}
 
 	//	Modifiers
