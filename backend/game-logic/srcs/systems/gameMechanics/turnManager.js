@@ -21,6 +21,7 @@ class   TurnManager {
         this.turnNumber = 1;    // Turn counter
         this.map = map;         // Map is received as a parameter
         this._lastCombatResult = null; // Stores combat info for response
+        this.gameOver = false;
     }
 
     addPlayer(player) {
@@ -200,7 +201,12 @@ class   TurnManager {
                 return { success: false, message: "Invalid action" };
 
         }
-        this.nextTurn();
+        const turnResult = this.nextTurn();
+
+        if (turnResult && turnResult.victory) {
+            return turnResult;
+        }
+
         const response = {
             success: true,
             message: "Turn completed",
@@ -217,13 +223,14 @@ class   TurnManager {
 
 
     //  Next player's turn
-    nextTurn() {        
+    nextTurn() {
+        
         this.activePlayer.hasMoved = false; //  movement flag reset
         this.activePlayer.hasCommitted = false; //  action flag reset
         this.activePlayer.moveCount = 0; //  movement count reset
         this.activePlayer.isPlayerTurn = false;
         this.activePlayer.recoverMagicPoints();
-        
+                
         // Skip dead players
         let attempts = 0;
         const maxAttempts = this.players.length;
@@ -239,14 +246,30 @@ class   TurnManager {
             attempts++;
         } while (this.activePlayer.isDead && attempts < maxAttempts);
         
+        if (this.gameOver) {
+            return { victory: true, message: 'Game already ended' };
+        }
+        
+        const victoryResult = checkTeamVictory(this.players);
+        if (victoryResult.victory) {
+            this.gameOver = true;
+            return victoryResult;
+        }
         
         // If all players are dead, game over
         if (attempts >= maxAttempts && this.activePlayer.isDead) {
-            console.log('Game Over: All players are dead');
+            this.gameOver = true;
+            return { victory: true, message: 'Game Over: All players are dead' };
+        }
+        
+        return {
+            success: true,
+            turnNumber: this.turnNumber,
+            activePlayerId: this.activePlayer.id
         }
     }
-
-
+    
+    
     //  Game state for the frontend
     getGameState() {
         return {
@@ -354,6 +377,22 @@ class   TurnManager {
     _activateTalent(activeCharacter, action) {
         return activateTalent(activeCharacter, this.players, action);
     }
+
+}
+
+function checkTeamVictory(players) {
+    const aliveTeams = new Set(
+        players.filter(p => !p.isDead).map(p => p.teamId)
+    );
+    if (aliveTeams.size === 1 && players.length > 1) {
+        const winningTeam = Array.from(aliveTeams)[0];
+        return {
+            victory: true,
+            winningTeam,
+            message: `Game over: Team ${winningTeam} wins!`
+        }
+    }
+    return { victory: false };
 }
 
 export default TurnManager;
