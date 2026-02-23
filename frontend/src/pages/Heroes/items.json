@@ -1,0 +1,37 @@
+[
+  {
+    "id": "sword_iron",
+    "name": "Iron Sword",
+    "type": "weapon",
+    "description": "A basic iron sword.",
+    "stats": { "melee": 2 }
+  },
+  {
+    "id": "bow_wooden",
+    "name": "Wooden Bow",
+    "type": "weapon",
+    "description": "A simple wooden bow.",
+    "stats": { "ranged": 2 }
+  },
+  {
+    "id": "robe_apprentice",
+    "name": "Apprentice Robe",
+    "type": "armor",
+    "description": "A robe for beginner mages.",
+    "stats": { "magic": 1, "con": 1 }
+  },
+  {
+    "id": "shield_wooden",
+    "name": "Wooden Shield",
+    "type": "shield",
+    "description": "A basic wooden shield.",
+    "stats": { "con": 2 }
+  },
+  {
+    "id": "amulet_health",
+    "name": "Amulet of Health",
+    "type": "accessory",
+    "description": "Increases constitution.",
+    "stats": { "con": 3 }
+  }
+]
