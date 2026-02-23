@@ -2,11 +2,12 @@
 import React, { useEffect, useState } from "react";
 import "./HeroDetails.css";
 import { useParams } from "react-router-dom";
-import HeroStatsRadar from "./HeroStatsRadar";
+import TotalStats from "./TotalStats";
 import HeroModelViewer from "./HeroModelViewer";
 
 import Navbar from "../../components/Navbar/Navbar";
 import ItemSlot, { Item } from "./ItemSlot";
+import ItemSlotRow from "./ItemSlotRow";
 
 export default function HeroDetails() {
   const { id } = useParams<{ id: string }>();
@@ -33,51 +34,71 @@ export default function HeroDetails() {
       <div className="hero-details-main">
         {/* Stats Section */}
         <div className="hero-details-stats">
-          <HeroModelViewer classType={hero.class} />
-          <div style={{ marginTop: 16, width: '100%' }}>
-            <HeroStatsRadar stats={hero.stats} width={200} height={160} />
+          <div className="hero-visual-block">
+            <HeroModelViewer classType={hero.class} />
+          </div>
+          <div className="hero-total-stats-block">
+            <TotalStats stats={hero.stats} />
           </div>
         </div>
 
         {/* Inventory Section */}
         <div className="hero-details-items">
-          <h2 className="hero-details-text" style={{ fontWeight: 700, fontSize: 28, marginBottom: 8 }}>{hero.name}</h2>
-          <div className="hero-details-text" style={{ color: '#c4a35a', fontSize: 16, marginBottom: 16 }}>{hero.class}</div>
-          <div style={{ marginTop: 24 }}>
-            <h3 className="hero-details-text" style={{ fontWeight: 600, fontSize: 18, marginBottom: 8 }}>Equipped Items</h3>
-            {/* Equipment Row */}
-            <div className="item-slots-row">
-              {hero.equipped && hero.equipped.length > 0 ? (
-                hero.equipped
-                  .map((itemId: string) => items.find(i => i.id === itemId))
-                  .filter(item => item && ["armor", "shield", "accessory"].includes(item.type))
-                  .map(item => <div className="item-slot" key={item.id}><ItemSlot item={item} /></div>)
-              ) : (
-                <div className="hero-details-text" style={{ color: '#aaa', fontSize: 13 }}>No equipment</div>
-              )}
-            </div>
-            {/* Attacks Row */}
-            <div className="item-slots-row">
-              {hero.equipped && hero.equipped.length > 0 ? (
-                hero.equipped
-                  .map((itemId: string) => items.find(i => i.id === itemId))
-                  .filter(item => item && item.type === "weapon")
-                  .map(item => <div className="item-slot" key={item.id}><ItemSlot item={item} /></div>)
-              ) : (
-                <div className="hero-details-text" style={{ color: '#aaa', fontSize: 13 }}>No attacks</div>
-              )}
-            </div>
-            <h3 className="hero-details-text" style={{ fontWeight: 600, fontSize: 18, marginBottom: 8, marginTop: 24 }}>Available Items</h3>
-            <div className="item-slots-grid">
-              {hero.available && hero.available.length > 0 ? (
-                hero.available
-                  .map((itemId: string) => items.find(i => i.id === itemId))
-                  .filter(item => !!item)
-                  .map(item => <div className="item-slot" key={item.id}><ItemSlot item={item} /></div>)
-              ) : (
-                <div className="hero-details-text" style={{ color: '#aaa', fontSize: 13 }}>No available items</div>
-              )}
-            </div>
+          <h2 className="hero-details-title">{hero.name}</h2>
+          <div className="hero-details-class">{hero.class}</div>
+          <div className="hero-details-inventory-block">
+            <h3 className="hero-details-section">Equipped Items</h3>
+            <div className="hero-details-row-label">Equipment</div>
+            <ItemSlotRow
+              items={
+                hero.equipped && hero.equipped.length > 0
+                  ? hero.equipped
+                      .map((itemId: string) => items.find(i => i.id === itemId))
+                      .filter(item => item && ["armor", "shield", "accessory"].includes(item.type))
+                  : []
+              }
+            />
+            <div className="hero-details-row-label hero-details-row-label-abilities">Abilities</div>
+            <ItemSlotRow
+              items={
+                hero.equipped && hero.equipped.length > 0
+                  ? hero.equipped
+                      .map((itemId: string) => items.find(i => i.id === itemId))
+                      .filter(item => item && item.type === "weapon")
+                  : []
+              }
+            />
+            <h3 className="hero-details-section hero-details-section-available">Available Items</h3>
+            <div className="hero-details-row-label">Equipment</div>
+            <ItemSlotRow
+              items={
+                hero.available && hero.available.length > 0
+                  ? hero.available
+                      .map((itemId: string) => items.find(i => i.id === itemId))
+                      .filter(item => item && ["armor", "shield", "accessory"].includes(item.type))
+                  : []
+              }
+            />
+            <div className="hero-details-row-label hero-details-row-label-abilities">Abilities</div>
+            <ItemSlotRow
+              items={
+                hero.available && hero.available.length > 0
+                  ? hero.available
+                      .map((itemId: string) => items.find(i => i.id === itemId))
+                      .filter(item => item && item.type === "weapon")
+                  : []
+              }
+            />
+            <div className="hero-details-row-label">Other</div>
+            <ItemSlotRow
+              items={
+                hero.available && hero.available.length > 0
+                  ? hero.available
+                      .map((itemId: string) => items.find(i => i.id === itemId))
+                      .filter(item => item && !["armor", "shield", "accessory", "weapon"].includes(item.type))
+                  : []
+              }
+            />
           </div>
         </div>
       </div>
