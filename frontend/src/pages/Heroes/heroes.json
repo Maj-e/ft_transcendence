@@ -1,11 +1,28 @@
 [
   {
-    "id": "fighter",
+    "id": "fighter 1",
     "name": "Fighter name",
     "class": "fighter",
     "stats": { "str": 8, "dex": 6, "con": 7, "int": 3, "melee": 9, "ranged": 4, "magic": 2 },
-    "equipped": ["sword_iron", "shield_wooden"],
-    "available": ["amulet_health"]
+    "equipped": [
+      "sword_iron",
+      "shield_wooden",
+      "robe_apprentice",
+      "amulet_health",
+      "bow_wooden"
+    ],
+    "available": [
+      "amulet_health",
+      "shield_wooden",
+      "robe_apprentice",
+      "bow_wooden",
+      "sword_iron",
+      "amulet_health",
+      "shield_wooden",
+      "robe_apprentice",
+      "bow_wooden",
+      "sword_iron"
+    ]
   },
   {
     "id": "ranger",

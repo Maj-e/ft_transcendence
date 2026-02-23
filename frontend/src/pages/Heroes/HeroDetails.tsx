@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from "react";
+import "./HeroDetails.css";
 import { useParams } from "react-router-dom";
 import HeroStatsRadar from "./HeroStatsRadar";
 import HeroModelViewer from "./HeroModelViewer";
@@ -28,47 +29,53 @@ export default function HeroDetails() {
   return (
     <div>
       <Navbar />
-      <div style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'flex-start',
-        gap: 32,
-        margin: '32px auto',
-        background: 'rgba(255,255,255,0.03)',
-        borderRadius: 8,
-        padding: 24,
-        maxWidth: 700
-      }}>
-        <div style={{ flex: '0 0 220px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+
+      <div className="hero-details-main">
+        {/* Stats Section */}
+        <div className="hero-details-stats">
           <HeroModelViewer classType={hero.class} />
           <div style={{ marginTop: 16, width: '100%' }}>
             <HeroStatsRadar stats={hero.stats} width={200} height={160} />
           </div>
         </div>
-        <div style={{ flex: 1 }}>
-          <h2 style={{ fontWeight: 700, fontSize: 28, marginBottom: 8 }}>{hero.name}</h2>
-          <div style={{ color: '#c4a35a', fontSize: 16, marginBottom: 16 }}>{hero.class}</div>
+
+        {/* Inventory Section */}
+        <div className="hero-details-items">
+          <h2 className="hero-details-text" style={{ fontWeight: 700, fontSize: 28, marginBottom: 8 }}>{hero.name}</h2>
+          <div className="hero-details-text" style={{ color: '#c4a35a', fontSize: 16, marginBottom: 16 }}>{hero.class}</div>
           <div style={{ marginTop: 24 }}>
-            <h3 style={{ fontWeight: 600, fontSize: 18, marginBottom: 8 }}>Objets équipés</h3>
-            <div style={{ marginBottom: 24 }}>
+            <h3 className="hero-details-text" style={{ fontWeight: 600, fontSize: 18, marginBottom: 8 }}>Equipped Items</h3>
+            {/* Equipment Row */}
+            <div className="item-slots-row">
               {hero.equipped && hero.equipped.length > 0 ? (
-                hero.equipped.map((itemId: string) => {
-                  const item = items.find(i => i.id === itemId);
-                  return <ItemSlot key={itemId} item={item} />;
-                })
+                hero.equipped
+                  .map((itemId: string) => items.find(i => i.id === itemId))
+                  .filter(item => item && ["armor", "shield", "accessory"].includes(item.type))
+                  .map(item => <div className="item-slot" key={item.id}><ItemSlot item={item} /></div>)
               ) : (
-                <div style={{ color: '#aaa', fontSize: 13 }}>Aucun objet équipé</div>
+                <div className="hero-details-text" style={{ color: '#aaa', fontSize: 13 }}>No equipment</div>
               )}
             </div>
-            <h3 style={{ fontWeight: 600, fontSize: 18, marginBottom: 8 }}>Objets disponibles</h3>
-            <div>
-              {hero.available && hero.available.length > 0 ? (
-                hero.available.map((itemId: string) => {
-                  const item = items.find(i => i.id === itemId);
-                  return <ItemSlot key={itemId} item={item} />;
-                })
+            {/* Attacks Row */}
+            <div className="item-slots-row">
+              {hero.equipped && hero.equipped.length > 0 ? (
+                hero.equipped
+                  .map((itemId: string) => items.find(i => i.id === itemId))
+                  .filter(item => item && item.type === "weapon")
+                  .map(item => <div className="item-slot" key={item.id}><ItemSlot item={item} /></div>)
               ) : (
-                <div style={{ color: '#aaa', fontSize: 13 }}>Aucun objet disponible</div>
+                <div className="hero-details-text" style={{ color: '#aaa', fontSize: 13 }}>No attacks</div>
+              )}
+            </div>
+            <h3 className="hero-details-text" style={{ fontWeight: 600, fontSize: 18, marginBottom: 8, marginTop: 24 }}>Available Items</h3>
+            <div className="item-slots-grid">
+              {hero.available && hero.available.length > 0 ? (
+                hero.available
+                  .map((itemId: string) => items.find(i => i.id === itemId))
+                  .filter(item => !!item)
+                  .map(item => <div className="item-slot" key={item.id}><ItemSlot item={item} /></div>)
+              ) : (
+                <div className="hero-details-text" style={{ color: '#aaa', fontSize: 13 }}>No available items</div>
               )}
             </div>
           </div>

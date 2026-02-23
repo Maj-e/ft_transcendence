@@ -1,0 +1,57 @@
+.item-slot {
+  width: 64px;
+  height: 64px;
+  background: rgba(255,255,255,0.08);
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  transition: box-shadow 0.2s;
+}
+.item-slot:hover {
+  box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+}
+.item-slots-row {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.item-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(60px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.hero-details-text {
+  color: #fff;
+}
+/* HeroDetails.css */
+
+.hero-details-main {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 32px;
+  margin: 96px 0 32px 0;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+  padding: 24px;
+  min-width: 100vw;
+  width: 100vw;
+  min-height: 100vh;
+}
+
+.hero-details-stats {
+  width: 22%;
+  min-width: 180px;
+  max-width: 260px;
+}
+
+.hero-details-items {
+  flex: 1;
+  min-width: 320px;
+  max-width: 340px;
+}
