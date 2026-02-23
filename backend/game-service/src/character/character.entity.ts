@@ -44,6 +44,12 @@ export class CharacterEntity {
   @Column()
   magicPoints: number;
 
+  @Column()
+  maxCustomizationPoints: number;
+
+  @Column()
+	currentCustomizationPoints: number;
+
   @Column('simple-array')
   talents: string[];
 
