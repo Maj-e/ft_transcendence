@@ -188,6 +188,10 @@ class   TurnManager {
                 const spellResult = this._handleSpellCast(this.activePlayer, action);
                 return spellResult;
             
+            case "activateTalent":
+                const talentActivationResult = this._activateTalent(this.activePlayer, action);
+                return talentActivationResult;
+
             case "endTurn":
                 // Manually end turn without performing any action
                 break;
@@ -347,6 +351,9 @@ class   TurnManager {
         return castSpell(caster, this.players, action);
     }
 
+    _activateTalent(activeCharacter, action) {
+        return activateTalent(activeCharacter, this.players, action);
+    }
 }
 
 export default TurnManager;

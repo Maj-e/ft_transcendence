@@ -29,6 +29,56 @@
       "cost": 2,
       "effects": { "hp": 5 },
       "description": "Increase your maximum HP by 5 points."
+    },
+    {
+      "id": "ta16",
+      "talentId": "fighter_whirlwind_attack",
+      "class": "fighter",
+      "name": "Whirlwind Attack",
+      "type": "active",
+      "cost": 3,
+      "effects": { "melee_aoe": 2 },
+      "description": "Perform a spinning attack that deals +2 melee damage to all adjacent enemies. Usable once per battle."
+    },
+    {
+      "id": "ta17",
+      "talentId": "fighter_shield_bash",
+      "class": "fighter",
+      "name": "Shield Bash",
+      "type": "active",
+      "cost": 2,
+      "effects": { "stun": 1 },
+      "description": "Bash an enemy with your shield, dealing minor damage and stunning them for 1 turn. Requires a shield."
+    },
+    {
+      "id": "ta18",
+      "talentId": "fighter_battle_cry",
+      "class": "fighter",
+      "name": "Battle Cry",
+      "type": "active",
+      "cost": 2,
+      "effects": { "melee": 1, "ranged": 1 },
+      "description": "Inspire yourself and allies, granting +1 to melee and ranged attack modifiers for 2 turns."
+    },
+    {
+      "id": "ta19",
+      "talentId": "fighter_parry",
+      "class": "fighter",
+      "name": "Parry",
+      "type": "active",
+      "cost": 2,
+      "effects": { "armor": 2 },
+      "description": "Focus on defense, gaining +2 Armor Class until your next turn."
+    },
+    {
+      "id": "ta20",
+      "talentId": "fighter_second_wind",
+      "class": "fighter",
+      "name": "Second Wind",
+      "type": "active",
+      "cost": 3,
+      "effects": { "heal": 5 },
+      "description": "Instantly recover 5 HP. Usable once per battle."
     }
   ],
   "mage": [
