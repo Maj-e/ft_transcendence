@@ -14,6 +14,7 @@ import { Repository } from "typeorm";
 import { UserAccountEntity } from "./entities/user-account.entity";
 import { CreateAccountDto } from "./dto/create-account.dto";
 import { UpdateAccountDto } from "./dto/update-account.dto";
+import { calculateCustomizationPoints } from "@game/logic";
 
 @Injectable()
 export class AccountsService {
@@ -120,9 +121,16 @@ export class AccountsService {
   ): Promise<UserAccountEntity> {
     account.email = dto.email;
     account.imageUrl = dto.imageUrl ?? account.imageUrl;
-    account.profileData = dto.profileData;
+    account.profileData = {
+      ...dto.profileData,
+      approvedProjects: dto.profileData.approvedProjects ?? [],
+      projectScores: dto.profileData.projectScores ?? {},
+    };
     account.lastLoginAt = new Date();
 
+    const approvedProjects = dto.profileData?.approvedProjects ?? [];
+    account.customizationPoints = calculateCustomizationPoints(approvedProjects);
+    
     const saved = await this.accountRepo.save(account);
     console.log(`[accounts] Updated login for: ${saved.login} (${saved.id})`);
     return saved;

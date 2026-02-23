@@ -74,6 +74,8 @@ export class CharacterService {
       talents: character.talents,
       inventory: character.inventory,
       spells: character.spells,
+      maxCustomizationPoints: character.maxCustomizationPoints,
+		  currentCustomizationPoints: character.currentCustomizationPoints,
     });
 
     return this.characterRepo.save(entity);
@@ -119,6 +121,8 @@ export class CharacterService {
     character.currentHP = entity.currentHP;
     character.inventory = entity.inventory || [];
     character.spells = entity.spells || [];
+    character.maxCustomizationPoints = entity.maxCustomizationPoints;
+    character.currentCustomizationPoints = entity.currentCustomizationPoints;
 
     return character;
   }

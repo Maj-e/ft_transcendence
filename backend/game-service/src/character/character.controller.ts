@@ -115,4 +115,30 @@ export class CharacterController {
       };
     }
   }
+
+  @Patch(':id/customize')
+  async customize(
+    @Param('id') id: string,
+    @Body() { elementId }: { elementId: string },
+    @Headers() headers: any
+  ) {
+    const userId = this.extractUserId(headers);
+    const character = await this.characterService.findOne(id);
+
+    if (!character) throw new NotFoundException('Character not found');
+    if (character.userId !== userId) throw new ForbiddenException('Cannot customize other users characters');
+
+    const characterInstance = await this.characterService.toBaseClass(id);
+    const result = characterInstance.buyCustomizationElement(elementId);
+
+    if (!result.success) return result;
+
+    await this.characterService.update(id, {
+      talents: characterInstance.talents,
+      spells: characterInstance.spells,
+      inventory: characterInstance.inventory,
+      currentCustomizationPoints: characterInstance.currentCustomizationPoints,
+    });
+    return result;
+  }
 }
