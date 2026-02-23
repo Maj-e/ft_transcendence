@@ -17,8 +17,8 @@ export default function Heroes() {
   return (
     <div className="heroes-container">
       <Navbar />
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24, marginTop: 32, justifyContent: 'center' }}>
-        {heroes.length === 0 && <div style={{ color: '#999' }}>No heroes found.</div>}
+      <div className="heroes-list">
+        {heroes.length === 0 && <div className="heroes-empty">No heroes found.</div>}
         {heroes.map((hero: any) => (
           <HeroCard key={hero.id} hero={hero} />
         ))}

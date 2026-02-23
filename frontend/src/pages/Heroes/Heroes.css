@@ -1,3 +1,14 @@
+.heroes-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin-top: 32px;
+  justify-content: center;
+}
+
+.heroes-empty {
+  color: #999;
+}
 .heroes-container {
   min-height: 100vh;
   background: #000;
@@ -31,34 +42,44 @@
 }
 
 .hero-card {
-  background: rgba(255,255,255,0.03);
+  background: rgba(255, 255, 255, 0.03);
   border-radius: 8px;
   padding: 1.25rem;
   font-weight: 700;
 }
 
 /* Layout: left preview column + right details column */
-.heroes-layout{
+.heroes-layout {
   display: flex;
   gap: 2rem;
   align-items: flex-start;
 }
-.heroes-left{
+.heroes-left {
   width: 42%;
 }
-.heroes-right{
+.heroes-right {
   flex: 1;
 }
-.heroes-right h1{ margin-top: 0; }
-.heroes-details{ margin-top: 1rem; color: #ccc; }
+.heroes-right h1 {
+  margin-top: 0;
+}
+.heroes-details {
+  margin-top: 1rem;
+  color: #ccc;
+}
 
 /* Generic module box used in right column */
-.module-box{
-  background: rgba(255,255,255,0.02);
+.module-box {
+  background: rgba(255, 255, 255, 0.02);
   border-radius: 8px;
   padding: 1rem;
   margin-bottom: 1rem;
   min-height: 80px;
 }
 
-.stats-row{ display:flex; gap:12px; margin-top:8px; color:#ddd; }
+.stats-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  color: #ddd;
+}

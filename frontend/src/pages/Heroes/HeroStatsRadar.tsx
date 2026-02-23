@@ -16,8 +16,11 @@ export default function HeroStatsRadar({ stats, width = 220, height = 180 }: Sta
   }));
 
   return (
-    <div style={{ width, height }} className="hero-stats-radar-container">
-      <ResponsiveContainer width="100%" height="100%">
+    <div
+      style={{ width, height, minWidth: 120, minHeight: 120 }}
+      className="hero-stats-radar-container"
+    >
+      <ResponsiveContainer width="100%" aspect={1.2}>
         <RadarChart cx="50%" cy="50%" outerRadius="80%" data={data}>
           <PolarGrid />
           <PolarAngleAxis dataKey="stat" style={{ fontSize: 12 }} />

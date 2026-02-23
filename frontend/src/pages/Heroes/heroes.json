@@ -18,7 +18,7 @@
     "stats": { "str": 2, "dex": 4, "con": 3, "int": 10, "melee": 2, "ranged": 5, "magic": 10 }
   },
     {
-    "id": "mage",
+    "id": "mage2",
     "name": "Mage",
     "class": "mage",
     "stats": { "str": 2, "dex": 4, "con": 3, "int": 10, "melee": 2, "ranged": 5, "magic": 10 }
