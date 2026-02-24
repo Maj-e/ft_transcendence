@@ -13,6 +13,7 @@ export default function HeroDetails() {
   const [hero, setHero] = useState<any>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
+  const [availableTab, setAvailableTab] = useState<string>('All');
 
   useEffect(() => {
     fetch('/src/pages/Heroes/heroes.json')
@@ -90,35 +91,47 @@ export default function HeroDetails() {
               onItemClick={setSelectedItem}
             />
             <h3 className="hero-details-section hero-details-section-available">Available Items</h3>
-            <div className="hero-details-row-label">Equipment</div>
+            {/* Tabs for filtering available items by type */}
+            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+              {['All', 'weapon', 'armor', 'shield', 'accessory', 'other'].map(tab => (
+                <div
+                  key={tab}
+                  onClick={() => setAvailableTab(tab)}
+                  style={{
+                    padding: '6px 18px',
+                    borderRadius: 8,
+                    background: availableTab === tab ? '#c4a35a' : 'rgba(255,255,255,0.08)',
+                    color: availableTab === tab ? '#222' : '#fff',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    border: 'none',
+                    outline: 'none',
+                    fontSize: 16,
+                    transition: 'background 0.2s, color 0.2s',
+                  }}
+                >
+                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                </div>
+              ))}
+            </div>
             <ItemSlotRow
               items={
                 hero.available && hero.available.length > 0
                   ? hero.available
                       .map((itemId: string) => items.find(i => i.id === itemId))
-                      .filter(Boolean)
-                  : []
-              }
-              onItemClick={setSelectedItem}
-            />
-            <div className="hero-details-row-label hero-details-row-label-abilities">Abilities</div>
-            <ItemSlotRow
-              items={
-                hero.available && hero.available.length > 0
-                  ? hero.available
-                      .map((itemId: string) => items.find(i => i.id === itemId))
-                      .filter(Boolean)
-                  : []
-              }
-              onItemClick={setSelectedItem}
-            />
-            <div className="hero-details-row-label">Other</div>
-            <ItemSlotRow
-              items={
-                hero.available && hero.available.length > 0
-                  ? hero.available
-                      .map((itemId: string) => items.find(i => i.id === itemId))
-                      .filter(Boolean)
+                      .filter((item) => {
+                        if (!item) return false;
+                        if (availableTab === 'All') return true;
+                        if (availableTab === 'other') {
+                          return (
+                            item.type !== 'weapon' &&
+                            item.type !== 'armor' &&
+                            item.type !== 'shield' &&
+                            item.type !== 'accessory'
+                          );
+                        }
+                        return item.type === availableTab;
+                      })
                   : []
               }
               onItemClick={setSelectedItem}
