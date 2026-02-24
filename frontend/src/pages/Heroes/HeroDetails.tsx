@@ -13,6 +13,7 @@ export default function HeroDetails() {
   const { id } = useParams<{ id: string }>();
   const [hero, setHero] = useState<any>(null);
   const [items, setItems] = useState<Item[]>([]);
+  const [selectedItem, setSelectedItem] = useState<Item | null>(null);
 
   useEffect(() => {
     fetch('/src/pages/Heroes/heroes.json')
@@ -40,6 +41,25 @@ export default function HeroDetails() {
           <div className="hero-total-stats-block">
             <TotalStats stats={hero.stats} />
           </div>
+          {/* Details panel under stats */}
+          <div style={{ margin: '32px 0 0 0', background: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 20, color: '#fff', minHeight: 80 }}>
+            {selectedItem ? (
+              <div>
+                <div style={{ fontWeight: 700, fontSize: '1.2em', marginBottom: 6 }}>{selectedItem.name}</div>
+                <div style={{ color: '#c4a35a', marginBottom: 8 }}>{selectedItem.type}</div>
+                <div style={{ marginBottom: 10 }}>{selectedItem.description}</div>
+                {selectedItem.stats && Object.keys(selectedItem.stats).length > 0 && (
+                  <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                    {Object.entries(selectedItem.stats).map(([key, value]) => (
+                      <li key={key}><span style={{ fontWeight: 600 }}>{key}</span>: <span>{value}</span></li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <div style={{ color: '#aaa', fontStyle: 'italic' }}>Click an item to see details</div>
+            )}
+          </div>
         </div>
 
         {/* Inventory Section */}
@@ -54,9 +74,10 @@ export default function HeroDetails() {
                 hero.equipped && hero.equipped.equipment.length > 0
                   ? hero.equipped.equipment
                       .map((itemId: string) => items.find(i => i.id === itemId))
-                      .filter(item => item && ["armor", "shield", "accessory", "None"].includes(item.type))
+                      .filter(Boolean)
                   : []
               }
+              onItemClick={setSelectedItem}
             />
             <div className="hero-details-row-label hero-details-row-label-abilities">Abilities</div>
             <ItemSlotRow
@@ -64,9 +85,10 @@ export default function HeroDetails() {
                 hero.equipped && hero.equipped.actions.length > 0
                   ? hero.equipped.actions
                       .map((itemId: string) => items.find(i => i.id === itemId))
-                      .filter(item => item && item.type === "weapon")
+                      .filter(Boolean)
                   : []
               }
+              onItemClick={setSelectedItem}
             />
             <h3 className="hero-details-section hero-details-section-available">Available Items</h3>
             <div className="hero-details-row-label">Equipment</div>
@@ -75,9 +97,10 @@ export default function HeroDetails() {
                 hero.available && hero.available.length > 0
                   ? hero.available
                       .map((itemId: string) => items.find(i => i.id === itemId))
-                      .filter(item => item && ["armor", "shield", "accessory"].includes(item.type))
+                      .filter(Boolean)
                   : []
               }
+              onItemClick={setSelectedItem}
             />
             <div className="hero-details-row-label hero-details-row-label-abilities">Abilities</div>
             <ItemSlotRow
@@ -85,9 +108,10 @@ export default function HeroDetails() {
                 hero.available && hero.available.length > 0
                   ? hero.available
                       .map((itemId: string) => items.find(i => i.id === itemId))
-                      .filter(item => item && item.type === "weapon")
+                      .filter(Boolean)
                   : []
               }
+              onItemClick={setSelectedItem}
             />
             <div className="hero-details-row-label">Other</div>
             <ItemSlotRow
@@ -95,14 +119,34 @@ export default function HeroDetails() {
                 hero.available && hero.available.length > 0
                   ? hero.available
                       .map((itemId: string) => items.find(i => i.id === itemId))
-                      .filter(item => item && !["armor", "shield", "accessory", "weapon"].includes(item.type))
+                      .filter(Boolean)
                   : []
               }
+              onItemClick={setSelectedItem}
             />
           </div>
         </div>
       </div>
 
+      {/* Details panel under stats */}
+      <div style={{ margin: '32px 0 0 0', background: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 20, color: '#fff', minHeight: 80 }}>
+        {selectedItem ? (
+          <div>
+            <div style={{ fontWeight: 700, fontSize: '1.2em', marginBottom: 6 }}>{selectedItem.name}</div>
+            <div style={{ color: '#c4a35a', marginBottom: 8 }}>{selectedItem.type}</div>
+            <div style={{ marginBottom: 10 }}>{selectedItem.description}</div>
+            {selectedItem.stats && Object.keys(selectedItem.stats).length > 0 && (
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+                {Object.entries(selectedItem.stats).map(([key, value]) => (
+                  <li key={key}><span style={{ fontWeight: 600 }}>{key}</span>: <span>{value}</span></li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <div style={{ color: '#aaa', fontStyle: 'italic' }}>Click an item to see details</div>
+        )}
+      </div>
     </div>
   );
 }
