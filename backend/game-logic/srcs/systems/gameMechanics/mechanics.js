@@ -88,7 +88,6 @@ export function getDistance(a, b) {
 		throw new Error('getDistance: position coordinates must be finite numbers');
 	}
 	
-	// Manhattan distance — consistent with movement calculation
 	const dx = Math.abs(a.position.x - b.position.x);
 	const dy = Math.abs(a.position.y - b.position.y);
 	return Math.max(dx, dy);
