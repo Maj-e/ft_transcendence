@@ -33,5 +33,103 @@
     "type": "accessory",
     "description": "Increases constitution.",
     "stats": { "con": 3 }
+  },
+  {
+    "id": "dagger_steel",
+    "name": "Steel Dagger",
+    "type": "weapon",
+    "description": "A sharp steel dagger.",
+    "stats": { "melee": 1, "speed": 2 }
+  },
+  {
+    "id": "staff_oak",
+    "name": "Oak Staff",
+    "type": "weapon",
+    "description": "A sturdy oak staff.",
+    "stats": { "magic": 2 }
+  },
+  {
+    "id": "helmet_leather",
+    "name": "Leather Helmet",
+    "type": "armor",
+    "description": "Protects the head.",
+    "stats": { "con": 1 }
+  },
+  {
+    "id": "boots_speed",
+    "name": "Boots of Speed",
+    "type": "accessory",
+    "description": "Increases movement speed.",
+    "stats": { "speed": 3 }
+  },
+  {
+    "id": "ring_magic",
+    "name": "Ring of Magic",
+    "type": "accessory",
+    "description": "Boosts magical power.",
+    "stats": { "magic": 2 }
+  },
+  {
+    "id": "cloak_shadow",
+    "name": "Cloak of Shadows",
+    "type": "armor",
+    "description": "Makes the wearer harder to detect.",
+    "stats": { "stealth": 3 }
+  },
+  {
+    "id": "shield_iron",
+    "name": "Iron Shield",
+    "type": "shield",
+    "description": "A strong iron shield.",
+    "stats": { "con": 3 }
+  },
+  {
+    "id": "amulet_mana",
+    "name": "Amulet of Mana",
+    "type": "accessory",
+    "description": "Increases mana pool.",
+    "stats": { "mana": 4 }
+  },
+  {
+    "id": "sword_fire",
+    "name": "Sword of Fire",
+    "type": "weapon",
+    "description": "Deals fire damage.",
+    "stats": { "melee": 3, "fire": 2 }
+  },
+  {
+    "id": "armor_plate",
+    "name": "Plate Armor",
+    "type": "armor",
+    "description": "Heavy plate armor.",
+    "stats": { "con": 4 }
+  },
+  {
+    "id": "gloves_thief",
+    "name": "Thief's Gloves",
+    "type": "accessory",
+    "description": "Improves dexterity.",
+    "stats": { "dex": 2 }
+  },
+  {
+    "id": "bow_long",
+    "name": "Long Bow",
+    "type": "weapon",
+    "description": "A bow with long range.",
+    "stats": { "ranged": 4 }
+  },
+  {
+    "id": "amulet_luck",
+    "name": "Amulet of Luck",
+    "type": "accessory",
+    "description": "Increases luck.",
+    "stats": { "luck": 2 }
+  },
+  {
+    "id": "shield_magic",
+    "name": "Magic Shield",
+    "type": "shield",
+    "description": "Protects against magic.",
+    "stats": { "magic": 2 }
   }
 ]

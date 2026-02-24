@@ -1,3 +1,7 @@
+.body {
+  overflow-x: hidden;
+}
+
 .hero-details-stats-fixed {
   width: 38%;
   min-width: 340px;
@@ -9,8 +13,8 @@
   left: 0;
   top: 0;
   z-index: 10;
-  background: rgba(30,30,30,0.97);
-  box-shadow: 4px 0 24px rgba(0,0,0,0.10);
+  background: rgba(30, 30, 30, 0.97);
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.1);
   padding: 48px 0 48px 48px;
   border-radius: 0 24px 24px 0;
 }
@@ -60,7 +64,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.10);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
   transition: box-shadow 0.2s;
   font-size: 22px;
 }
@@ -84,14 +88,13 @@
   justify-content: flex-start;
   align-items: flex-start;
   gap: 200px;
-  margin: 120px 0 48px 0;
+  margin: 0px 0 48px 0;
   background: rgba(255, 255, 255, 0.03);
   border-radius: 18px;
   padding: 48px;
   min-width: 600px;
-  width: calc(100vw - 38%); /* leave space for fixed stats */
+  width: 98%; /* leave space for fixed stats */
   min-height: 100vh;
-  margin-left: 38%; /* offset for fixed stats panel */
 }
 
 .hero-details-stats {
@@ -126,10 +129,10 @@
 /* TotalStats module styles */
 .total-stats-block {
   margin-top: 0;
-  background: rgba(255,255,255,0.10);
+  background: rgba(255, 255, 255, 0.1);
   border-radius: 18px;
   padding: 18px 14px;
-  box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.1);
 }
 .total-stats-title {
   color: #fff;
