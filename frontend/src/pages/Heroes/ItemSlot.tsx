@@ -1,4 +1,5 @@
-import React from "react";
+
+import "./ItemSlot.css";
 
 export type Item = {
   id: string;
@@ -8,11 +9,27 @@ export type Item = {
   stats: Record<string, number>;
 };
 
-export default function ItemSlot({ item }: { item: Item }) {
-  if (!item) return <div className="item-slot" style={{ opacity: 0.3 }} />;
+export function ItemSlot({ item }: { item: Item }) {
+  if (!item) return <div className="item-slot empty" />;
   return (
-    <div className="item-slot" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: 13, textAlign: 'center' }}>
-      {item.name}
+    <div className="item-slot">{item.name}</div>
+  );
+}
+
+export function ItemSlotRow({ items, onItemClick }: { items: Item[], onItemClick?: (item: Item) => void }) {
+  if (!items || items.length === 0) return null;
+  return (
+    <div className="item-slots-row">
+      {items.map(item => (
+        <div
+          className="item-slot"
+          key={item.id}
+          onClick={() => onItemClick && onItemClick(item)}
+          style={{ cursor: onItemClick ? 'pointer' : undefined }}
+        >
+          <ItemSlot item={item} />
+        </div>
+      ))}
     </div>
   );
 }

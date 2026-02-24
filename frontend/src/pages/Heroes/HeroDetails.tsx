@@ -6,8 +6,7 @@ import TotalStats from "./TotalStats";
 import HeroModelViewer from "./HeroModelViewer";
 
 import Navbar from "../../components/Navbar/Navbar";
-import ItemSlot, { Item } from "./ItemSlot";
-import ItemSlotRow from "./ItemSlotRow";
+import { ItemSlot, ItemSlotRow, Item } from "./ItemSlot";
 
 export default function HeroDetails() {
   const { id } = useParams<{ id: string }>();
