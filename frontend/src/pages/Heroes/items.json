@@ -131,5 +131,12 @@
     "type": "shield",
     "description": "Protects against magic.",
     "stats": { "magic": 2 }
-  }
+  },
+  {
+  "id": "None",
+  "name": "Empty Slot",
+  "type": "None",
+  "description": "",
+  "stats": {}
+}
 ]

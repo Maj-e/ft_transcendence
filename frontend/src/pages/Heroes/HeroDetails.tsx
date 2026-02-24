@@ -51,18 +51,18 @@ export default function HeroDetails() {
             <div className="hero-details-row-label">Equipment</div>
             <ItemSlotRow
               items={
-                hero.equipped && hero.equipped.length > 0
-                  ? hero.equipped
+                hero.equipped && hero.equipped.equipment.length > 0
+                  ? hero.equipped.equipment
                       .map((itemId: string) => items.find(i => i.id === itemId))
-                      .filter(item => item && ["armor", "shield", "accessory"].includes(item.type))
+                      .filter(item => item && ["armor", "shield", "accessory", "None"].includes(item.type))
                   : []
               }
             />
             <div className="hero-details-row-label hero-details-row-label-abilities">Abilities</div>
             <ItemSlotRow
               items={
-                hero.equipped && hero.equipped.length > 0
-                  ? hero.equipped
+                hero.equipped && hero.equipped.actions.length > 0
+                  ? hero.equipped.actions
                       .map((itemId: string) => items.find(i => i.id === itemId))
                       .filter(item => item && item.type === "weapon")
                   : []
