@@ -53,7 +53,7 @@ class   TurnManager {
 	// checks if there's a player in a cell
 	isEmptyCell(position) {
 		return !this.players.some(player =>
-			player.position.x == position.x && player.position.y == position.y
+			player.position.x == position.x && player.position.y == position.y && !player.isDead
 		);
 	}
 

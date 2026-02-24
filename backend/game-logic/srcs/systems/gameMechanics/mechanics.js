@@ -91,7 +91,7 @@ export function getDistance(a, b) {
 	// Manhattan distance — consistent with movement calculation
 	const dx = Math.abs(a.position.x - b.position.x);
 	const dy = Math.abs(a.position.y - b.position.y);
-	return dx + dy;
+	return Math.max(dx, dy);
 }
 
 /*
