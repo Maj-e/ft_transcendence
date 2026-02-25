@@ -61,6 +61,10 @@ export class BaseClass {
     // Game state (set externally)
     id?: number | string;
     position?: { x: number; y: number };
+    teamId?: string;
+
+    maxCustomizationPoints: number;
+    currentCustomizationPoints: number;
     
     // Stat modifiers (getters)
     readonly str_mod: number;
@@ -85,6 +89,7 @@ export class BaseClass {
     takeDamage(amount: number): void;
     heal(amount: number): void;
     equipWeapon(weaponId: string): { success: boolean; message: string; weapon?: any };
+    buyCustomizationElement(elementId: string): { success: boolean; message: string };
 }
 
 export class Mage extends BaseClass {

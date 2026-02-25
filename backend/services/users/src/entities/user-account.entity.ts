@@ -60,6 +60,9 @@ export class UserAccountEntity {
   @Column({ type: "jsonb", default: {} })
   profileData!: ProfileDataJson;
 
+  @Column({ type: "int", default: 0 })
+  customizationPoints!: number;
+
   @CreateDateColumn({ type: "timestamptz" })
   createdAt!: Date;
 

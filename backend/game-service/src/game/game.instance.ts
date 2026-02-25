@@ -17,6 +17,7 @@ export class GameInstance {
                 p.name
             );
             character.id = p.id;
+            character.teamId = p.teamId;
             // Assign initial random position using temp TurnManager
             const tempTM = new TurnManager([], map);
             character.position = tempTM.generateRandomPosition();

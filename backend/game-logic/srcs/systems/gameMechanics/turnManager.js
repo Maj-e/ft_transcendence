@@ -1,6 +1,8 @@
 import { rolld20, getManhattanDistance } from './mechanics.js'
 import BaseClass from '../characterClasses/BaseClass.js'
 import { attackPlayer } from './combat.js'
+import { castSpell } from './castSpell.js';
+import { getSpell } from './spellSystem.js';
 
 /*
 
@@ -19,6 +21,7 @@ class   TurnManager {
         this.turnNumber = 1;    // Turn counter
         this.map = map;         // Map is received as a parameter
         this._lastCombatResult = null; // Stores combat info for response
+        this.gameOver = false;
     }
 
     addPlayer(player) {
@@ -50,7 +53,7 @@ class   TurnManager {
 	// checks if there's a player in a cell
 	isEmptyCell(position) {
 		return !this.players.some(player =>
-			player.position.x == position.x && player.position.y == position.y
+			player.position.x == position.x && player.position.y == position.y && !player.isDead
 		);
 	}
 
@@ -183,9 +186,13 @@ class   TurnManager {
                 return attackResult;
             
             case "castSpell":
-                //  TO DO
-                break ;
+                const spellResult = this._handleSpellCast(this.activePlayer, action);
+                return spellResult;
             
+            case "activateTalent":
+                const talentActivationResult = this._activateTalent(this.activePlayer, action);
+                return talentActivationResult;
+
             case "endTurn":
                 // Manually end turn without performing any action
                 break;
@@ -194,7 +201,12 @@ class   TurnManager {
                 return { success: false, message: "Invalid action" };
 
         }
-        this.nextTurn();
+        const turnResult = this.nextTurn();
+
+        if (turnResult && turnResult.victory) {
+            return turnResult;
+        }
+
         const response = {
             success: true,
             message: "Turn completed",
@@ -211,12 +223,14 @@ class   TurnManager {
 
 
     //  Next player's turn
-    nextTurn() {        
+    nextTurn() {
+        
         this.activePlayer.hasMoved = false; //  movement flag reset
         this.activePlayer.hasCommitted = false; //  action flag reset
         this.activePlayer.moveCount = 0; //  movement count reset
         this.activePlayer.isPlayerTurn = false;
-        
+        this.activePlayer.recoverMagicPoints();
+                
         // Skip dead players
         let attempts = 0;
         const maxAttempts = this.players.length;
@@ -232,14 +246,30 @@ class   TurnManager {
             attempts++;
         } while (this.activePlayer.isDead && attempts < maxAttempts);
         
+        if (this.gameOver) {
+            return { victory: true, message: 'Game already ended' };
+        }
+        
+        const victoryResult = checkTeamVictory(this.players);
+        if (victoryResult.victory) {
+            this.gameOver = true;
+            return victoryResult;
+        }
         
         // If all players are dead, game over
         if (attempts >= maxAttempts && this.activePlayer.isDead) {
-            console.log('Game Over: All players are dead');
+            this.gameOver = true;
+            return { victory: true, message: 'Game Over: All players are dead' };
+        }
+        
+        return {
+            success: true,
+            turnNumber: this.turnNumber,
+            activePlayerId: this.activePlayer.id
         }
     }
-
-
+    
+    
     //  Game state for the frontend
     getGameState() {
         return {
@@ -338,6 +368,31 @@ class   TurnManager {
             combat: combatResult
         };
     }
+
+    // Spell casting handler
+    _handleSpellCast(caster, action) {
+        return castSpell(caster, this.players, action);
+    }
+
+    _activateTalent(activeCharacter, action) {
+        return activateTalent(activeCharacter, this.players, action);
+    }
+
+}
+
+function checkTeamVictory(players) {
+    const aliveTeams = new Set(
+        players.filter(p => !p.isDead).map(p => p.teamId)
+    );
+    if (aliveTeams.size === 1 && players.length > 1) {
+        const winningTeam = Array.from(aliveTeams)[0];
+        return {
+            victory: true,
+            winningTeam,
+            message: `Game over: Team ${winningTeam} wins!`
+        }
+    }
+    return { victory: false };
 }
 
 export default TurnManager;
