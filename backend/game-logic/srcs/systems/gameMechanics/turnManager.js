@@ -170,7 +170,7 @@ class   TurnManager {
                     return { success: false, message: "Player not found" };
                 }
                 
-                const changeResult = player.equipWeapon(action.weaponId);
+                const changeResult = player.selectWeapon(action.weaponId);
                 if (!changeResult.success) {
                     return changeResult;
                 }

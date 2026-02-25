@@ -164,6 +164,19 @@ export default class BaseClass {
 			this.currentHP = this.maxHP;
 	}
 
+	selectWeapon(weaponId) {
+		if (!this.equippedWeapons.includes(weaponId)) {
+			return { success: false, message: "Weapon not equipped" };
+		}
+		try {
+			const weaponData = getWeapon(weaponId);
+			this.weapon = weaponData;
+			return { success: true, message: "Weapon equipped", weapon: weaponData };
+		} catch (error) {
+			return { success: false, message: error.message };
+		}
+	}
+
 	equipWeapon(weaponId, slot) {
 		if (slot >= this.maxEquippedWeapons) {
 			return { success: false, message: "Invalid slot" };

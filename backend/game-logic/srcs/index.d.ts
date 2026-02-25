@@ -88,9 +88,10 @@ export class BaseClass {
     addSpell(spellId: any): void;
     takeDamage(amount: number): void;
     heal(amount: number): void;
-    equipWeapon(weaponId: string): { success: boolean; message: string; weapon?: any };
+    equipWeapon(weaponId: string, slot: number): { success: boolean; message: string; weapon?: any };
     buyCustomizationElement(elementId: string): { success: boolean; message: string };
-}
+    selectWeapon(weaponId: string): { success: boolean; message: string; weapon?: any };
+}   
 
 export class Mage extends BaseClass {
     constructor(name?: string);
