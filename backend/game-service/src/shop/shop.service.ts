@@ -4,6 +4,7 @@ import * as items from '@game/logic/data/items.json';
 import * as weapons from '@game/logic/data/weapons.json';
 import * as spells from '@game/logic/data/spells.json';
 import * as talents from '@game/logic/data/talents.json';
+import { buyCustomizationElement, equipItem } from '@game/logic/srcs/systems/characterClasses/BaseClass.js';
 
 @Injectable()
 export class ShopService {
@@ -68,5 +69,14 @@ export class ShopService {
             if (found) return found;
         }
         return undefined;
+    }
+
+    buyItem(id: string) {
+        return buyCustomizationElement(id);
+    }
+
+    assignItem(itemId: string, itemType: string, slot?: number) {
+        return equipItem(itemId, itemType, slot);
+
     }
 }

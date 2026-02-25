@@ -11,6 +11,9 @@ export class Barbarian extends BaseClass {
 		this.dex = 5;
 		this.con = 6;
 		this.int = 3;
+		this.talentPointsRecoveredPerTurn = 1;
+		this.maxTalentPoints = 5;
+		this.currentTalentPoints = this.maxTalentPoints;
 
 		// Barbarian initial skills
 		this.melee = 3;
