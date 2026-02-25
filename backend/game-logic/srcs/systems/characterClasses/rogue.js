@@ -20,5 +20,11 @@ export	class Rogue extends BaseClass {
 
 		//	Initial Hit Points recalculated
 		this.currentHP = this.maxHP;
+
+		//	Shop stats
+		this.maxEquippedItems = 4;
+		this.maxEquippedWeapons = 2;
+		this.maxEquippedSpells = 0;
+		this.maxEquippedTalents = 5;
 	}
 }
