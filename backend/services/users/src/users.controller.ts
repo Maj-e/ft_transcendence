@@ -17,6 +17,8 @@ import {
 import { AccountsService } from "./users.service";
 import { CreateAccountDto } from "./dto/create-account.dto";
 import { UpdateAccountDto } from "./dto/update-account.dto";
+import { UpdateProfileDto } from "./dto/update-profile.dto";
+import { UploadAvatarDto } from "./dto/upload-avatar.dto";
 
 @Controller()
 export class AccountsController {
@@ -96,5 +98,73 @@ export class AccountsController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async remove(@Param("id", ParseUUIDPipe) id: string) {
     await this.accountsService.remove(id);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // USER MANAGEMENT: Profile, Avatar, Online Status
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * PATCH /:id/profile
+   * Actualiza statusMessage del usuario.
+   */
+  @Patch(":id/profile")
+  async updateProfile(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UpdateProfileDto,
+  ) {
+    return this.accountsService.updateProfile(id, dto);
+  }
+
+  /**
+   * POST /:id/avatar
+   * Sube un avatar personalizado (base64 data URI).
+   */
+  @Post(":id/avatar")
+  @HttpCode(HttpStatus.OK)
+  async uploadAvatar(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UploadAvatarDto,
+  ) {
+    return this.accountsService.uploadAvatar(id, dto.avatar);
+  }
+
+  /**
+   * DELETE /:id/avatar
+   * Elimina el avatar personalizado, revirtiendo al avatar de la intra.
+   */
+  @Delete(":id/avatar")
+  @HttpCode(HttpStatus.OK)
+  async removeAvatar(@Param("id", ParseUUIDPipe) id: string) {
+    return this.accountsService.removeAvatar(id);
+  }
+
+  /**
+   * PATCH /:id/heartbeat
+   * Actualiza lastSeenAt para tracking de estado online.
+   */
+  @Patch(":id/heartbeat")
+  async heartbeat(@Param("id", ParseUUIDPipe) id: string) {
+    return this.accountsService.heartbeat(id);
+  }
+
+  /**
+   * GET /:id/public-profile
+   * Retorna perfil público con avatar resuelto y estado online.
+   */
+  @Get(":id/public-profile")
+  async getPublicProfile(@Param("id", ParseUUIDPipe) id: string) {
+    return this.accountsService.getPublicProfile(id);
+  }
+
+  /**
+   * POST /online-status
+   * Retorna estado online de múltiples usuarios.
+   * Body: { userIds: string[] }
+   */
+  @Post("online-status")
+  @HttpCode(HttpStatus.OK)
+  async getOnlineStatus(@Body() body: { userIds: string[] }) {
+    return this.accountsService.getOnlineStatus(body.userIds ?? []);
   }
 }

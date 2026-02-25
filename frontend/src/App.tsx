@@ -12,6 +12,7 @@ import Web from "./pages/web/Web";
 import Game from "./pages/Game/Game";
 import Heroes from "./pages/Heroes/Heroes";
 import HeroDetails from "./pages/Heroes/HeroDetails";
+import Profile from "./pages/Profile/Profile";
 import { audioManager } from "./lib/audioManager";
 import backgroundMusic from "./assets/audio/background.mp3";
 import gameMusic from "./assets/audio/game.mp3";
@@ -140,6 +141,8 @@ export default function App() {
 				<Route path="/heroes/:id" element={<HeroDetails />} />
 				<Route path="/auth/success" element={<AuthSuccess />} />
         		<Route path="/auth/error" element={<AuthError />} />
+				<Route path="/profile" element={<Profile />} />
+				<Route path="/profile/:userId" element={<Profile />} />
 				<Route path="/stats" element={<Stats />} />
 				<Route path="/monitor" element={<Monitor />} />
 				<Route path="/web" element={<Web />} />

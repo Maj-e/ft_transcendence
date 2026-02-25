@@ -63,6 +63,19 @@ export class UserAccountEntity {
   @Column({ type: "int", default: 0 })
   customizationPoints!: number;
 
+  // ─── User Management: Profile & Avatar ────────────────────────────────
+
+  @Column({ type: "varchar", length: 280, nullable: true })
+  statusMessage!: string | null;
+
+  @Column({ type: "text", nullable: true })
+  customAvatar!: string | null;
+
+  @Column({ type: "timestamptz", nullable: true })
+  lastSeenAt!: Date | null;
+
+  // ─── Timestamps ───────────────────────────────────────────────────────
+
   @CreateDateColumn({ type: "timestamptz" })
   createdAt!: Date;
 

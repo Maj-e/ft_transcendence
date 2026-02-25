@@ -1,0 +1,253 @@
+/* Profile page — austere key-value display (same style as UserInfo) */
+
+.profile-container {
+  max-width: 700px;
+  margin: 80px auto 40px;
+  padding: 16px;
+  font-family: monospace;
+  font-size: 13px;
+  color: #000;
+  background: #f0f0f0;
+}
+
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 12px;
+  background: #fff;
+  border: 1px solid #ccc;
+}
+
+.profile-avatar {
+  width: 80px;
+  height: 80px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid #ccc;
+  background: #e0e0e0;
+}
+
+.profile-avatar-placeholder {
+  width: 80px;
+  height: 80px;
+  border-radius: 4px;
+  background: #ccc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32px;
+  color: #777;
+}
+
+.profile-identity {
+  flex: 1;
+}
+
+.profile-login {
+  font-size: 18px;
+  font-weight: bold;
+  margin: 0 0 4px;
+}
+
+.profile-status {
+  color: #555;
+  font-style: italic;
+  margin: 0;
+}
+
+.profile-online-badge {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.profile-online-badge.online { background: #2ecc40; }
+.profile-online-badge.offline { background: #aaa; }
+
+.profile-actions {
+  margin: 12px 0;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.profile-actions button,
+.profile-actions input {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-family: monospace;
+  border: 1px solid #555;
+  background: #333;
+  color: #fff;
+  cursor: pointer;
+}
+.profile-actions button:hover { background: #555; }
+.profile-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.profile-actions input[type="text"] {
+  background: #fff;
+  color: #000;
+  flex: 1;
+  min-width: 200px;
+}
+
+.profile-actions input[type="file"] {
+  background: #fff;
+  color: #000;
+  cursor: pointer;
+}
+
+.profile-error {
+  color: #c0392b;
+  background: #fde;
+  padding: 6px 10px;
+  border: 1px solid #c0392b;
+  margin-bottom: 8px;
+}
+
+.profile-success {
+  color: #27ae60;
+  background: #e8f8f0;
+  padding: 6px 10px;
+  border: 1px solid #27ae60;
+  margin-bottom: 8px;
+}
+
+/* Reuse m-* classes from UserInfo */
+.p-section-header {
+  background: #000;
+  color: #fff;
+  padding: 6px 10px;
+  font-weight: bold;
+  font-size: 13px;
+  margin-top: 12px;
+  margin-bottom: 4px;
+}
+
+.p-block {
+  background: #fff;
+  border: 1px solid #ccc;
+  margin-bottom: 4px;
+}
+
+.p-block-title {
+  background: #e0e0e0;
+  padding: 4px 10px;
+  font-weight: bold;
+  font-size: 12px;
+  border-bottom: 1px solid #ccc;
+  text-transform: uppercase;
+}
+
+.p-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.p-table td {
+  padding: 3px 10px;
+  border-bottom: 1px solid #eee;
+  vertical-align: top;
+}
+
+.p-table tr:last-child td {
+  border-bottom: none;
+}
+
+.p-key {
+  width: 40%;
+  color: #555;
+  font-weight: normal;
+}
+
+.p-val {
+  color: #000;
+  word-break: break-all;
+}
+
+.friends-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.friends-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  border-bottom: 1px solid #eee;
+}
+
+.friends-list li:last-child {
+  border-bottom: none;
+}
+
+.friend-login {
+  cursor: pointer;
+  text-decoration: underline;
+  color: #2563eb;
+}
+
+.friend-login:hover {
+  color: #1d4ed8;
+}
+
+.pending-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.pending-actions button {
+  padding: 2px 8px;
+  font-size: 11px;
+  font-family: monospace;
+  border: 1px solid #555;
+  cursor: pointer;
+}
+
+.btn-accept { background: #2ecc40; color: #fff; border-color: #27ae60; }
+.btn-reject { background: #e74c3c; color: #fff; border-color: #c0392b; }
+.btn-remove { background: #e74c3c; color: #fff; border-color: #c0392b; }
+.btn-add { background: #2563eb; color: #fff; border-color: #1d4ed8; }
+
+.search-section {
+  margin: 12px 0;
+  display: flex;
+  gap: 8px;
+}
+
+.search-section input {
+  flex: 1;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-family: monospace;
+  border: 1px solid #ccc;
+}
+
+.search-section button {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-family: monospace;
+  border: 1px solid #555;
+  background: #333;
+  color: #fff;
+  cursor: pointer;
+}
+
+.nav-back {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-family: monospace;
+  border: 1px solid #555;
+  background: #333;
+  color: #fff;
+  cursor: pointer;
+  text-decoration: none;
+}
+.nav-back:hover { background: #555; }

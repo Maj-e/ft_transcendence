@@ -73,6 +73,9 @@ export interface AccountUser {
   login: string;
   email: string;
   imageUrl: string | null;
+  statusMessage: string | null;
+  customAvatar: string | null;
+  lastSeenAt: string | null;
   profileData: ProfileData;
   createdAt: string;
   updatedAt: string;
@@ -156,4 +159,39 @@ export enum AuthErrorCode {
   INVALID_TOKEN = 'INVALID_TOKEN',
   TOKEN_EXPIRED = 'TOKEN_EXPIRED',
   UNAUTHORIZED = 'UNAUTHORIZED',
+}
+
+// ── Friendship (Friends Service) ────────────────────────────────────────────
+
+export enum FriendshipStatus {
+  PENDING = 'pending',
+  ACCEPTED = 'accepted',
+  REJECTED = 'rejected',
+  BLOCKED = 'blocked',
+}
+
+export interface Friendship {
+  id: string;
+  requesterId: string;
+  addresseeId: string;
+  status: FriendshipStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ── User Management: Public Profile ─────────────────────────────────────────
+
+export interface PublicProfile {
+  id: string;
+  login: string;
+  displayName: string;
+  avatar: string | null;
+  imageUrl: string | null;
+  customAvatar: string | null;
+  statusMessage: string | null;
+  online: boolean;
+  lastSeenAt: string | null;
+  profileData: ProfileData;
+  customizationPoints: number;
+  createdAt: string;
 }

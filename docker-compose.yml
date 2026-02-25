@@ -108,6 +108,7 @@ services:
     volumes:
       - ./backend/services/users:/app
       - ./shared:/app/shared
+      - ./backend/game-logic:/app/node_modules/@game/logic
       - /app/node_modules
     environment:
       - PORT=3000
@@ -183,11 +184,59 @@ services:
     networks:
       - service-net
 
+  # ══════════════════════════════════════════════════════════════════════════
+  # FRIENDS (Sistema de Amistades)
+  # ══════════════════════════════════════════════════════════════════════════
+
+  postgres-friends:
+    image: postgres:16-alpine
+    container_name: postgres-friends
+    environment:
+      - POSTGRES_USER=${FRIENDS_DB_USER:-friends}
+      - POSTGRES_PASSWORD=${FRIENDS_DB_PASSWORD:-friends_secret}
+      - POSTGRES_DB=${FRIENDS_DB_NAME:-friends_db}
+    volumes:
+      - friends-db-data:/var/lib/postgresql/data
+    networks:
+      - service-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${FRIENDS_DB_USER:-friends} -d ${FRIENDS_DB_NAME:-friends_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  friends:
+    build:
+      context: ./backend/services/friends
+      dockerfile: Dockerfile.dev
+    container_name: friends
+    volumes:
+      - ./backend/services/friends:/app
+      - ./shared:/app/shared
+      - /app/node_modules
+    environment:
+      - PORT=3000
+      - DB_HOST=postgres-friends
+      - DB_PORT=5432
+      - DB_USER=${FRIENDS_DB_USER:-friends}
+      - DB_PASSWORD=${FRIENDS_DB_PASSWORD:-friends_secret}
+      - DB_NAME=${FRIENDS_DB_NAME:-friends_db}
+      - DB_SYNC=true
+      - DB_LOGGING=false
+    networks:
+      - backend-net
+      - service-net
+    depends_on:
+      postgres-friends:
+        condition: service_healthy
+
 volumes:
   accounts-db-data:
     name: accounts-db-data
   player-db-data:
     name: player-db-data
+  friends-db-data:
+    name: friends-db-data
       
 networks:
   frontend-net:

@@ -54,6 +54,11 @@ export const services: ServiceConfig[] = [
 		basePath: "/api/prueba",
 		target: env.PRUEBA_SERVICE_URL ?? "http://prueba:3000",
 	},
+	{
+		key: "friends",
+		basePath: "/api/friends",
+		target: env.FRIENDS_SERVICE_URL ?? "http://friends:3000",
+	},
 
 ];
 

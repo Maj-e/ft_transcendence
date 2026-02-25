@@ -14,7 +14,11 @@ import { Repository } from "typeorm";
 import { UserAccountEntity } from "./entities/user-account.entity";
 import { CreateAccountDto } from "./dto/create-account.dto";
 import { UpdateAccountDto } from "./dto/update-account.dto";
+import { UpdateProfileDto } from "./dto/update-profile.dto";
 import { calculateCustomizationPoints } from "@game/logic";
+
+/** Umbral para considerar a un usuario "online" (5 minutos). */
+const ONLINE_THRESHOLD_MS = 5 * 60 * 1000;
 
 @Injectable()
 export class AccountsService {
@@ -82,6 +86,110 @@ export class AccountsService {
   async remove(id: string): Promise<void> {
     const account = await this.findById(id);
     await this.accountRepo.remove(account);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // USER MANAGEMENT: Profile, Avatar, Online Status
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Actualiza el statusMessage del perfil del usuario.
+   */
+  async updateProfile(
+    id: string,
+    dto: UpdateProfileDto,
+  ): Promise<UserAccountEntity> {
+    const account = await this.findById(id);
+    if (dto.statusMessage !== undefined) {
+      account.statusMessage = dto.statusMessage;
+    }
+    return this.accountRepo.save(account);
+  }
+
+  /**
+   * Sube un avatar personalizado (base64 data URI).
+   * Reemplaza el avatar intra (imageUrl) con uno custom.
+   */
+  async uploadAvatar(id: string, avatarData: string): Promise<UserAccountEntity> {
+    const account = await this.findById(id);
+    account.customAvatar = avatarData;
+    return this.accountRepo.save(account);
+  }
+
+  /**
+   * Elimina el avatar personalizado, revirtiendo al avatar de la intra.
+   */
+  async removeAvatar(id: string): Promise<UserAccountEntity> {
+    const account = await this.findById(id);
+    account.customAvatar = null;
+    return this.accountRepo.save(account);
+  }
+
+  /**
+   * Actualiza el heartbeat del usuario (lastSeenAt) para tracking de estado online.
+   */
+  async heartbeat(id: string): Promise<{ online: true; lastSeenAt: Date }> {
+    const account = await this.findById(id);
+    account.lastSeenAt = new Date();
+    await this.accountRepo.save(account);
+    return { online: true, lastSeenAt: account.lastSeenAt };
+  }
+
+  /**
+   * Verifica si un usuario está online basándose en lastSeenAt.
+   */
+  isOnline(account: UserAccountEntity): boolean {
+    if (!account.lastSeenAt) return false;
+    return Date.now() - account.lastSeenAt.getTime() < ONLINE_THRESHOLD_MS;
+  }
+
+  /**
+   * Retorna un perfil público con estado online y avatar resuelto.
+   */
+  async getPublicProfile(id: string): Promise<Record<string, any>> {
+    const account = await this.findById(id);
+    return {
+      id: account.id,
+      login: account.login,
+      displayName: account.profileData?.displayName ?? account.login,
+      avatar: account.customAvatar ?? account.imageUrl,
+      imageUrl: account.imageUrl,
+      customAvatar: account.customAvatar,
+      statusMessage: account.statusMessage,
+      online: this.isOnline(account),
+      lastSeenAt: account.lastSeenAt,
+      profileData: account.profileData,
+      customizationPoints: account.customizationPoints,
+      createdAt: account.createdAt,
+    };
+  }
+
+  /**
+   * Retorna el estado online de múltiples usuarios por sus IDs.
+   */
+  async getOnlineStatus(
+    userIds: string[],
+  ): Promise<Array<{ userId: string; online: boolean; lastSeenAt: Date | null }>> {
+    if (!userIds.length) return [];
+    const accounts = await this.accountRepo
+      .createQueryBuilder("a")
+      .select(["a.id", "a.lastSeenAt"])
+      .where("a.id IN (:...ids)", { ids: userIds })
+      .getMany();
+
+    const map = new Map<string, UserAccountEntity>(
+      accounts.map((a: UserAccountEntity) => [a.id, a] as [string, UserAccountEntity]),
+    );
+    return userIds.map((uid) => {
+      const a = map.get(uid);
+      return {
+        userId: uid,
+        online: a?.lastSeenAt
+          ? Date.now() - a.lastSeenAt.getTime() < ONLINE_THRESHOLD_MS
+          : false,
+        lastSeenAt: a?.lastSeenAt ?? null,
+      };
+    });
   }
 
   // ══════════════════════════════════════════════════════════════════════════
