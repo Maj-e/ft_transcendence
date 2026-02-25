@@ -108,6 +108,7 @@ services:
     volumes:
       - ./backend/services/users:/app
       - ./shared:/app/shared
+      - ./backend/game-logic:/app/node_modules/@game/logic
       - /app/node_modules
     environment:
       - PORT=3000
