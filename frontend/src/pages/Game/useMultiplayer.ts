@@ -53,7 +53,7 @@ export interface MultiplayerActions {
   disconnect: () => void;
 }
 
-const POLL_INTERVAL_MS = 1500;
+const POLL_INTERVAL_MS = 400;
 
 /**
  * TEMP(no-auth): Generate a stable anonymous user ID per browser tab.

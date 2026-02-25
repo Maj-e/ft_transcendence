@@ -342,6 +342,60 @@ function Banner({ position, color = C.fabric }: { position: [number, number, num
 }
 
 /* ═══════════════════════════════════════
+ * WALL SPECTATORS — random characters watching from the walls
+ * ═══════════════════════════════════════ */
+
+const SPECTATOR_COLORS = [
+  { body: '#6b8cae', head: '#e8c9a0' },  // fighter-blue
+  { body: '#5a8a4a', head: '#d4b896' },  // ranger-green
+  { body: '#8a6abf', head: '#e0cfa0' },  // mage-purple
+  { body: '#aa5555', head: '#d0b090' },  // rogue-red
+  { body: '#c47a30', head: '#dab888' },  // barbarian-orange
+  { body: '#4466aa', head: '#e8c9a0' },  // blue
+  { body: '#886622', head: '#d4b896' },  // brown
+  { body: '#228844', head: '#e0cfa0' },  // green
+];
+
+function WallSpectator({ position, rotation }: { position: [number, number, number]; rotation: number }) {
+  /* Randomly pick a color set per instance using position as seed */
+  const colorIdx = Math.abs(Math.floor(position[0] * 7 + position[2] * 13)) % SPECTATOR_COLORS.length;
+  const colors = SPECTATOR_COLORS[colorIdx];
+
+  return (
+    <group position={position} rotation={[0, rotation, 0]} scale={[0.35, 0.35, 0.35]}>
+      {/* Body */}
+      <mesh position={[0, 0.5, 0]} castShadow>
+        <boxGeometry args={[0.4, 0.7, 0.25]} />
+        <FM color={colors.body} />
+      </mesh>
+      {/* Head */}
+      <mesh position={[0, 1.05, 0]} castShadow>
+        <sphereGeometry args={[0.18, 6, 6]} />
+        <FM color={colors.head} />
+      </mesh>
+      {/* Arms (slightly forward, like resting on the wall) */}
+      <mesh position={[-0.28, 0.55, 0.08]} rotation={[0.3, 0, 0]} castShadow>
+        <boxGeometry args={[0.12, 0.4, 0.12]} />
+        <FM color={colors.body} />
+      </mesh>
+      <mesh position={[0.28, 0.55, 0.08]} rotation={[0.3, 0, 0]} castShadow>
+        <boxGeometry args={[0.12, 0.4, 0.12]} />
+        <FM color={colors.body} />
+      </mesh>
+      {/* Legs */}
+      <mesh position={[-0.1, 0.1, 0]}>
+        <boxGeometry args={[0.14, 0.3, 0.16]} />
+        <FM color={C.woodDark} />
+      </mesh>
+      <mesh position={[0.1, 0.1, 0]}>
+        <boxGeometry args={[0.14, 0.3, 0.16]} />
+        <FM color={C.woodDark} />
+      </mesh>
+    </group>
+  );
+}
+
+/* ═══════════════════════════════════════
  * GROUND
  * ═══════════════════════════════════════ */
 
@@ -462,6 +516,39 @@ export default function MedievalBg({ boardSize }: { boardSize: number }) {
     return { barrels, crates, hays, racks, dummies, trees, bushes };
   }, [half, wd]);
 
+  /* Spectators on the castle walls — generated separately for clarity */
+  const spectators = useMemo(() => {
+    let seed = 137;
+    function seededRandom() {
+      seed = (seed * 16807 + 0) % 2147483647;
+      return (seed - 1) / 2147483646;
+    }
+
+    const wallY = 3.1; // top of wall (wall height 3.2, sitting just above merlons)
+    const count = 12;  // total spectators around the walls
+    const result: { pos: [number, number, number]; rot: number }[] = [];
+
+    for (let i = 0; i < count; i++) {
+      const side = Math.floor(seededRandom() * 4);
+      // position along the wall (avoid corners where towers are, and center where gates are)
+      const range = wd * 2 - 6; // leave space for towers
+      const along = (seededRandom() - 0.5) * range;
+      // Skip if too close to center (gate area, ~2 units)
+      if (Math.abs(along) < 2) continue;
+
+      let pos: [number, number, number];
+      let rot: number;
+      switch (side) {
+        case 0: pos = [along, wallY, -wd]; rot = Math.PI; break;     // north wall → face south (toward center)
+        case 1: pos = [along, wallY, wd]; rot = 0; break;            // south wall → face north
+        case 2: pos = [-wd, wallY, along]; rot = -Math.PI / 2; break; // west wall → face east
+        default: pos = [wd, wallY, along]; rot = Math.PI / 2; break;  // east wall → face west
+      }
+      result.push({ pos, rot });
+    }
+    return result;
+  }, [wd]);
+
   return (
     <group>
       <ArenaGround boardSize={boardSize} wd={wd} />
@@ -522,6 +609,9 @@ export default function MedievalBg({ boardSize }: { boardSize: number }) {
       {decorations.dummies.map((d, i) => <TrainingDummy key={`td-${i}`} position={d.pos} rotation={d.rot} />)}
       {decorations.trees.map((t, i) => <Tree key={`rt-${i}`} position={t.pos} scale={t.scale} />)}
       {decorations.bushes.map((b, i) => <Bush key={`rbu-${i}`} position={b.pos} scale={b.scale} />)}
+
+      {/* Spectators watching from the walls */}
+      {spectators.map((s, i) => <WallSpectator key={`ws-${i}`} position={s.pos} rotation={s.rot} />)}
     </group>
   );
 }

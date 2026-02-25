@@ -1214,15 +1214,14 @@ export default function Game() {
         status={mpState.status}
         error={mpState.error}
         isHost={mpState.serverState?.hostPlayerId === mpState.playerId}
-        onCreateRoom={() => mpActions.createGame(playerName, selectedClass)}
-        onJoinRoom={(roomId) => mpActions.joinGame(roomId, playerName, selectedClass)}
-        onStartGame={async () => {
+        onCreateRoom={(_mode) => mpActions.createGame(playerName, selectedClass)}
+        onJoinRoom={() => mpActions.joinGame('default', playerName, selectedClass)}
+        onStartGame={async (_mode, _teams) => {
           /* Start the game via the hook (single call, uses buildUrl) */
           const success = await mpActions.startGame();
           if (!success) return;
           const data = mpState.serverState;
           if (!data) return;
-          /* Go directly to playing (initiative animation disabled) */
           const sp = data.players ?? [];
           const fakePlayers: GamePlayer[] = sp.map((p: any) => ({
             id: p.id, name: p.name,
@@ -1235,12 +1234,29 @@ export default function Game() {
             talents: [], buffs: [], hasMoved: false, hasCommitted: false,
             alive: true, magicPoints: 0, maxMagicPoints: 0, spells: [], cooldowns: {},
           }));
+          setGameState({ players: fakePlayers, currentTurnIndex: 0, turnNumber: 1, phase: 'playing', log: [], winner: null } as any);
           initAnims(fakePlayers);
+          /* Show initiative roll overlay (same as non-host players see) */
+          const rolls = data.initiativeRolls ?? [];
+          if (rolls.length > 0) {
+            setInitiativeRolls(rolls.map((r: any, idx: number) => ({
+              id: r.id ?? idx,
+              name: r.name ?? r.playerName ?? 'Player',
+              roll: r.roll ?? r.value ?? 10,
+              modifier: r.modifier ?? 0,
+              total: r.total ?? r.roll ?? 10,
+              classType: r.classType ?? 'fighter',
+            })));
+            setPhase('initiative');
+          } else {
+            setPhase('playing');
+          }
+        }}
+        onSpectate={() => {
+          /* Enter spectator mode — start polling to see game state */
+          mpActions.startPolling();
           setPhase('playing');
-          // TODO: Initiative roll animation — commented out until visual bugs are fixed
-          // const rolls: InitiativeRollData[] = (data.initiativeRolls ?? []).map(...);
-          // setInitiativeRolls(rolls);
-          // setPhase('initiative');
+          setGameMode('online');
         }}
         onBack={() => {
           mpActions.disconnect();
@@ -1435,8 +1451,14 @@ export default function Game() {
           maxPolarAngle={Math.PI / 2.2}
           minDistance={3}
           maxDistance={Math.max(40, GRID_SIZE * CELL_SIZE * 2.5)}
-          enablePan={false}
+          enablePan={true}
           enableZoom={false}
+          mouseButtons={{
+            LEFT: THREE.MOUSE.ROTATE,
+            MIDDLE: THREE.MOUSE.DOLLY,
+            RIGHT: THREE.MOUSE.PAN,
+          }}
+          panSpeed={1.2}
         />
       </Canvas>
       </CanvasErrorBoundary>
