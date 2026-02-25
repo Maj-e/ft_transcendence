@@ -124,6 +124,7 @@ export class GameService {
     // Enrich state with fields the frontend needs
     return {
       ...base,
+      gameOver: this.turnManager.gameOver,
       gameId: this.gameId,
       started: this.started,
       hostPlayerId: this.hostPlayerId,
@@ -193,8 +194,11 @@ export class GameService {
 
   performGameAction(gameId: string, playerId: string, action: any) {
     const game = this.getGame(gameId);
+    const actionResult = game.performAction(playerId, action);
 
-    return game.performAction(playerId, action);
+    if (game.turnManager.gameOver)
+      this.games.delete(gameId);
+    return actionResult;
   }
 
   addChatMessage(sender: string, text: string) {
@@ -210,6 +214,7 @@ export class GameService {
     }
     return { success: true, messages: this.chatMessages };
   }
+
   listGames() {
     return [...this.games.keys()].map(gameId => ({
       gameId,
