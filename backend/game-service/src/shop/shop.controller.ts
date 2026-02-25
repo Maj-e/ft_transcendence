@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, Post, Body } from '@nestjs/common';
 import { ShopService } from './shop.service';
 import { ShopCategory } from './shop.types';
 import type { ShopCatalogResponse, ShopItem } from './shop.types';
@@ -24,5 +24,19 @@ export class ShopController {
             return { error: 'Item not found' };
         }
         return item;
+    }
+
+    // Endpoint para comprar un artículo
+    @Post('buy')
+    buyItem(@Body() body: { itemId: string }) {
+        // Lógica de compra delegada al servicio
+        return this.shopService.buyItem(body.itemId);
+    }
+
+    // Endpoint para equipar un artículo
+    @Post('equip')
+    equipItem(@Body() body: { itemId: string; slot: string }) {
+        // Lógica de equipar delegada al servicio
+        return this.shopService.assignItem(body.itemId, body.slot);
     }
 }

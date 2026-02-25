@@ -5,6 +5,7 @@ export class TurnManager {
     players: any[];
     currentIndex: number;
     map: any;
+    gameOver: boolean;
     _lastInitiativeRolls: any[];
     
     addPlayer(player: any): void;

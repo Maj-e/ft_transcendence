@@ -16,7 +16,7 @@ export default function HeroDetails() {
   const [availableTab, setAvailableTab] = useState<string>('All');
 
   useEffect(() => {
-    fetch('/src/pages/Heroes/heroes.json')
+    fetch('example')
       .then(res => res.json())
       .then(data => setHero(data.find((h: any) => h.id === id)))
       .catch(() => setHero(null));
