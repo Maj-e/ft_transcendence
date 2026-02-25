@@ -61,6 +61,15 @@ export default class BaseClass {
 		//	Shop system variables
 		this.maxCustomizationPoints = 0;
 		this.currentCustomizationPoints = 0;
+		this.maxEquippedItems = 0;
+		this.maxEquippedWeapons = 0;
+		this.maxEquippedSpells = 0;
+		this.maxEquippedTalents = 0;
+		this.equippedItems = [];
+		this.equippedTalents = [];
+		this.equippedWeapons = [];
+		this.equippedSpells = [];
+		this.equipPotion = null;
 
 		this.teamId;
 	}
@@ -155,7 +164,23 @@ export default class BaseClass {
 			this.currentHP = this.maxHP;
 	}
 
-	equipWeapon(weaponId) {
+	selectWeapon(weaponId) {
+		if (!this.equippedWeapons.includes(weaponId)) {
+			return { success: false, message: "Weapon not equipped" };
+		}
+		try {
+			const weaponData = getWeapon(weaponId);
+			this.weapon = weaponData;
+			return { success: true, message: "Weapon equipped", weapon: weaponData };
+		} catch (error) {
+			return { success: false, message: error.message };
+		}
+	}
+
+	equipWeapon(weaponId, slot) {
+		if (slot >= this.maxEquippedWeapons) {
+			return { success: false, message: "Invalid slot" };
+		}
 		// Verify weapon is in inventory
 		if (!this.inventory.includes(weaponId)) {
 			return { success: false, message: "Weapon not in inventory" };
@@ -164,8 +189,29 @@ export default class BaseClass {
 		// Get weapon data
 		try {
 			const weaponData = getWeapon(weaponId);
-			this.weapon = weaponData;
+			this.equippedWeapons[slot] = weaponData;
 			return { success: true, message: "Weapon equipped", weapon: weaponData };
+		} catch (error) {
+			return { success: false, message: error.message };
+		}
+	}
+
+	equipEquipment(itemId, slot) {
+		if (slot >= this.maxEquippedItems) {
+			return { success: false, message: "Invalid slot" };
+		}
+
+		if (!this.inventory.includes(itemId)) {
+			return { success: false, message: "Item not in inventory" };
+		}
+
+		try {
+			const itemData = getItem(itemId);
+			if (itemData.category === "potion") {
+				return { success: false, message: "Cannot equip a potion" };
+			}
+			this.equippedItems[slot] = itemData;
+			return { success: true, message: "Item equipped" };
 		} catch (error) {
 			return { success: false, message: error.message };
 		}

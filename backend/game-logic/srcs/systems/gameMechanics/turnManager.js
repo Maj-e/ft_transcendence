@@ -170,7 +170,7 @@ class   TurnManager {
                     return { success: false, message: "Player not found" };
                 }
                 
-                const changeResult = player.equipWeapon(action.weaponId);
+                const changeResult = player.selectWeapon(action.weaponId);
                 if (!changeResult.success) {
                     return changeResult;
                 }
@@ -289,6 +289,7 @@ class   TurnManager {
                 dex: this.activePlayer.dex,
                 int: this.activePlayer.int,
                 con: this.activePlayer.con,
+                teamId: this.teamId,
             } : null,
             players: this.players.map(p => ({
                 id: p.id,
@@ -311,6 +312,7 @@ class   TurnManager {
                 hasMoved: p.hasMoved || false,
                 hasCommitted: p.hasCommitted || false,
                 moveCount: p.moveCount || 0,
+                teamId: this.teamId,
             })),
         };
     }

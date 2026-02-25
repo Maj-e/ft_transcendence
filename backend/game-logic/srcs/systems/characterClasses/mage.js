@@ -22,5 +22,11 @@ export class Mage extends BaseClass {
 
 		//	Initial magic points recovered each turn
 		this.magicPointsRecoveredPerTurn = 1;
+
+		//	Shop stats
+		this.maxEquippedItems = 4;
+		this.maxEquippedWeapons = 1;
+		this.maxEquippedSpells = 6;
+		this.maxEquippedTalents = 0;
 	}
 }

@@ -19,5 +19,11 @@ export	class Fighter extends BaseClass {
 
 		//	Initial Hit Points recalculated
 		this.currentHP = this.maxHP;
+
+		//	Shop stats
+		this.maxEquippedItems = 5;
+		this.maxEquippedWeapons = 3;
+		this.maxEquippedSpells = 0;
+		this.maxEquippedTalents = 4;
 	}
 }

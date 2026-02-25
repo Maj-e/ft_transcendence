@@ -1,6 +1,7 @@
 {
   "small_healing_potion": {
     "id": "it01",
+    "category": "potion",
     "name": "Small healing potion",
     "type": "active",
     "range": 0,
@@ -12,6 +13,7 @@
 
   "small_shield": {
     "id": "it02",
+    "category": "equipment",
     "name": "Small shield",
     "type": "passive",
     "range": 0,
@@ -22,6 +24,7 @@
 
   "leather_armor": {
     "id": "it03",
+    "category": "equipment",
     "name": "Leather armor",
     "type": "passive",
     "range": 0,
@@ -32,6 +35,7 @@
 
   "full_armor": {
     "id": "it04",
+    "category": "equipment",
     "name": "Full armor",
     "type": "passive",
     "range": 0,
@@ -42,6 +46,7 @@
 
   "speed_boots": {
     "id": "it05",
+    "category": "equipment",
     "name": "Speed boots",
     "type": "passive",
     "range": 0,
@@ -52,6 +57,7 @@
 
   "small_mana_potion": {
     "id": "it06",
+    "category": "potion",
     "name": "Small mana potion",
     "type": "active",
     "range": 0,
@@ -63,6 +69,7 @@
 
   "large_shield": {
     "id": "it07",
+    "category": "equipment",
     "name": "Large shield",
     "type": "passive",
     "range": 0,
@@ -73,6 +80,7 @@
 
   "large_healing_potion": {
     "id": "it08",
+    "category": "potion",
     "name": "Large healing potion",
     "type": "active",
     "range": 0,
@@ -84,6 +92,7 @@
   
   "large_mana_potion": {
     "id": "it09",
+    "category": "potion",
     "name": "Large mana potion",
     "type": "active",
     "range": 0,

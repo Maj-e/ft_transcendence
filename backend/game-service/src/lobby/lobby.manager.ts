@@ -7,7 +7,7 @@ import { GameService } from "../game/game.service";
 import { CharacterService } from "../character/character.service";
 
 //  Temporary TEAMS
-const TEAMS = ['red', 'blue', 'green'];
+const TEAMS = ['red', 'blue'];
 
 @Injectable()
 export class LobbyManager implements OnModuleInit {
@@ -44,13 +44,13 @@ export class LobbyManager implements OnModuleInit {
             throw new Error("User must create a character first");
         }
 
+        const lobby = this.getGlobalLobby();
         const teamCounts = TEAMS.map(team =>
             Array.from(lobby.players.values()).filter(p => p.teamId === team).length
         ); 
         const minCount = Math.min(...teamCounts);
         const teamId = TEAMS[teamCounts.indexOf(minCount)];
 
-        const lobby = this.getGlobalLobby();
         const player: LobbyPlayer = {
             id: userId,
             name: name,
@@ -81,6 +81,12 @@ export class LobbyManager implements OnModuleInit {
         const lobby = this.lobbies.get(lobbyId);
         if (!lobby) throw new Error("Lobby not found");
 
+        const teamCounts = TEAMS.map(team =>
+            Array.from(lobby.players.values()).filter(p => p.teamId === team).length
+        ); 
+        const minCount = Math.min(...teamCounts);
+        const teamId = TEAMS[teamCounts.indexOf(minCount)];
+        player.teamId = teamId;
         lobby.addPlayer(player);
         return lobby.serialize();
     }
