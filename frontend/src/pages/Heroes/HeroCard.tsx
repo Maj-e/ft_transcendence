@@ -1,7 +1,6 @@
 import React from "react";
 import HeroModelViewer from "./HeroModelViewer";
 import HeroStatsRadar from "./HeroStatsRadar";
-import "./HeroCard.css";
 import { useNavigate } from "react-router-dom";
 
 type Hero = {
@@ -16,16 +15,15 @@ export default function HeroCard({ hero }: { hero: Hero }) {
   if (!hero) return null;
   return (
     <div
-      className="hero-card"
-      style={{ cursor: "pointer" }}
+      className="cursor-pointer bg-gray-800 rounded-xl shadow-lg p-6 flex flex-col items-center transition hover:scale-105"
       onClick={() => navigate(`/heroes/${hero.id}`)}
     >
-      <div className="hero-card-title">{hero.name}</div>
-      <div className="hero-card-class">{hero.class}</div>
-      <div className="hero-card-model">
+      <div className="text-2xl font-bold text-white mb-2">{hero.name}</div>
+      <div className="text-lg text-yellow-400 mb-4">{hero.class}</div>
+      <div className="mb-4 w-32 h-32 flex items-center justify-center">
         <HeroModelViewer classType={hero.class} />
       </div>
-      <div className="hero-card-radar-container">
+      <div className="w-full flex justify-center">
         <HeroStatsRadar stats={hero.stats} />
       </div>
     </div>
