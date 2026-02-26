@@ -59,11 +59,17 @@ export async function apiFetch(
   const method = (options.method || "GET").toUpperCase();
   const headers = new Headers(options.headers || {});
 
-  // For mutating requests, attach the CSRF token
+  // For mutating requests, attach the CSRF token if available.
+  // If the token can't be fetched (e.g. user not authenticated), proceed
+  // without it — the server only enforces CSRF on specific guarded endpoints.
   if (["POST", "PATCH", "PUT", "DELETE"].includes(method)) {
     let csrf = getCookie("csrf_token");
     if (!csrf) {
-      csrf = await fetchCsrfToken();
+      try {
+        csrf = await fetchCsrfToken();
+      } catch {
+        // Not authenticated or server unreachable — skip CSRF
+      }
     }
     if (csrf) {
       headers.set("x-csrf-token", csrf);
