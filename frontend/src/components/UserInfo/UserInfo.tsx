@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { getCurrentUser } from "../../lib/auth";
-import { buildUrl } from "../../lib/api";
-import { getToken } from "../../lib/auth";
+import { apiFetch } from "../../lib/api";
 import "./UserInfo.css";
 
 interface AccountData {
@@ -89,12 +88,10 @@ export default function UserInfo() {
     try {
       const authUser = await getCurrentUser();
       if (!authUser) throw new Error("No session");
-      const token = getToken();
-      const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
 
       const [aRes, cRes] = await Promise.all([
-        fetch(buildUrl(`/api/users/${authUser.id}`), { headers }),
-        fetch(buildUrl(`/api/player/characters/by-user/${authUser.id}`), { headers }),
+        apiFetch(`/api/users/${authUser.id}`),
+        apiFetch(`/api/player/characters/by-user/${authUser.id}`),
       ]);
 
       setAccount(aRes.ok ? await aRes.json() : null);

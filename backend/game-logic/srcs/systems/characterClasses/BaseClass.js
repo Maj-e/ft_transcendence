@@ -28,7 +28,8 @@ export default class BaseClass {
 			armor: 0,
 			movement: 0,
 			hp: 0,
-			magicPoints: 0
+			magicPoints: 0,
+			talentPoints: 0
 		};
 		
 		//	Skills
@@ -46,6 +47,9 @@ export default class BaseClass {
 
 		// Talents
 		this.talents = [];
+		this.talentPointsRecoveredPerTurn = 0;
+		this.maxTalentPoints = 0;
+		this.currentTalentPoints = 0;
 
 		// Buffs
 		this.buffs = [];
@@ -69,7 +73,7 @@ export default class BaseClass {
 		this.equippedTalents = [];
 		this.equippedWeapons = [];
 		this.equippedSpells = [];
-		this.equipPotion = null;
+		this.equippedPotion = null;
 
 		this.teamId;
 	}
@@ -127,6 +131,22 @@ export default class BaseClass {
 		return 10;
 	}
 
+	get maxTalentPoints() {
+		return this._maxTalentPoints;
+	}
+
+	set maxTalentPoints(value) {
+		this._maxTalentPoints = value;
+	}
+
+	get currentTalentPoints() {
+		return this._currentTalentPoints;
+	}
+
+	set currentTalentPoints(value) {
+		this._currentTalentPoints = value;
+	}
+
 	addTalent(talentId) {
 		this.talents.push(talentId);
 	}
@@ -165,8 +185,8 @@ export default class BaseClass {
 	}
 
 	selectWeapon(weaponId) {
-		if (!this.equippedWeapons.includes(weaponId)) {
-			return { success: false, message: "Weapon not equipped" };
+		if (!this.inventory.includes(weaponId)) {
+			return { success: false, message: "Weapon not in inventory" };
 		}
 		try {
 			const weaponData = getWeapon(weaponId);
@@ -175,6 +195,19 @@ export default class BaseClass {
 		} catch (error) {
 			return { success: false, message: error.message };
 		}
+	}
+
+	equipItem(itemId, itemType, slot) {
+		switch (itemType) { 
+            case ("Equipment"):
+                return this.equipEquipment(itemId, slot);
+			case ("Spell"):
+				return this.equipSpell(itemId, slot);
+			case ("Potion"):
+				return this.equipPotion(itemId, slot);
+			case ("Weapon"):
+				return this.equipWeapon(itemId, slot);
+        }
 	}
 
 	equipWeapon(weaponId, slot) {
@@ -217,8 +250,50 @@ export default class BaseClass {
 		}
 	}
 
+	equipSpell(spellId, slot) {
+		if (slot >= this.maxEquippedSpells) {
+			return { success: false, message: "Invalid spell slot" };
+		}
+
+		if (!this.spells.includes(spellId)) {
+			return { success: false, message: "Spell not learned" };
+		}
+
+		try {
+			const spellData = getSpell(spellId);
+			this.equippedSpells[slot] = spellData;
+			return { success: true, message: "Spell equipped" };
+		} catch (error) {
+			return { success: false, message: error.message };
+		}
+	}
+
+	equipPotion(itemId) {
+		if (!this.inventory.includes(itemId)) {
+			return { success: false, message: "Item not in inventory" };
+		}
+
+		try {
+			const itemData = getItem(itemId);
+			if (itemData.category !== "potion") {
+				return { success: false, message: "That's not a potion" };
+			}
+			this.equippedPotion = itemData;
+			return { success: true, message: "Item equipped" };
+		} catch (error) {
+			return { success: false, message: error.message };
+		}
+	}	
+
 	recoverMagicPoints() {
 		this.magicPoints += this.magicPointsRecoveredPerTurn;
+	}
+
+	recoverTalentPoints() {
+		if (this.currentTalentPoints + this.talentPointsRecoveredPerTurn > this.maxTalentPoints){
+			this.currentTalentPoints = this.maxTalentPoints;
+		}
+		this.currentTalentPoints += this.talentPointsRecoveredPerTurn;
 	}
 
 	buyCustomizationElement(elementId) {

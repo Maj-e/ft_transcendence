@@ -7,7 +7,7 @@ async function bootstrap() {
 
   // Enable CORS for frontend
   app.enableCors({
-    origin: true,
+    origin: process.env.CORS_ORIGIN ?? 'https://localhost:8443',
     credentials: true,
   });
 

@@ -25,9 +25,11 @@ export class GameController {
   }
 
   @Post('create')
-  create(@Body() body: { mapSize?: number }) {
+  create(@Body() body: { mapSize?: number; gameMode?: 'ffa' | 'teams' }) {
     const mapSize = body?.mapSize ?? 20;
-    return this.game.createGame(mapSize);
+    const result = this.game.createGame(mapSize);
+    if (body?.gameMode) this.game.setGameMode(body.gameMode);
+    return result;
   }
 
   // Legacy endpoints for backward compatibility
@@ -37,16 +39,21 @@ export class GameController {
   }
 
   @Post('join')
-  join(@Body() body: { name: string; classType: string }, @Headers() headers: any) {
+  join(@Body() body: { name: string; classType: string; teamId?: string }, @Headers() headers: any) {
     // TODO(auth): Replace getTempUserId with extractUserId when login is integrated
     const userId = this.getTempUserId(headers);
-    const { name, classType } = body;
-    return this.game.joinGame(userId, name, classType);
+    const { name, classType, teamId } = body;
+    return this.game.joinGame(userId, name, classType, teamId);
   }
 
   @Post('start')
   start() {
     return this.game.startGame();
+  }
+
+  @Post('reset')
+  reset() {
+    return this.game.resetRoom();
   }
 
   @Post('action')
@@ -67,10 +74,26 @@ export class GameController {
     return this.game.abandonPlayer(body.playerId);
   }
 
-  @Post('chat')
-  chat(@Body() body: { sender: string; text: string }) {
-    return this.game.addChatMessage(body.sender, body.text);
+  @Post('leave')
+  leave(@Body() body: { playerId: number }) {
+    return this.game.leaveGame(body.playerId);
   }
+
+  @Post('setMode')
+  setMode(@Body() body: { gameMode: 'ffa' | 'teams' }) {
+    return this.game.setGameMode(body.gameMode);
+  }
+
+  @Post('spectate')
+  spectate(@Body() body: { name: string; classType: string }) {
+    return this.game.joinSpectator(body.name, body.classType);
+  }
+
+  @Post('spectate/leave')
+  spectateLeave(@Body() body: { spectatorId: number }) {
+    return this.game.leaveSpectator(body.spectatorId);
+  }
+
   // New instance-based endpoints
   @Get(':gameId/state')
   getGameState(@Param('gameId') gameId: string) {

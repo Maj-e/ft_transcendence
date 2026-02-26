@@ -6,6 +6,8 @@ import Landing from "./pages/Landing/Landing";
 import Home from "./pages/home/Home";
 import AuthSuccess from "./pages/auth/AuthSuccess";
 import AuthError from "./pages/auth/AuthError";
+import SetPassword from "./pages/auth/SetPassword";
+import LoginLocal from "./pages/auth/LoginLocal";
 import Monitor from "./pages/monitor/Monitor";
 import Stats from "./pages/stats/Stats";
 import Web from "./pages/web/Web";
@@ -143,6 +145,8 @@ export default function App() {
         		<Route path="/auth/error" element={<AuthError />} />
 				<Route path="/profile" element={<Profile />} />
 				<Route path="/profile/:userId" element={<Profile />} />
+				<Route path="/auth/set-password" element={<SetPassword />} />
+				<Route path="/auth/login-local" element={<LoginLocal />} />
 				<Route path="/stats" element={<Stats />} />
 				<Route path="/monitor" element={<Monitor />} />
 				<Route path="/web" element={<Web />} />

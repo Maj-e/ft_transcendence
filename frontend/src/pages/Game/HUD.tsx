@@ -20,25 +20,31 @@ interface TurnBannerProps {
   isGameOver: boolean;
   winner: GamePlayer | null;
   humanPlayerId?: number | null;
+  isSpectator?: boolean;
 }
 
-export function TurnBanner({ currentPlayer, turnNumber, isPlayerTurn, isGameOver, winner, humanPlayerId }: TurnBannerProps) {
+export function TurnBanner({ currentPlayer, turnNumber, isPlayerTurn, isGameOver, winner, humanPlayerId, isSpectator }: TurnBannerProps) {
   let text = '';
   let color: string = THEME.textPrimary;
 
   if (isGameOver) {
-    // In multiplayer, check if the winner is specifically our player
-    const isOurVictory = winner && (
-      humanPlayerId != null
-        ? winner.id === humanPlayerId
-        : !winner.isAI
-    );
-    if (isOurVictory) {
-      text = '🏆 Victory!';
-      color = THEME.gold;
+    if (isSpectator) {
+      text = winner ? `🏁 ${winner.name} wins!` : '🏁 Game Over';
+      color = THEME.textSecondary;
     } else {
-      text = winner ? `💀 Defeat — ${winner.name} wins!` : '💀 Defeat...';
-      color = THEME.hpRed;
+      // In multiplayer, check if the winner is specifically our player
+      const isOurVictory = winner && (
+        humanPlayerId != null
+          ? winner.id === humanPlayerId
+          : !winner.isAI
+      );
+      if (isOurVictory) {
+        text = '🏆 Victory!';
+        color = THEME.gold;
+      } else {
+        text = winner ? `💀 Defeat — ${winner.name} wins!` : '💀 Defeat...';
+        color = THEME.hpRed;
+      }
     }
   } else if (currentPlayer) {
     text = isPlayerTurn

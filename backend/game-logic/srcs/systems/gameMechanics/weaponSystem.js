@@ -23,7 +23,8 @@ export function getWeapon(id) {
     if (!weapons[id]) {
         throw new Error(`Weapon with id "${id}" does not exist in weapons registry.`);
     }
-    return weapons[id];
+    // Normalise id to the dictionary key so frontend/backend match
+    return { ...weapons[id], id };
 }
 
 /*

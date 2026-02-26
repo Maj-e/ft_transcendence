@@ -2,24 +2,64 @@ import {
   Controller, 
   Get, 
   Post,
-  Query, 
+  Patch,
+  Query,
+  Body,
   Res, 
   Req,
   UseGuards,
   HttpCode,
   HttpStatus,
 } from "@nestjs/common";
+import { ThrottlerGuard, Throttle, SkipThrottle } from "@nestjs/throttler";
 import { Response, Request } from "express";
 import { AuthService } from "./auth.service";
 import { AuthCallbackDto } from "./dto/auth-callback.dto";
+import { LoginLocalDto } from "./dto/login-local.dto";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
+import { RegistrationCompleteGuard } from "./guards/registration-complete.guard";
+import { CsrfGuard } from "./guards/csrf.guard";
 import { authConfig } from "./config/auth.config";
+import { generateCsrfToken } from "./utils/csrf";
 import type { AuthResponse, SessionStatus } from "../shared/types";
 
 @Controller()
+@UseGuards(ThrottlerGuard)
 export class AuthController {
   constructor(private readonly authService: AuthService) {
     console.log("[auth] Controller initialized, authService:", !!this.authService);
+  }
+
+  // ── Helper: set JWT as HttpOnly cookie ──
+
+  private setAuthCookie(res: Response, token: string): void {
+    res.cookie(authConfig.cookie.name, token, {
+      httpOnly: authConfig.cookie.httpOnly,
+      secure: authConfig.cookie.secure,
+      sameSite: authConfig.cookie.sameSite,
+      maxAge: authConfig.cookie.maxAge,
+      path: authConfig.cookie.path,
+    });
+  }
+
+  private clearAuthCookie(res: Response): void {
+    res.clearCookie(authConfig.cookie.name, {
+      httpOnly: authConfig.cookie.httpOnly,
+      secure: authConfig.cookie.secure,
+      sameSite: authConfig.cookie.sameSite,
+      path: authConfig.cookie.path,
+    });
+  }
+
+  private setCsrfCookie(res: Response, csrfToken: string): void {
+    // CSRF cookie is NOT httpOnly — frontend JS must read it
+    res.cookie(authConfig.csrf.cookieName, csrfToken, {
+      httpOnly: false,
+      secure: authConfig.cookie.secure,
+      sameSite: authConfig.cookie.sameSite,
+      maxAge: authConfig.cookie.maxAge,
+      path: "/",
+    });
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -27,6 +67,7 @@ export class AuthController {
   // ══════════════════════════════════════════════════════════════════════════
 
   @Get("health")
+  @SkipThrottle()
   getHealth() {
     return {
       status: "ok",
@@ -56,6 +97,13 @@ export class AuthController {
    * 
    * Callback de OAuth2. 42 redirige aquí después de la autorización.
    * Intercambia el código por tokens y genera el JWT interno.
+   * 
+   * FLUJO DE REGISTRO SEGURO:
+   * - Si el usuario es NUEVO o NO ha completado el registro (sin password),
+   *   se genera un JWT temporal con registrationComplete=false y se redirige
+   *   a /auth/set-password para que el frontend muestre el formulario.
+   * - Si el usuario ya tiene password (registrationComplete=true),
+   *   se genera un JWT normal y se redirige a /auth/success.
    */
   @Get("callback")
   async callback(
@@ -75,21 +123,21 @@ export class AuthController {
       // 4. Generar JWT interno
       const accessToken = this.authService.generateJwt(user);
 
-      // 5. Redirigir al frontend con el token
-      // Opción A: Query param (menos seguro, pero simple para desarrollo)
-      const redirectUrl = new URL("/auth/success", authConfig.frontendUrl);
-      redirectUrl.searchParams.set("token", accessToken);
-      
-      // Opción B (recomendada para producción): HttpOnly Cookie
-      // res.cookie("access_token", accessToken, {
-      //   httpOnly: true,
-      //   secure: true,
-      //   sameSite: "strict",
-      //   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 días
-      // });
-      // res.redirect(`${authConfig.frontendUrl}/auth/success`);
+      // 5. Set HttpOnly cookie + CSRF token (no tokens in URL)
+      this.setAuthCookie(res, accessToken);
+      const csrfToken = generateCsrfToken();
+      this.setCsrfCookie(res, csrfToken);
 
-      res.redirect(redirectUrl.toString());
+      // 6. Redirigir según estado de registro
+      if (!user.registrationComplete) {
+        console.log(`[auth] Incomplete registration, redirecting to set-password for: ${user.login}`);
+        const redirectUrl = new URL("/auth/set-password", authConfig.frontendUrl);
+        res.redirect(redirectUrl.toString());
+      } else {
+        // ── Registro completo: login normal ──
+        const redirectUrl = new URL("/auth/success", authConfig.frontendUrl);
+        res.redirect(redirectUrl.toString());
+      }
 
     } catch (error) {
       console.error("[auth] Callback error:", error);
@@ -102,6 +150,42 @@ export class AuthController {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
+  // LOCAL LOGIN (Email/Password)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * POST /api/auth/login-local
+   * 
+   * Login por Email/Password para estudiantes de 42 que completaron
+   * el registro (validados por OAuth2 + password asignado).
+   * No se puede usar si el usuario no fue previamente validado por 42.
+   */
+  @Post("login-local")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ login: { ttl: 60_000, limit: 5 } })
+  async loginLocal(
+    @Body() dto: LoginLocalDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    const user = await this.authService.loginWithLocalCredentials(
+      dto.email,
+      dto.password,
+    );
+
+    const accessToken = this.authService.generateJwt(user);
+
+    // Set HttpOnly cookie + CSRF
+    this.setAuthCookie(res, accessToken);
+    const csrfToken = generateCsrfToken();
+    this.setCsrfCookie(res, csrfToken);
+
+    return {
+      accessToken,
+      user: this.authService.toPublicUser(user),
+    };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
   // PROTECTED ENDPOINTS
   // ══════════════════════════════════════════════════════════════════════════
 
@@ -109,10 +193,10 @@ export class AuthController {
    * GET /api/auth/me
    * 
    * Obtiene el usuario actual basándose en el JWT
-   * Requiere autenticación
+   * Requiere autenticación completa (registrationComplete=true)
    */
   @Get("me")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RegistrationCompleteGuard)
   async getMe(@Req() req: Request): Promise<SessionStatus> {
     const user = (req as any).user;
     
@@ -135,18 +219,42 @@ export class AuthController {
   }
 
   /**
+   * GET /api/auth/session
+   * 
+   * Lightweight session check — only requires a valid JWT, does NOT require
+   * registrationComplete. Used by the SetPassword page so new users who
+   * haven't set a password yet can still read their own info.
+   */
+  @Get("session")
+  @UseGuards(JwtAuthGuard)
+  @SkipThrottle()
+  getSession(@Req() req: Request): SessionStatus {
+    const user = (req as any).user;
+    if (!user) {
+      return { authenticated: false, user: null };
+    }
+    return {
+      authenticated: true,
+      user: {
+        id: user.id,
+        login: user.login,
+        email: user.email ?? null,
+        imageUrl: user.imageUrl ?? null,
+      },
+    };
+  }
+
+  /**
    * POST /api/auth/logout
    * 
-   * Cierra la sesión del usuario
-   * En una implementación con cookies, borra la cookie
+   * Cierra la sesión del usuario — borra las cookies HttpOnly
    */
   @Post("logout")
   @HttpCode(HttpStatus.OK)
-  logout(@Res() res: Response) {
-    // Si usamos cookies:
-    // res.clearCookie("access_token");
-    
-    res.json({ message: "Logged out successfully" });
+  logout(@Res({ passthrough: true }) res: Response) {
+    this.clearAuthCookie(res);
+    res.clearCookie(authConfig.csrf.cookieName, { path: "/" });
+    return { message: "Logged out successfully" };
   }
 
   /**
@@ -156,10 +264,12 @@ export class AuthController {
    * Útil para extender la sesión sin re-autenticar
    */
   @Post("refresh")
-  @UseGuards(JwtAuthGuard)
-  async refresh(@Req() req: Request): Promise<AuthResponse> {
+  @UseGuards(JwtAuthGuard, RegistrationCompleteGuard)
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
     const user = (req as any).user;
-    // Reconstruct an AuthenticatedUser-like object from the Account data
     const authUser = {
       accountId: user.id,
       login: user.login,
@@ -167,9 +277,49 @@ export class AuthController {
       imageUrl: user.imageUrl ?? null,
       isStaff: user.profileData?.isStaff ?? false,
       isNew: false,
+      registrationComplete: user.registrationComplete ?? false,
     };
     const newToken = this.authService.generateJwt(authUser);
-    
+
+    this.setAuthCookie(res, newToken);
+    const csrfToken = generateCsrfToken();
+    this.setCsrfCookie(res, csrfToken);
+
+    return {
+      accessToken: newToken,
+      user: this.authService.toPublicUser(authUser),
+    };
+  }
+
+  /**
+   * POST /api/auth/refresh-registration
+   * 
+   * Like refresh but only requires JwtAuthGuard (no RegistrationCompleteGuard).
+   * Used right after completing registration so the frontend gets a fresh JWT
+   * with registrationComplete=true.
+   */
+  @Post("refresh-registration")
+  @UseGuards(JwtAuthGuard)
+  async refreshRegistration(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    const user = (req as any).user;
+    const authUser = {
+      accountId: user.id,
+      login: user.login,
+      email: user.email ?? null,
+      imageUrl: user.imageUrl ?? null,
+      isStaff: user.profileData?.isStaff ?? false,
+      isNew: false,
+      registrationComplete: user.registrationComplete ?? true,
+    };
+    const newToken = this.authService.generateJwt(authUser);
+
+    this.setAuthCookie(res, newToken);
+    const csrfToken = generateCsrfToken();
+    this.setCsrfCookie(res, csrfToken);
+
     return {
       accessToken: newToken,
       user: this.authService.toPublicUser(authUser),
@@ -177,8 +327,50 @@ export class AuthController {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
+  // PASSWORD MANAGEMENT
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * PATCH /api/auth/change-password
+   * 
+   * Allows an authenticated user to change their password.
+   * Requires CSRF protection and rate limiting.
+   */
+  @Patch("change-password")
+  @UseGuards(JwtAuthGuard, RegistrationCompleteGuard, CsrfGuard)
+  @Throttle({ login: { ttl: 60_000, limit: 3 } })
+  @HttpCode(HttpStatus.OK)
+  async changePassword(
+    @Req() req: Request,
+    @Body() dto: { currentPassword: string; newPassword: string },
+  ) {
+    const user = (req as any).user;
+    const result = await this.authService.changePasswordViaAccountsService(
+      user.id,
+      dto.currentPassword,
+      dto.newPassword,
+    );
+    return result;
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
   // UTILITY ENDPOINTS
   // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * GET /api/auth/csrf-token
+   * 
+   * Returns a fresh CSRF token and sets the CSRF cookie.
+   * Frontend should call this before making mutating requests.
+   */
+  @Get("csrf-token")
+  @UseGuards(JwtAuthGuard)
+  @SkipThrottle()
+  getCsrfToken(@Res({ passthrough: true }) res: Response) {
+    const csrfToken = generateCsrfToken();
+    this.setCsrfCookie(res, csrfToken);
+    return { csrfToken };
+  }
 
   /**
    * GET /api/auth/verify
@@ -186,7 +378,7 @@ export class AuthController {
    * Verifica si un token es válido (para otros servicios)
    */
   @Get("verify")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RegistrationCompleteGuard)
   verify(@Req() req: Request) {
     const user = (req as any).user;
     return {

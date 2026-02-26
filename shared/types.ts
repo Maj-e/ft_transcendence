@@ -77,6 +77,7 @@ export interface AccountUser {
   customAvatar: string | null;
   lastSeenAt: string | null;
   profileData: ProfileData;
+  registrationComplete: boolean;
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string | null;

@@ -1,24 +1,29 @@
 import { useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { apiFetch } from "../../lib/api";
 
 export default function AuthSuccess() {
-  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
   useEffect(() => {
-    const token = searchParams.get("token");
-    
-    if (token) {
-      // Guardar token en localStorage
-      localStorage.setItem("access_token", token);
-      
-      // Redirigir al home
-      navigate("/home");
-    } else {
-      // Si no hay token, redirigir a error
-      navigate("/auth/error?error=no_token");
-    }
-  }, [searchParams, navigate]);
+    // The OAuth2 callback now sets an HttpOnly cookie.
+    // Verify the session is valid by calling /me, then redirect.
+    (async () => {
+      try {
+        const res = await apiFetch("/api/auth/me");
+        if (res.ok) {
+          const data = await res.json();
+          if (data.authenticated) {
+            navigate("/home");
+            return;
+          }
+        }
+        navigate("/auth/error?error=no_session");
+      } catch {
+        navigate("/auth/error?error=no_session");
+      }
+    })();
+  }, [navigate]);
 
   return (
     <div className="auth-loading">

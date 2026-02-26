@@ -44,6 +44,16 @@ export default class CharacterFactory {
         // Equip first weapon
         const firstWeaponData = getWeapon(character.inventory[0]);
         character.weapon = firstWeaponData;
+
+        // Assign starting spells for mage class
+        if (classType === 'mage') {
+            character.spells = [
+                'magic_missile', 'fireball', 'lightning_bolt', 'frost_bolt',
+                'heal', 'healing_word', 'mage_armor', 'teleport',
+                'blindness', 'tig', 'segfault', 'memory_leak',
+                'silence', 'chain_lightning', 'mirror_image', 'fork_bomb',
+            ];
+        }
         
         return character;
     }

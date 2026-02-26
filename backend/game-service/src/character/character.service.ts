@@ -112,7 +112,7 @@ export class CharacterService {
     const character = this.createCharacterInstance({
       name: entity.name,
       className: entity.className,
-      initialTalents: entity.talents
+      initialTalents: entity.talents,
     });
     character.str = entity.str;
     character.dex = entity.dex;

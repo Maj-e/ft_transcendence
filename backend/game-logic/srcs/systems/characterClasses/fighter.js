@@ -11,6 +11,9 @@ export	class Fighter extends BaseClass {
 		this.dex = 5;
 		this.con = 7;
 		this.int = 4;
+		this.talentPointsRecoveredPerTurn = 1;
+		this.maxTalentPoints = 5;
+		this.currentTalentPoints = this.maxTalentPoints;
 
 		// Fighter initial skills
 		this.melee = 2;
