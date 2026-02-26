@@ -246,6 +246,7 @@ class   TurnManager {
         this.activePlayer.moveCount = 0; //  movement count reset
         this.activePlayer.isPlayerTurn = false;
         this.activePlayer.recoverMagicPoints();
+        this.activePlayer.recoverTalentPoints();
                 
         // Skip dead players
         let attempts = 0;
@@ -256,9 +257,18 @@ class   TurnManager {
             if (this.currentIndex >= this.players.length) {
                 this.currentIndex = 0;
                 this.turnNumber++;
-                // Initiative order stays fixed for the entire game (set at startGame)
-                this.activePlayer.isPlayerTurn = true;
+
+        // Cooldown manager
+            for (const player of this.players) {
+                for (const id in player.cooldowns) {
+                    if (player.cooldowns[id] > 0) {
+                        player.cooldowns[id]--;
+                    }
+                }
             }
+            // Initiative order stays fixed for the entire game (set at startGame)
+            this.activePlayer.isPlayerTurn = true;
+            }   
             attempts++;
         } while (this.activePlayer.isDead && attempts < maxAttempts);
         
@@ -325,10 +335,7 @@ class   TurnManager {
                 dex: p.dex,
                 int: p.int,
                 con: p.con,
-                hasMoved: p.hasMoved || false,
-                hasCommitted: p.hasCommitted || false,
-                moveCount: p.moveCount || 0,
-                teamId: this.teamId,
+                teamId: p.teamId,
             })),
             actionLog: this.actionLog,
         };
