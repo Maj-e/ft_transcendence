@@ -12,11 +12,12 @@ interface HeroInventoryPanelProps {
 export default function HeroInventoryPanel({ hero, items, availableTab, setAvailableTab, setSelectedItem }: HeroInventoryPanelProps) {
   return (
     <div className="ml-[50%] h-screen">
-      <h2 className="text-white font-bold text-[44px] mb-[18px]">{hero.name}</h2>
-      <div className="text-[#c4a35a] text-[26px] mb-[24px]">{hero.class}</div>
-      <div className="mt-[40px]">
+      <div className="flex items-baseline gap-4 mb-4">
+          <h2 className="text-white font-bold text-[44px]">{hero.name}</h2>
+          <div className="text-[#c4a35a] text-[26px]">{hero.class}</div>
+      </div>
+      <div className="mt-[20px]">
         <h3 className="text-white font-bold text-[28px] mb-[16px]">Equipped Items</h3>
-        <div className="mb-[10px] text-white font-semibold text-[22px]">Equipment</div>
         <ItemSlotRow
           items={
             hero.equipped && hero.equipped.equipment.length > 0
