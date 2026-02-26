@@ -11,31 +11,33 @@ interface HeroStatsPanelProps {
 
 export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem }: HeroStatsPanelProps) {
   return (
-    <div className="flex bg-opacity-25 flex-col h-screen fixed left-0 z-10 bg-[#1e1e1e]/[0.60] shadow-[4px_0_24px_rgba(0,0,0,0.1)] p-[48px_0_48px_48px] rounded-r-[24px] min-w-[340px] max-w-[600px] w-[38%]">
-      <div className="hero-visual-block">
-        <HeroModelViewer classType={hero.class} />
-      </div>
-      <div className="hero-total-stats-block">
-        <TotalStats stats={hero.stats} />
-      </div>
-      {/* Details panel under stats */}
-      <div style={{ margin: '32px 0 0 0', background: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 20, color: '#fff', minHeight: 80 }}>
-        {selectedItem ? (
-          <div>
-            <div style={{ fontWeight: 700, fontSize: '1.2em', marginBottom: 6 }}>{selectedItem.name}</div>
-            <div style={{ color: '#c4a35a', marginBottom: 8 }}>{selectedItem.type}</div>
-            <div style={{ marginBottom: 10 }}>{selectedItem.description}</div>
-            {selectedItem.stats && Object.keys(selectedItem.stats).length > 0 && (
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                {Object.entries(selectedItem.stats).map(([key, value]) => (
-                  <li key={key}><span style={{ fontWeight: 600 }}>{key}</span>: <span>{value}</span></li>
-                ))}
-              </ul>
-            )}
-          </div>
-        ) : (
-          <div style={{ color: '#aaa', fontStyle: 'italic' }}>Click an item to see details</div>
-        )}
+    <div className="ml-20 h-screen fixed left-0 z-10 flex flex-col items-stretch justify-start min-w-[340px] max-w-[600px] w-[38%] p-6">
+      <div className="bg-gray-800/90 rounded-2xl shadow-lg flex flex-col gap-8 p-8 w-full">
+        <div className="hero-visual-block">
+          <HeroModelViewer classType={hero.class} />
+        </div>
+        <div className="hero-total-stats-block">
+          <TotalStats stats={hero.stats} />
+        </div>
+        {/* Details panel under stats */}
+        <div className="bg-white/10 rounded-xl p-5 text-white min-h-[80px] mt-4">
+          {selectedItem ? (
+            <div>
+              <div className="font-bold text-lg mb-1">{selectedItem.name}</div>
+              <div className="text-[#c4a35a] mb-2">{selectedItem.type}</div>
+              <div className="mb-2">{selectedItem.description}</div>
+              {selectedItem.stats && Object.keys(selectedItem.stats).length > 0 && (
+                <ul className="list-none p-0 m-0">
+                  {Object.entries(selectedItem.stats).map(([key, value]) => (
+                    <li key={key}><span className="font-semibold">{key}</span>: <span>{value}</span></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+            <div className="text-gray-400 italic">Click an item to see details</div>
+          )}
+        </div>
       </div>
     </div>
   );
