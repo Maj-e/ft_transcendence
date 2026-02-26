@@ -12,6 +12,9 @@ export class GameService {
   private playerClasses: Record<number, string> = {};
   private started = false;
   private hostPlayerId: number | null = null;
+  private resetScheduled = false;
+  private gameOverAt: number | null = null;
+  private gameMode: 'ffa' | 'teams' | null = null;
   private chatMessages: Array<{
     id: number;
     sender: string;
@@ -32,12 +35,22 @@ export class GameService {
   }
 
   createGame(mapSize: number = 20) {
+    /* Prevent creating a new room while one already has players or is in progress */
+    if (this.turnManager.players.length > 0 || this.started) {
+      return {
+        gameId: this.gameId,
+        mapSize,
+        status: this.started ? 'in-progress' : 'waiting',
+        error: 'A game room already exists',
+      };
+    }
     this.gameId = this.generateId();
     this.turnManager = new TurnManager([], map);
     this.nextPlayerId = 1;
     this.playerClasses = {};
     this.started = false;
     this.hostPlayerId = null;
+    this.gameMode = null;
     this.chatMessages = [];
     this.chatId = 0;
     return {
@@ -47,7 +60,7 @@ export class GameService {
     };
   }
 
-  joinGame(userId: string, name: string, classType: string) {
+  joinGame(userId: string, name: string, classType: string, teamId?: string) {
     if (!this.turnManager.isValidName(name)) {
       return {
         error: 'Name already taken',
@@ -60,6 +73,7 @@ export class GameService {
     const id = this.nextPlayerId++;
     player.id = id;
     player.position = this.turnManager.generateRandomPosition();
+    if (teamId) player.teamId = teamId;
     this.playerClasses[id] = classType;
     this.turnManager.addPlayer(player);
 
@@ -106,16 +120,83 @@ export class GameService {
     };
   }
 
+  /**
+   * Leave the game BEFORE it has started (lobby phase).
+   * Removes the player entirely from the players array.
+   * If the leaving player is the host, transfers host to the next player.
+   * If no players remain, resets the room so a new game can be created.
+   */
+  leaveGame(playerId: number) {
+    const idx = this.turnManager.players.findIndex((p: any) => p.id === playerId);
+    if (idx === -1) return { success: false, message: 'Player not found' };
+
+    /* Remove the player from the array */
+    this.turnManager.players.splice(idx, 1);
+    delete this.playerClasses[playerId];
+
+    /* Host transfer */
+    if (this.hostPlayerId === playerId) {
+      if (this.turnManager.players.length > 0) {
+        this.hostPlayerId = this.turnManager.players[0].id;
+      } else {
+        this.hostPlayerId = null;
+      }
+    }
+
+    /* If nobody remains, reset the room entirely */
+    if (this.turnManager.players.length === 0) {
+      this.resetRoom();
+      return { success: true, message: 'Room reset (no players left)', gameState: null };
+    }
+
+    return { success: true, gameState: this.getState() };
+  }
+
+  /** Set the game mode (ffa or teams) — called by host before starting */
+  setGameMode(mode: 'ffa' | 'teams') {
+    this.gameMode = mode;
+    return { success: true, gameMode: this.gameMode };
+  }
+
   /** Mark a player as dead (abandoned) and skip their turn if active */
   abandonPlayer(playerId: number) {
+    /* If the game hasn't started yet, use leaveGame instead (clean removal) */
+    if (!this.started) {
+      return this.leaveGame(playerId);
+    }
+
     const player = this.turnManager.players.find((p: any) => p.id === playerId);
     if (!player) return { success: false, message: 'Player not found' };
     player.currentHP = 0;
     player.isDead = true;
     // If it was this player's turn, advance to next
-    if (this.started && this.turnManager.activePlayer?.id === playerId) {
+    if (this.turnManager.activePlayer?.id === playerId) {
       this.turnManager.nextTurn();
     }
+
+    /* Host transfer if the host abandoned */
+    if (this.hostPlayerId === playerId) {
+      const alive = this.turnManager.players.filter((p: any) => !p.isDead);
+      this.hostPlayerId = alive.length > 0 ? alive[0].id : null;
+    }
+
+    /* If only 1 alive player remains, mark game as over and schedule reset */
+    const alive = this.turnManager.players.filter((p: any) => !p.isDead);
+    if (alive.length <= 1 && this.turnManager.players.length > 1) {
+      this.turnManager.gameOver = true;
+      if (!this.resetScheduled) {
+        this.resetScheduled = true;
+        this.gameOverAt = Date.now();
+        setTimeout(() => this.resetRoom(), 20_000);
+      }
+    } else if (alive.length === 0) {
+      if (!this.resetScheduled) {
+        this.resetScheduled = true;
+        this.gameOverAt = Date.now();
+        setTimeout(() => this.resetRoom(), 3_000);
+      }
+    }
+
     return { success: true, gameState: this.getState() };
   }
 
@@ -128,6 +209,8 @@ export class GameService {
       gameId: this.gameId,
       started: this.started,
       hostPlayerId: this.hostPlayerId,
+      gameMode: this.gameMode,
+      gameOverAt: this.gameOverAt,
       initiativeRolls: (this.turnManager._lastInitiativeRolls ?? []).map((r: any) => ({
         ...r,
         classType: this.playerClasses[r.id] || 'fighter',
@@ -160,6 +243,7 @@ export class GameService {
           talents: actual?.talents ?? [],
           buffs: actual?.buffs ?? [],
           cooldowns: actual?.cooldowns ?? {},
+          teamId: actual?.teamId ?? null,
         };
       }),
     };
@@ -171,6 +255,13 @@ export class GameService {
     }
     // Delegate to TurnManager — it handles move, attack, endTurn, changeWeapon
     const result = this.turnManager.performAction(playerId, action);
+
+    /* Auto-reset the room after a delay when the game ends */
+    if (this.turnManager.gameOver && !this.resetScheduled) {
+      this.resetScheduled = true;
+      this.gameOverAt = Date.now();
+      setTimeout(() => this.resetRoom(), 20_000); // 20s grace period
+    }
     return result;
   }
 
@@ -213,6 +304,22 @@ export class GameService {
       this.chatMessages.splice(0, this.chatMessages.length - 100);
     }
     return { success: true, messages: this.chatMessages };
+  }
+
+  /** Reset the singleton game room — frees it for a new game */
+  resetRoom() {
+    this.turnManager = new TurnManager([], map);
+    this.nextPlayerId = 1;
+    this.playerClasses = {};
+    this.started = false;
+    this.hostPlayerId = null;
+    this.gameMode = null;
+    this.resetScheduled = false;
+    this.gameOverAt = null;
+    this.chatMessages = [];
+    this.chatId = 0;
+    this.gameId = this.generateId();
+    return { success: true, message: 'Room has been reset' };
   }
 
   listGames() {

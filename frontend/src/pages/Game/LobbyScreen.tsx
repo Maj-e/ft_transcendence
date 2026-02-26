@@ -3,12 +3,9 @@
  *
  * Rules:
  *   • Only ONE game room can exist at a time.
- *   • If nobody is playing or waiting → show Create & Join.
- *   • If a room is waiting (not started) → only Join (and Spectator).
- *   • If a game is in progress → only Spectator.
- *   • Create lets the host pick FFA or Teams.
- *   • Join auto-joins the existing room (no room ID needed).
- *   • Start button is only visible to the host.
+ *   • Host sees: mode picker (FFA/Teams) + player list + Start — all on one page.
+ *   • Non-host sees: the chosen mode (or "waiting for host") + player list.
+ *   • Start button is only visible to the host with 2+ players.
  *   • In Teams mode, balanced random teams are formed at start time.
  */
 
@@ -41,9 +38,12 @@ interface LobbyScreenProps {
   status: string;
   error: string | null;
   isHost: boolean;
+  hostPlayerId: number | null;
+  serverGameMode: 'ffa' | 'teams' | null;
   onCreateRoom: (mode: GameModeType) => void;
   onJoinRoom: () => void;
   onStartGame: (mode: GameModeType, teams: Record<number, string> | null) => void;
+  onSetGameMode: (mode: GameModeType) => void;
   onSpectate: () => void;
   onBack: () => void;
 }
@@ -80,13 +80,16 @@ export default function LobbyScreen({
   status,
   error,
   isHost,
+  hostPlayerId,
+  serverGameMode,
   onCreateRoom,
   onJoinRoom,
   onStartGame,
+  onSetGameMode,
   onSpectate,
   onBack,
 }: LobbyScreenProps) {
-  const [mode, setMode] = useState<'choose' | 'create-pick' | 'create' | 'join' | 'spectate'>('choose');
+  const [mode, setMode] = useState<'choose' | 'create' | 'join' | 'spectate'>('choose');
   const [gameMode, setGameMode] = useState<GameModeType>('ffa');
   const [serverStatus, setServerStatus] = useState<ServerStatus>('loading');
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -128,6 +131,26 @@ export default function LobbyScreen({
   }, [status, serverStatus]);
 
   const canStart = lobbyPlayers.length >= 2 && isHost;
+
+  /* Sync serverGameMode → local state for non-host */
+  useEffect(() => {
+    if (serverGameMode && !isHost) {
+      setGameMode(serverGameMode);
+    }
+  }, [serverGameMode, isHost]);
+
+  /* When host transfers to us (e.g. previous host left), switch to 'create' mode
+     so we see the FFA/Teams picker and Start button */
+  useEffect(() => {
+    if (isHost && mode === 'join') {
+      setMode('create');
+    }
+  }, [isHost, mode]);
+
+  const handleGameModeChange = (m: GameModeType) => {
+    setGameMode(m);
+    onSetGameMode(m);
+  };
 
   const handleStartGame = () => {
     if (gameMode === 'teams') {
@@ -206,26 +229,29 @@ export default function LobbyScreen({
           </div>
 
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
-            {/* Create Room — only if no one is waiting or playing */}
-            {serverStatus === 'no-room' && (
-              <LobbyButton
-                label="🏰 Create Room"
-                onClick={() => setMode('create-pick')}
-              />
-            )}
+            {/* Create Room — disabled when a room already exists */}
+            <LobbyButton
+              label="🏰 Create Room"
+              disabled={serverStatus !== 'no-room'}
+              onClick={() => {
+                if (serverStatus !== 'no-room') return;
+                onCreateRoom('ffa');
+                setMode('create');
+              }}
+            />
 
-            {/* Join Room — available if no-room or waiting */}
-            {(serverStatus === 'no-room' || serverStatus === 'waiting') && (
-              <LobbyButton
-                label="⚔️ Join Room"
-                onClick={() => {
-                  setMode('join');
-                  onJoinRoom();
-                }}
-              />
-            )}
+            {/* Join Room — disabled when no room is waiting */}
+            <LobbyButton
+              label="⚔️ Join Room"
+              disabled={serverStatus !== 'waiting'}
+              onClick={() => {
+                if (serverStatus !== 'waiting') return;
+                setMode('join');
+                onJoinRoom();
+              }}
+            />
 
-            {/* Spectator — available when a game exists */}
+            {/* Spectator — disabled when no game exists */}
             <LobbyButton
               label="👁 Spectator"
               onClick={() => {
@@ -238,121 +264,42 @@ export default function LobbyScreen({
         </div>
       )}
 
-      {/* Create room — pick game mode (FFA / Teams) */}
-      {mode === 'create-pick' && (
-        <div style={{
-          background: THEME.panelBg,
-          border: `1px solid ${THEME.panelBorder}`,
-          borderRadius: 12,
-          padding: 28,
-          minWidth: 340,
-          textAlign: 'center',
-        }}>
-          <div style={{ fontSize: 14, color: THEME.gold, fontWeight: 700, marginBottom: 16, letterSpacing: 1 }}>
-            Choose Game Mode
-          </div>
-
-          <div style={{ display: 'flex', gap: 14, justifyContent: 'center', marginBottom: 20 }}>
-            <button
-              onClick={() => setGameMode('ffa')}
-              style={{
-                padding: '14px 24px',
-                background: gameMode === 'ffa'
-                  ? 'linear-gradient(135deg, #c4a35a, #e8d5a3)'
-                  : 'rgba(60,40,20,0.5)',
-                border: `2px solid ${gameMode === 'ffa' ? THEME.gold : THEME.panelBorder}`,
-                borderRadius: 10,
-                color: gameMode === 'ffa' ? THEME.bg : THEME.textSecondary,
-                fontSize: 14,
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 4,
-                transition: 'all 0.15s',
-                minWidth: 120,
-              }}
-            >
-              <span style={{ fontSize: 22 }}>🗡️</span>
-              <span>Free for All</span>
-              <span style={{ fontSize: 10, opacity: 0.7, fontWeight: 400 }}>Everyone for themselves</span>
-            </button>
-
-            <button
-              onClick={() => setGameMode('teams')}
-              style={{
-                padding: '14px 24px',
-                background: gameMode === 'teams'
-                  ? 'linear-gradient(135deg, #5a7ac4, #a3c4e8)'
-                  : 'rgba(60,40,20,0.5)',
-                border: `2px solid ${gameMode === 'teams' ? '#5a7ac4' : THEME.panelBorder}`,
-                borderRadius: 10,
-                color: gameMode === 'teams' ? '#1a1a2e' : THEME.textSecondary,
-                fontSize: 14,
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 4,
-                transition: 'all 0.15s',
-                minWidth: 120,
-              }}
-            >
-              <span style={{ fontSize: 22 }}>⚔️</span>
-              <span>Teams</span>
-              <span style={{ fontSize: 10, opacity: 0.7, fontWeight: 400 }}>Random balanced teams</span>
-            </button>
-          </div>
-
-          <LobbyButton
-            label="Create Room"
-            onClick={() => {
-              setMode('create');
-              onCreateRoom(gameMode);
-            }}
-            accent
-          />
-        </div>
-      )}
-
-      {/* Create room — waiting for players */}
+      {/* Host view: mode picker + status — all in one panel */}
       {mode === 'create' && (
         <div style={{
           background: THEME.panelBg,
           border: `1px solid ${THEME.panelBorder}`,
           borderRadius: 12,
           padding: 24,
-          minWidth: 320,
+          minWidth: 340,
           textAlign: 'center',
         }}>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'center',
-            gap: 8,
-            marginBottom: 12,
-          }}>
-            <span style={{
-              fontSize: 11,
-              padding: '3px 10px',
-              background: gameMode === 'ffa' ? 'rgba(196,163,90,0.15)' : 'rgba(90,122,196,0.15)',
-              border: `1px solid ${gameMode === 'ffa' ? THEME.gold + '44' : '#5a7ac444'}`,
-              borderRadius: 6,
-              color: gameMode === 'ffa' ? THEME.gold : '#8ab4ff',
-              fontWeight: 600,
-            }}>
-              {gameMode === 'ffa' ? '🗡️ Free for All' : '⚔️ Teams'}
-            </span>
+          {/* Mode picker inline */}
+          <div style={{ fontSize: 12, color: THEME.gold, fontWeight: 700, marginBottom: 12, letterSpacing: 1 }}>
+            Game Mode
+          </div>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginBottom: 16 }}>
+            <ModeButton
+              label="🗡️ Free for All"
+              sub="Everyone for themselves"
+              active={gameMode === 'ffa'}
+              color={THEME.gold}
+              activeBg="linear-gradient(135deg, #c4a35a, #e8d5a3)"
+              onClick={() => handleGameModeChange('ffa')}
+            />
+            <ModeButton
+              label="⚔️ Teams"
+              sub="Random balanced teams"
+              active={gameMode === 'teams'}
+              color="#5a7ac4"
+              activeBg="linear-gradient(135deg, #5a7ac4, #a3c4e8)"
+              onClick={() => handleGameModeChange('teams')}
+            />
           </div>
 
+          {/* Status text */}
           {gameId ? (
-            <div style={{
-              fontSize: 11,
-              color: THEME.textSecondary,
-              marginBottom: 8,
-              animation: 'pulse 2s infinite',
-            }}>
+            <div style={{ fontSize: 11, color: THEME.textSecondary, animation: 'pulse 2s infinite' }}>
               {status === 'connecting' ? 'Creating room...' : 'Waiting for players to join...'}
             </div>
           ) : (
@@ -363,7 +310,7 @@ export default function LobbyScreen({
         </div>
       )}
 
-      {/* Join room — auto-joined, just show status */}
+      {/* Join room — auto-joined, show status + server game mode */}
       {mode === 'join' && (
         <div style={{
           background: THEME.panelBg,
@@ -373,7 +320,32 @@ export default function LobbyScreen({
           minWidth: 320,
           textAlign: 'center',
         }}>
-          <div style={{ fontSize: 12, color: THEME.textSecondary, marginBottom: 8 }}>
+          {/* Show server's chosen game mode */}
+          {serverGameMode ? (
+            <div style={{
+              display: 'flex',
+              justifyContent: 'center',
+              gap: 8,
+              marginBottom: 12,
+            }}>
+              <span style={{
+                fontSize: 11,
+                padding: '3px 10px',
+                background: serverGameMode === 'ffa' ? 'rgba(196,163,90,0.15)' : 'rgba(90,122,196,0.15)',
+                border: `1px solid ${serverGameMode === 'ffa' ? THEME.gold + '44' : '#5a7ac444'}`,
+                borderRadius: 6,
+                color: serverGameMode === 'ffa' ? THEME.gold : '#8ab4ff',
+                fontWeight: 600,
+              }}>
+                {serverGameMode === 'ffa' ? '🗡️ Free for All' : '⚔️ Teams'}
+              </span>
+            </div>
+          ) : (
+            <div style={{ fontSize: 11, color: THEME.textSecondary, marginBottom: 8, fontStyle: 'italic' }}>
+              Host is choosing game mode...
+            </div>
+          )}
+          <div style={{ fontSize: 12, color: THEME.textSecondary }}>
             {status === 'connecting' ? 'Joining room...' : status === 'joined' ? 'Joined! Waiting for host to start...' : 'Connecting...'}
           </div>
         </div>
@@ -425,6 +397,7 @@ export default function LobbyScreen({
           {lobbyPlayers.map((p, i) => {
             const cls = CLASS_DEFS[p.classType as CharacterClass];
             const teamColor = p.team === 'red' ? '#ff6666' : p.team === 'blue' ? '#6688ff' : undefined;
+            const isPlayerHost = hostPlayerId != null && Number(p.id) === hostPlayerId;
             return (
               <div key={String(p.id ?? i)} style={{
                 display: 'flex',
@@ -433,7 +406,8 @@ export default function LobbyScreen({
                 padding: '6px 8px',
                 borderRadius: 6,
                 marginBottom: 2,
-                background: 'rgba(255,255,255,0.03)',
+                background: isPlayerHost ? 'rgba(255,215,0,0.08)' : 'rgba(255,255,255,0.03)',
+                border: isPlayerHost ? `1px solid ${THEME.gold}44` : '1px solid transparent',
               }}>
                 <div style={{
                   width: 10,
@@ -441,9 +415,14 @@ export default function LobbyScreen({
                   borderRadius: '50%',
                   background: teamColor ?? cls?.color ?? THEME.textSecondary,
                 }} />
-                <span style={{ flex: 1, color: THEME.textPrimary, fontSize: 12 }}>
+                <span style={{ flex: 1, color: isPlayerHost ? THEME.gold : THEME.textPrimary, fontSize: 12, fontWeight: isPlayerHost ? 600 : 400 }}>
                   {p.name}
                 </span>
+                {isPlayerHost && (
+                  <span style={{ fontSize: 9, color: THEME.gold, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase' }}>
+                    HOST
+                  </span>
+                )}
                 {teamColor && (
                   <span style={{ fontSize: 9, color: teamColor, fontWeight: 600 }}>
                     {p.team?.toUpperCase()}
@@ -487,11 +466,8 @@ export default function LobbyScreen({
       {/* Back button */}
       <button
         onClick={() => {
-          if (mode !== 'choose') {
-            setMode('choose');
-          } else {
-            onBack();
-          }
+          /* Always disconnect (leave/abandon) and go back to class select */
+          onBack();
         }}
         style={{
           marginTop: 20,
@@ -556,6 +532,51 @@ function LobbyButton({
       onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
     >
       {label}
+    </button>
+  );
+}
+
+/* ──────────────────────────────────────────────
+ * Mode toggle button
+ * ────────────────────────────────────────────── */
+
+function ModeButton({
+  label,
+  sub,
+  active,
+  color,
+  activeBg,
+  onClick,
+}: {
+  label: string;
+  sub: string;
+  active: boolean;
+  color: string;
+  activeBg: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        padding: '10px 18px',
+        background: active ? activeBg : 'rgba(60,40,20,0.5)',
+        border: `2px solid ${active ? color : THEME.panelBorder}`,
+        borderRadius: 10,
+        color: active ? THEME.bg : THEME.textSecondary,
+        fontSize: 13,
+        fontWeight: 700,
+        cursor: 'pointer',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: 2,
+        transition: 'all 0.15s',
+        minWidth: 110,
+      }}
+    >
+      <span>{label}</span>
+      <span style={{ fontSize: 9, opacity: 0.7, fontWeight: 400 }}>{sub}</span>
     </button>
   );
 }
