@@ -51,6 +51,18 @@ export default function Landing() {
           <p className="subtitle">ft_transcendence</p>
           <div className="action-buttons">
             <LoginButton />
+            <button
+              className="btn-enter"
+              onClick={() => navigate("/auth/login-local")}
+              style={{
+                background: "transparent",
+                border: "1px solid rgba(255,255,255,0.4)",
+                fontSize: "14px",
+                marginTop: "8px",
+              }}
+            >
+              Login with Email/Password
+            </button>
           </div>
         </div>
 
