@@ -118,31 +118,36 @@ function MuteButton() {
 					accentColor: "white",
 				}}
 			/>
-		</div>
-	);
-}
+		   </div>
+	   );
+	}
 
-export default function App() {
-	console.log("Rendering App component");
-						<FirefliesBackground />
+	function FirefliesWrapper() {
+		const location = useLocation();
+		const showFireflies = location.pathname !== "/";
+		return showFireflies ? <FirefliesBackground /> : null;
+	}
 
-	return (
-		<Router>
-			<MusicController />
-			<MuteButton />
+	function App() {
+		return (
+			<Router>
+				<MusicController />
+				<MuteButton />
+				<FirefliesWrapper />
+				<Routes>
+					<Route path="/" element={<Landing />} />
+					<Route path="/home" element={<Home />} />
+					<Route path="/heroes" element={<Heroes />} />
+					<Route path="/heroes/:id" element={<HeroDetails />} />
+					<Route path="/auth/success" element={<AuthSuccess />} />
+					<Route path="/auth/error" element={<AuthError />} />
+					<Route path="/stats" element={<Stats />} />
+					<Route path="/monitor" element={<Monitor />} />
+					<Route path="/web" element={<Web />} />
+					<Route path="/game" element={<Game />} />
+				</Routes>
+			</Router>
+		);
+	}
 
-			<Routes>
-				<Route path="/" element={<Landing />} />
-				<Route path="/home" element={<Home />} />
-				<Route path="/heroes" element={<Heroes />} />
-				<Route path="/heroes/:id" element={<HeroDetails />} />
-				<Route path="/auth/success" element={<AuthSuccess />} />
-        		<Route path="/auth/error" element={<AuthError />} />
-				<Route path="/stats" element={<Stats />} />
-				<Route path="/monitor" element={<Monitor />} />
-				<Route path="/web" element={<Web />} />
-				<Route path="/game" element={<Game />} />
-			</Routes>
-		</Router>
-	);
-}
+	export default App;
