@@ -77,6 +77,5 @@ export class ShopService {
 
     assignItem(itemId: string, itemType: string, slot?: number) {
         return equipItem(itemId, itemType, slot);
-
     }
 }

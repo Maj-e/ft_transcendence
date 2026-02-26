@@ -132,11 +132,19 @@ export default class BaseClass {
 	}
 
 	get maxTalentPoints() {
-		return this.maxTalentPoints;
+		return this._maxTalentPoints;
+	}
+
+	set maxTalentPoints(value) {
+		this._maxTalentPoints = value;
 	}
 
 	get currentTalentPoints() {
-		return this.currentTalentPoints;
+		return this._currentTalentPoints;
+	}
+
+	set currentTalentPoints(value) {
+		this._currentTalentPoints = value;
 	}
 
 	addTalent(talentId) {

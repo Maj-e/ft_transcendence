@@ -1,19 +1,19 @@
 {
-  "strength_potion": {
+  "barbarian_rage": {
     "id": "buff01",
-    "name": "Strength Potion",
-    "duration": 3,
+    "name": "Barbarian rage",
+    "duration": 2,
     "effects": {
       "str": 2
     }
   },
 
-  "haste": {
+  "stunned": {
     "id": "buff02",
-    "name": "Haste",
-    "duration": 2,
+    "name": "Stunned",
+    "duration": 1,
     "effects": {
-      "dex": 2
+      "armor": -3
     }
   },
 
