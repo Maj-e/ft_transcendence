@@ -82,10 +82,26 @@ export default function SetPassword() {
         throw new Error(data.message || `Error ${res.status}`);
       }
 
-      // Registro completado — guardar token y redirigir
-      localStorage.setItem("access_token", token!);
-      setSuccess(true);
+      // Registro completado — obtener un JWT fresco con registrationComplete=true
+      // Refrescar el token para que el payload refleje el nuevo estado.
+      const refreshRes = await fetch(buildUrl("/api/auth/refresh"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
+      if (refreshRes.ok) {
+        const refreshData = await refreshRes.json();
+        localStorage.setItem("access_token", refreshData.accessToken);
+      } else {
+        // Fallback: usar el token original (registrationComplete=false)
+        // El usuario podrá hacer login-local después para obtener un token nuevo.
+        localStorage.setItem("access_token", token!);
+      }
+
+      setSuccess(true);
       setTimeout(() => navigate("/home"), 1500);
     } catch (err: any) {
       setError(err.message || "Failed to complete registration.");

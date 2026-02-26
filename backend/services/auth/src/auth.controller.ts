@@ -13,7 +13,9 @@ import {
 import { Response, Request } from "express";
 import { AuthService } from "./auth.service";
 import { AuthCallbackDto } from "./dto/auth-callback.dto";
+import { LoginLocalDto } from "./dto/login-local.dto";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
+import { RegistrationCompleteGuard } from "./guards/registration-complete.guard";
 import { authConfig } from "./config/auth.config";
 import type { AuthResponse, SessionStatus } from "../shared/types";
 
@@ -123,11 +125,11 @@ export class AuthController {
   @Post("login-local")
   @HttpCode(HttpStatus.OK)
   async loginLocal(
-    @Body() body: { email: string; password: string },
+    @Body() dto: LoginLocalDto,
   ): Promise<AuthResponse> {
     const user = await this.authService.loginWithLocalCredentials(
-      body.email,
-      body.password,
+      dto.email,
+      dto.password,
     );
 
     const accessToken = this.authService.generateJwt(user);
@@ -149,7 +151,7 @@ export class AuthController {
    * Requiere autenticación
    */
   @Get("me")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RegistrationCompleteGuard)
   async getMe(@Req() req: Request): Promise<SessionStatus> {
     const user = (req as any).user;
     
@@ -193,7 +195,7 @@ export class AuthController {
    * Útil para extender la sesión sin re-autenticar
    */
   @Post("refresh")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RegistrationCompleteGuard)
   async refresh(@Req() req: Request): Promise<AuthResponse> {
     const user = (req as any).user;
     // Reconstruct an AuthenticatedUser-like object from the Account data
@@ -204,7 +206,7 @@ export class AuthController {
       imageUrl: user.imageUrl ?? null,
       isStaff: user.profileData?.isStaff ?? false,
       isNew: false,
-      registrationComplete: user.registrationComplete ?? true,
+      registrationComplete: user.registrationComplete ?? false,
     };
     const newToken = this.authService.generateJwt(authUser);
     
@@ -224,7 +226,7 @@ export class AuthController {
    * Verifica si un token es válido (para otros servicios)
    */
   @Get("verify")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RegistrationCompleteGuard)
   verify(@Req() req: Request) {
     const user = (req as any).user;
     return {

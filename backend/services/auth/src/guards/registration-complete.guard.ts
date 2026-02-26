@@ -24,10 +24,11 @@ export class RegistrationCompleteGuard implements CanActivate {
 
     // Comprobar registrationComplete desde el JWT payload o desde los datos
     // del usuario obtenidos por el JwtStrategy.
+    // Fallback seguro: false → bloquea acceso si no se puede determinar.
     const registrationComplete =
       user.registrationComplete ?? // desde el account (JwtStrategy.validate)
       request.jwtPayload?.registrationComplete ?? // desde el JWT payload
-      true; // fallback para usuarios legacy que ya existían antes de este cambio
+      false; // fallback seguro: denegar acceso
 
     if (!registrationComplete) {
       throw new ForbiddenException({

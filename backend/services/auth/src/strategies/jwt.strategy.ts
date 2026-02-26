@@ -35,9 +35,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       }
 
       const account = await response.json();
-      // Asegurar que registrationComplete se propaga desde el token o la cuenta
+      // Asegurar que registrationComplete se propaga desde la cuenta (fuente canónica)
+      // Fallback seguro: false (requiere verificación explícita)
       account.registrationComplete =
-        account.registrationComplete ?? payload.registrationComplete ?? true;
+        account.registrationComplete ?? payload.registrationComplete ?? false;
       return account;
     } catch (error: any) {
       if (error?.status === 401) throw error;
@@ -47,7 +48,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         id: payload.sub,
         login: payload.login,
         role: payload.role,
-        registrationComplete: payload.registrationComplete ?? true,
+        registrationComplete: payload.registrationComplete ?? false,
       };
     }
   }
