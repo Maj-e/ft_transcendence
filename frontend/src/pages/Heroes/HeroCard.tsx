@@ -15,7 +15,7 @@ export default function HeroCard({ hero }: { hero: Hero }) {
   if (!hero) return null;
   return (
     <div
-      className="cursor-pointer w-96 bg-gray-800 rounded-xl shadow-lg p-6 flex flex-col items-center transition hover:scale-105 hover:bg-gray-800/60"
+      className="cursor-pointer w-96 bg-gray-800 rounded-xl shadow-lg p-6 flex flex-col items-center transition hover:scale-105 hover:bg-gray-800/90"
       onClick={() => navigate(`/heroes/${hero.id}`)}
     >
         <HeroModelViewer classType={hero.class} />

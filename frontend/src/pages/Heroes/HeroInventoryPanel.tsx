@@ -40,26 +40,16 @@ export default function HeroInventoryPanel({ hero, items, availableTab, setAvail
         />
         <h3 className="text-white font-bold text-[28px] mt-[40px] mb-[16px]">Available Items</h3>
         {/* Tabs for filtering available items by type */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        <div className="flex gap-2 mb-4">
           {['All', 'weapon', 'armor', 'shield', 'accessory', 'other'].map(tab => (
-            <div
+            <button
               key={tab}
               onClick={() => setAvailableTab(tab)}
-              style={{
-                padding: '6px 18px',
-                borderRadius: 8,
-                background: availableTab === tab ? '#c4a35a' : 'rgba(255,255,255,0.08)',
-                color: availableTab === tab ? '#222' : '#fff',
-                fontWeight: 600,
-                cursor: 'pointer',
-                border: 'none',
-                outline: 'none',
-                fontSize: 16,
-                transition: 'background 0.2s, color 0.2s',
-              }}
+              className={`px-4 py-1 rounded-lg font-semibold text-base transition-colors duration-200 border-none outline-none
+                ${availableTab === tab ? 'bg-yellow-400 text-gray-800' : 'bg-gray-800 text-white hover:bg-gray-700'}`}
             >
               {tab.charAt(0).toUpperCase() + tab.slice(1)}
-            </div>
+            </button>
           ))}
         </div>
         <ItemSlotRow

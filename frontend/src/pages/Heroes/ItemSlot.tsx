@@ -12,11 +12,13 @@ export type Item = {
 export function ItemSlot({ item }: { item: Item }) {
   if (!item) {
     return (
-      <div className="btn btn-soft" />
+      <div className="cursor-pointer w-24 h-24 bg-gray-800 rounded-xl shadow-lg p-2 flex flex-col items-center justify-center transition hover:scale-105 hover:bg-gray-800/90" />
     );
   }
   return (
-    <div className="btn btn-soft flex items-center justify-center text-center bg-stone-500 w-20 h-20 text-ellipsis hover:bg-white hover:text-stone-500">{item.name}</div>
+    <div className="cursor-pointer w-24 h-24 bg-gray-800 rounded-xl shadow-lg p-2 flex flex-col items-center justify-center transition hover:scale-105 hover:bg-gray-800/90 text-white text-center text-ellipsis">
+      {item.name}
+    </div>
   );
 }
 
