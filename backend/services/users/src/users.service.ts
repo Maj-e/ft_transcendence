@@ -7,14 +7,22 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
+  ForbiddenException,
+  UnauthorizedException,
   InternalServerErrorException,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
+import * as bcrypt from "bcrypt";
 import { UserAccountEntity } from "./entities/user-account.entity";
 import { CreateAccountDto } from "./dto/create-account.dto";
 import { UpdateAccountDto } from "./dto/update-account.dto";
+import { CompleteRegistrationDto } from "./dto/complete-registration.dto";
+import { LoginLocalDto } from "./dto/login-local.dto";
 import { calculateCustomizationPoints } from "@game/logic";
+
+const BCRYPT_SALT_ROUNDS = 12;
 
 @Injectable()
 export class AccountsService {
@@ -82,6 +90,118 @@ export class AccountsService {
   async remove(id: string): Promise<void> {
     const account = await this.findById(id);
     await this.accountRepo.remove(account);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // LOCAL AUTH: Complete Registration + Login
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Completa el registro de un usuario validado por OAuth2 (42).
+   * Hashea la contraseña y la almacena. Solo funciona si:
+   * 1. El usuario existe (fue creado por el flujo OAuth2 de 42).
+   * 2. Aún no tiene contraseña asignada (registrationComplete === false).
+   */
+  async completeRegistration(
+    dto: CompleteRegistrationDto,
+  ): Promise<{ account: UserAccountEntity; message: string }> {
+    // Buscar el usuario incluyendo el campo password (excluido por default)
+    const account = await this.accountRepo
+      .createQueryBuilder("account")
+      .addSelect("account.password")
+      .where("account.id = :id", { id: dto.userId })
+      .getOne();
+
+    if (!account) {
+      throw new NotFoundException(
+        `Account ${dto.userId} not found. User must authenticate via 42 OAuth2 first.`,
+      );
+    }
+
+    if (account.registrationComplete) {
+      throw new BadRequestException(
+        "Registration already completed. Password has already been set.",
+      );
+    }
+
+    // Hash the password with bcrypt (12 salt rounds)
+    account.password = await bcrypt.hash(dto.password, BCRYPT_SALT_ROUNDS);
+    account.registrationComplete = true;
+
+    const saved = await this.accountRepo.save(account);
+    console.log(`[accounts] Registration completed for: ${saved.login} (${saved.id})`);
+
+    // Remove password from returned object
+    const { password: _, ...safeAccount } = saved as any;
+    return {
+      account: safeAccount as UserAccountEntity,
+      message: "Registration completed successfully. You can now login with email/password.",
+    };
+  }
+
+  /**
+   * Login local: verifica email + password.
+   * Solo funciona para usuarios con registro completo (validados por 42 + password asignado).
+   * Retorna la cuenta si las credenciales son válidas.
+   */
+  async validateLocalLogin(
+    dto: LoginLocalDto,
+  ): Promise<UserAccountEntity> {
+    // Buscar por email incluyendo el campo password
+    const account = await this.accountRepo
+      .createQueryBuilder("account")
+      .addSelect("account.password")
+      .where("account.email = :email", { email: dto.email })
+      .getOne();
+
+    if (!account) {
+      // Mensaje genérico para no revelar existencia de cuentas
+      throw new UnauthorizedException("Invalid email or password");
+    }
+
+    if (!account.registrationComplete || !account.password) {
+      throw new ForbiddenException(
+        "Registration is incomplete. Please complete your registration by setting a password after authenticating with 42.",
+      );
+    }
+
+    const isPasswordValid = await bcrypt.compare(dto.password, account.password);
+    if (!isPasswordValid) {
+      throw new UnauthorizedException("Invalid email or password");
+    }
+
+    // Actualizar lastLoginAt
+    account.lastLoginAt = new Date();
+    await this.accountRepo.save(account);
+
+    // Retornar sin password en el objeto
+    const { password: _, ...safeAccount } = account as any;
+    console.log(`[accounts] Local login successful: ${account.login} (${account.id})`);
+    return safeAccount as UserAccountEntity;
+  }
+
+  /**
+   * Verifica si un usuario tiene el registro completo.
+   * Usado por el Auth service para decidir el flujo tras el callback de 42.
+   */
+  async getRegistrationStatus(userId: string): Promise<{
+    registrationComplete: boolean;
+    hasPassword: boolean;
+  }> {
+    const account = await this.accountRepo
+      .createQueryBuilder("account")
+      .addSelect("account.password")
+      .where("account.id = :id", { id: userId })
+      .getOne();
+
+    if (!account) {
+      throw new NotFoundException(`Account ${userId} not found`);
+    }
+
+    return {
+      registrationComplete: account.registrationComplete,
+      hasPassword: !!account.password,
+    };
   }
 
   // ══════════════════════════════════════════════════════════════════════════

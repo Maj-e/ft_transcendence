@@ -60,6 +60,16 @@ export class UserAccountEntity {
   @Column({ type: "jsonb", default: {} })
   profileData!: ProfileDataJson;
 
+  // ── Local Auth (Email/Password) ──────────────────────────────────────────
+  // Se asigna cuando el usuario completa el registro tras el primer OAuth2.
+  // NULL = registro incompleto (pendiente de set-password).
+
+  @Column({ type: "varchar", length: 255, nullable: true, select: false })
+  password!: string | null;
+
+  @Column({ type: "boolean", default: false })
+  registrationComplete!: boolean;
+
   @Column({ type: "int", default: 0 })
   customizationPoints!: number;
 

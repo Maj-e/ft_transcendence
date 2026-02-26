@@ -46,6 +46,7 @@ export interface AccountUser {
   email: string;
   imageUrl: string | null;
   profileData: ProfileData;
+  registrationComplete: boolean;
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string | null;
@@ -137,4 +138,6 @@ export enum AuthErrorCode {
   INVALID_TOKEN = 'INVALID_TOKEN',
   TOKEN_EXPIRED = 'TOKEN_EXPIRED',
   UNAUTHORIZED = 'UNAUTHORIZED',
+  REGISTRATION_INCOMPLETE = 'REGISTRATION_INCOMPLETE',
+  INVALID_CREDENTIALS = 'INVALID_CREDENTIALS',
 }

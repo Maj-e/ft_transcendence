@@ -17,6 +17,8 @@ import {
 import { AccountsService } from "./users.service";
 import { CreateAccountDto } from "./dto/create-account.dto";
 import { UpdateAccountDto } from "./dto/update-account.dto";
+import { CompleteRegistrationDto } from "./dto/complete-registration.dto";
+import { LoginLocalDto } from "./dto/login-local.dto";
 
 @Controller()
 export class AccountsController {
@@ -48,6 +50,44 @@ export class AccountsController {
   @HttpCode(HttpStatus.OK)
   async findOrCreate(@Body() dto: CreateAccountDto) {
     return this.accountsService.findOrCreate(dto);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // LOCAL AUTH ENDPOINTS (42-only Email/Password)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * PATCH /complete-registration
+   * Completa el registro de un usuario validado por 42 OAuth2 asignándole
+   * una contraseña local. Solo funciona si:
+   * - El usuario existe (creado previamente por OAuth2 callback de 42)
+   * - Aún no tiene password (registrationComplete === false)
+   */
+  @Patch("complete-registration")
+  @HttpCode(HttpStatus.OK)
+  async completeRegistration(@Body() dto: CompleteRegistrationDto) {
+    return this.accountsService.completeRegistration(dto);
+  }
+
+  /**
+   * POST /login-local
+   * Login por Email/Password. Restringido a estudiantes de 42 que
+   * completaron el registro (fueron validados por OAuth2 + asignaron password).
+   */
+  @Post("login-local")
+  @HttpCode(HttpStatus.OK)
+  async loginLocal(@Body() dto: LoginLocalDto) {
+    return this.accountsService.validateLocalLogin(dto);
+  }
+
+  /**
+   * GET /:id/registration-status
+   * Consulta si un usuario tiene la registración completa.
+   * Llamado por el Auth service tras el callback de 42.
+   */
+  @Get(":id/registration-status")
+  async getRegistrationStatus(@Param("id", ParseUUIDPipe) id: string) {
+    return this.accountsService.getRegistrationStatus(id);
   }
 
   // ══════════════════════════════════════════════════════════════════════════

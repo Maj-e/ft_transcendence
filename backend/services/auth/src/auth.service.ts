@@ -16,6 +16,7 @@ interface AccountResult {
     email: string;
     imageUrl: string | null;
     profileData: Record<string, unknown>;
+    registrationComplete: boolean;
     createdAt: string;
     updatedAt: string;
     lastLoginAt: string | null;
@@ -47,6 +48,7 @@ export interface AuthenticatedUser {
   imageUrl: string | null;
   isStaff: boolean;
   isNew: boolean;
+  registrationComplete: boolean;
 }
 
 @Injectable()
@@ -241,8 +243,14 @@ export class AuthService {
       });
     }
 
+    // ── Paso 3: Comprobar estado de registro ──
+    // Si el usuario es nuevo o no ha completado el registro,
+    // devolvemos registrationComplete: false para que el frontend
+    // muestre el formulario de "Set Password".
+    const registrationComplete = account.registrationComplete ?? false;
+
     console.log(
-      `[auth] ${isNew ? "New" : "Returning"} user: ${account.login} (${account.id})`,
+      `[auth] ${isNew ? "New" : "Returning"} user: ${account.login} (${account.id}) | Registration: ${registrationComplete ? "complete" : "PENDING"}`,
     );
 
     return {
@@ -252,7 +260,72 @@ export class AuthService {
       imageUrl: account.imageUrl,
       isStaff: accountPayload.profileData.isStaff,
       isNew,
+      registrationComplete,
     };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // LOCAL LOGIN (Email/Password) — Solo para estudiantes de 42 registrados
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Delega la validación de credenciales locales al Accounts Service.
+   * Retorna un AuthenticatedUser si las credenciales son válidas.
+   */
+  async loginWithLocalCredentials(email: string, password: string): Promise<AuthenticatedUser> {
+    const url = `${authConfig.accountsServiceUrl}/login-local`;
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorBody = await response.json().catch(() => ({}));
+        const status = response.status;
+
+        if (status === 401) {
+          throw new UnauthorizedException(
+            errorBody.message || "Invalid email or password",
+          );
+        }
+        if (status === 403) {
+          throw new UnauthorizedException(
+            errorBody.message || "Registration incomplete",
+          );
+        }
+
+        throw new InternalServerErrorException(
+          "Failed to validate local credentials",
+        );
+      }
+
+      const account = await response.json() as AccountResult["account"];
+
+      return {
+        accountId: account.id,
+        login: account.login,
+        email: account.email,
+        imageUrl: account.imageUrl,
+        isStaff: (account.profileData as any)?.isStaff ?? false,
+        isNew: false,
+        registrationComplete: true,
+      };
+    } catch (error: any) {
+      if (error?.status) throw error;
+      console.error("[auth] Login-local error:", error.message);
+      throw new InternalServerErrorException(
+        "Accounts Service is unavailable",
+      );
+    }
   }
 
   // ── HTTP helpers para comunicación inter-servicio ──
@@ -349,6 +422,7 @@ export class AuthService {
       sub: user.accountId,
       login: user.login,
       role: user.isStaff ? "ADMIN" : "PLAYER",
+      registrationComplete: user.registrationComplete,
     };
     return this.jwtService.sign(payload);
   }

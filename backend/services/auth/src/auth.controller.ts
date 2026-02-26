@@ -2,7 +2,8 @@ import {
   Controller, 
   Get, 
   Post,
-  Query, 
+  Query,
+  Body,
   Res, 
   Req,
   UseGuards,
@@ -56,6 +57,13 @@ export class AuthController {
    * 
    * Callback de OAuth2. 42 redirige aquí después de la autorización.
    * Intercambia el código por tokens y genera el JWT interno.
+   * 
+   * FLUJO DE REGISTRO SEGURO:
+   * - Si el usuario es NUEVO o NO ha completado el registro (sin password),
+   *   se genera un JWT temporal con registrationComplete=false y se redirige
+   *   a /auth/set-password para que el frontend muestre el formulario.
+   * - Si el usuario ya tiene password (registrationComplete=true),
+   *   se genera un JWT normal y se redirige a /auth/success.
    */
   @Get("callback")
   async callback(
@@ -75,21 +83,21 @@ export class AuthController {
       // 4. Generar JWT interno
       const accessToken = this.authService.generateJwt(user);
 
-      // 5. Redirigir al frontend con el token
-      // Opción A: Query param (menos seguro, pero simple para desarrollo)
-      const redirectUrl = new URL("/auth/success", authConfig.frontendUrl);
-      redirectUrl.searchParams.set("token", accessToken);
-      
-      // Opción B (recomendada para producción): HttpOnly Cookie
-      // res.cookie("access_token", accessToken, {
-      //   httpOnly: true,
-      //   secure: true,
-      //   sameSite: "strict",
-      //   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 días
-      // });
-      // res.redirect(`${authConfig.frontendUrl}/auth/success`);
-
-      res.redirect(redirectUrl.toString());
+      // 5. Redirigir según estado de registro
+      if (!user.registrationComplete) {
+        // ── Registro incompleto: redirigir a formulario de set-password ──
+        // El JWT temporal permite al frontend llamar a PATCH /complete-registration
+        // pero NO permite acceso a endpoints protegidos (verificado por guard).
+        const redirectUrl = new URL("/auth/set-password", authConfig.frontendUrl);
+        redirectUrl.searchParams.set("token", accessToken);
+        console.log(`[auth] Incomplete registration, redirecting to set-password for: ${user.login}`);
+        res.redirect(redirectUrl.toString());
+      } else {
+        // ── Registro completo: login normal ──
+        const redirectUrl = new URL("/auth/success", authConfig.frontendUrl);
+        redirectUrl.searchParams.set("token", accessToken);
+        res.redirect(redirectUrl.toString());
+      }
 
     } catch (error) {
       console.error("[auth] Callback error:", error);
@@ -99,6 +107,35 @@ export class AuthController {
       errorUrl.searchParams.set("error", "authentication_failed");
       res.redirect(errorUrl.toString());
     }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // LOCAL LOGIN (Email/Password)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * POST /api/auth/login-local
+   * 
+   * Login por Email/Password para estudiantes de 42 que completaron
+   * el registro (validados por OAuth2 + password asignado).
+   * No se puede usar si el usuario no fue previamente validado por 42.
+   */
+  @Post("login-local")
+  @HttpCode(HttpStatus.OK)
+  async loginLocal(
+    @Body() body: { email: string; password: string },
+  ): Promise<AuthResponse> {
+    const user = await this.authService.loginWithLocalCredentials(
+      body.email,
+      body.password,
+    );
+
+    const accessToken = this.authService.generateJwt(user);
+
+    return {
+      accessToken,
+      user: this.authService.toPublicUser(user),
+    };
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -167,6 +204,7 @@ export class AuthController {
       imageUrl: user.imageUrl ?? null,
       isStaff: user.profileData?.isStaff ?? false,
       isNew: false,
+      registrationComplete: user.registrationComplete ?? true,
     };
     const newToken = this.authService.generateJwt(authUser);
     

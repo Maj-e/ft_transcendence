@@ -18,6 +18,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   /**
    * Passport llama a este método después de verificar el JWT.
    * Obtiene el usuario completo desde el Accounts Service.
+   * Incluye registrationComplete para que los guards puedan verificarlo.
    */
   async validate(payload: JwtPayload) {
     if (!payload.sub || !payload.login) {
@@ -33,7 +34,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         throw new UnauthorizedException("User not found");
       }
 
-      return await response.json();
+      const account = await response.json();
+      // Asegurar que registrationComplete se propaga desde el token o la cuenta
+      account.registrationComplete =
+        account.registrationComplete ?? payload.registrationComplete ?? true;
+      return account;
     } catch (error: any) {
       if (error?.status === 401) throw error;
       // Fallback: si Accounts Service no responde, usar datos del JWT
@@ -42,6 +47,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         id: payload.sub,
         login: payload.login,
         role: payload.role,
+        registrationComplete: payload.registrationComplete ?? true,
       };
     }
   }
