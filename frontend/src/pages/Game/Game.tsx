@@ -76,7 +76,7 @@ import LobbyScreen from './LobbyScreen';
 import InitiativeRoll from './InitiativeRoll';
 import type { InitiativeRollData } from './InitiativeRoll';
 import { useMultiplayer } from './useMultiplayer';
-import { buildUrl } from '../../lib/api';
+import { useChat } from './useChat';
 
 /* ── Extracted helpers & hooks ── */
 import {
@@ -107,6 +107,13 @@ export default function Game() {
   /* ── Multiplayer hook ── */
   const [mpState, mpActions] = useMultiplayer();
 
+  /* ── Chat hook — active during lobby + playing phases in online mode ── */
+  const chatActive = gameMode === 'online' && (phase === 'lobby' || phase === 'playing' || phase === 'initiative');
+  const chat = useChat(chatActive, playerName);
+
+  /* ── Derived: is this client a spectator? ── */
+  const isSpectator = mpState.spectatorId != null && mpState.playerId == null;
+
   /* ── UI interaction state ── */
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
   const [actionTarget, setActionTarget]         = useState<GamePlayer | null>(null);
@@ -121,7 +128,6 @@ export default function Game() {
   const pointerDown          = useRef<{ time: number; x: number; y: number } | null>(null);
   const animatingPlayersRef  = useRef<Set<number>>(new Set());
   const prevPositionsRef     = useRef<Record<number, Position>>({});
-  const prevHPRef            = useRef<Record<number, number>>({});
   const prevTurnNumberRef    = useRef<number>(0);
 
   /* ── Initiative overlay ── */
@@ -131,6 +137,7 @@ export default function Game() {
   /* ── Multiplayer combat log ── */
   const [mpCombatLog, setMpCombatLog] = useState<CombatLogEntry[]>([]);
   const mpLogId = useRef(0);
+  /** Tracks the last actionLog id for which we played attacker animations */
 
   /* ── Post-game countdown (online) ── */
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -194,7 +201,6 @@ export default function Game() {
       map[p.id] = { animState: 'idle', worldPos: w, facingAngle: 0 };
       /* Seed prevPositionsRef so the first sync doesn't animate phantom moves */
       prevPositionsRef.current[p.id] = { ...p.position };
-      prevHPRef.current[p.id] = p.currentHP ?? p.maxHP ?? 20;
     }
     setPlayerAnims(map);
   }, []);
@@ -257,6 +263,50 @@ export default function Game() {
         }));
         setMpCombatLog((prev) => [...prev, ...mapped]);
         mpLogId.current = serverLog[serverLog.length - 1].id;
+
+        /* ── Trigger attack/miss animations from structured actionLog entries ── */
+        for (const entry of newEntries) {
+          const aId = (entry as any).attackerId;
+          const tId = (entry as any).targetId;
+          if ((entry.type === 'attack' || entry.type === 'miss') && aId != null && tId != null) {
+            /* Local attacker already animated via doAnimatedAttack — skip */
+            if (aId === mpState.playerId) continue;
+
+            const attacker = serverPlayers.find((p) => p.id === aId);
+            const target   = serverPlayers.find((p) => p.id === tId);
+            if (!attacker || !target) continue;
+
+            const isRanged = attacker.weapon?.attack_skill === 'ranged' || attacker.weapon?.attack_skill === 'magic';
+            const angle = Math.atan2(target.position.x - attacker.position.x, target.position.y - attacker.position.y);
+
+            /* Attacker swing / shot */
+            setPlayerAnims((prev) => ({
+              ...prev,
+              [aId]: { ...prev[aId], animState: (isRanged ? 'attack_ranged' : 'attack_melee') as AnimState, facingAngle: angle },
+            }));
+
+            /* Target hit / death after 300 ms */
+            const capturedTarget = target;
+            setTimeout(() => {
+              setPlayerAnims((prev) => ({
+                ...prev,
+                [tId]: { ...prev[tId], animState: (capturedTarget.alive ? 'hit' : 'death') as AnimState },
+              }));
+            }, 300);
+
+            /* Reset to idle after 800 ms */
+            setTimeout(() => {
+              setPlayerAnims((prev) => {
+                const next = { ...prev };
+                next[aId] = { ...prev[aId], animState: 'idle' as AnimState };
+                if (capturedTarget.alive) {
+                  next[tId] = { ...prev[tId], animState: 'idle' as AnimState };
+                }
+                return next;
+              });
+            }, 800);
+          }
+        }
       }
     }
 
@@ -301,25 +351,7 @@ export default function Game() {
       prevPositionsRef.current[p.id] = { ...p.position };
     }
 
-    /* Detect HP changes → hit/death animations */
-    for (const p of serverPlayers) {
-      const prevHP = prevHPRef.current[p.id];
-      if (prevHP !== undefined && p.currentHP < prevHP && p.id !== mpState.playerId) {
-        setPlayerAnims((prev) => ({
-          ...prev,
-          [p.id]: { ...prev[p.id], animState: p.alive ? ('hit' as AnimState) : ('death' as AnimState) },
-        }));
-        if (p.alive) {
-          setTimeout(() => {
-            setPlayerAnims((prev) => ({
-              ...prev,
-              [p.id]: { ...prev[p.id], animState: 'idle' as AnimState },
-            }));
-          }, 500);
-        }
-      }
-      prevHPRef.current[p.id] = p.currentHP;
-    }
+
   }, [mpState.serverState, gameMode, phase, animateRemoteMove, mpState.playerId]);
 
   /** Auto-transition: non-host player detects started=true during lobby polling. */
@@ -344,7 +376,7 @@ export default function Game() {
     initAnims(fakePlayers);
 
     const rolls = ss.initiativeRolls;
-    if (rolls && rolls.length > 0) {
+    if (!isSpectator && rolls && rolls.length > 0) {
       setInitiativeRolls(rolls.map((r: any, idx: number) => ({
         id: r.id ?? idx,
         name: r.name ?? r.playerName ?? 'Player',
@@ -357,7 +389,7 @@ export default function Game() {
     } else {
       setPhase('playing');
     }
-  }, [mpState.serverState, gameMode, phase, initAnims]);
+  }, [mpState.serverState, gameMode, phase, initAnims, isSpectator]);
 
   /** Trigger AI turns when it's an AI's turn (local mode only). */
   useEffect(() => {
@@ -558,6 +590,20 @@ export default function Game() {
     if (countdown === 0) handleBackToMenu();
   }, [countdown, handleBackToMenu]);
 
+  /* ── Spectator / room-reset detection ──
+   * When the room resets after game over (players empty, not started),
+   * spectators and lingering clients should be returned to menu. */
+  useEffect(() => {
+    if (gameMode !== 'online' || phase !== 'playing') return;
+    const ss = mpState.serverState;
+    if (!ss) return;
+    /* Room was reset: no players, game not started, no gameOverAt */
+    const players = ss.players ?? [];
+    if (!ss.started && players.length === 0 && !ss.gameOverAt) {
+      handleBackToMenu();
+    }
+  }, [mpState.serverState, gameMode, phase, handleBackToMenu]);
+
   /* ──────────────────────────────────────────
    * Computed: movement / attack cell ranges
    * ────────────────────────────────────────── */
@@ -596,7 +642,7 @@ export default function Game() {
       const range  = weapon?.range ?? 1;
       return gameState.players
         .filter((p) => p.alive && p.id !== humanPlayer.id)
-        .filter((p) => manhattan(humanPlayer.position, p.position) <= range)
+        .filter((p) => chebyshev(humanPlayer.position, p.position) <= range)
         .map((p) => p.position);
     }
     if (!engineRef.current) return [];
@@ -734,6 +780,8 @@ export default function Game() {
         isHost={mpState.serverState?.hostPlayerId === mpState.playerId}
         hostPlayerId={mpState.serverState?.hostPlayerId ?? null}
         serverGameMode={mpState.serverState?.gameMode ?? null}
+        isSpectator={isSpectator}
+        spectators={mpState.serverState?.spectators ?? []}
         onCreateRoom={(mode) => mpActions.createGame(playerName, selectedClass, mode)}
         onSetGameMode={(mode) => mpActions.setGameMode(mode)}
         onJoinRoom={() => mpActions.joinGame('default', playerName, selectedClass)}
@@ -771,11 +819,12 @@ export default function Game() {
           }
         }}
         onSpectate={() => {
-          mpActions.startPolling();
-          setPhase('playing');
+          mpActions.joinSpectator(playerName, selectedClass);
           setGameMode('online');
         }}
         onBack={() => { mpActions.disconnect(); setPhase('classSelect'); }}
+        chatMessages={chat.messages}
+        onSendChatMessage={chat.sendMessage}
       />
     );
   }
@@ -880,7 +929,7 @@ export default function Game() {
           />
           <hemisphereLight args={['#c0a060', '#2d2d1a', 0.5]} />
 
-          <MedievalBg boardSize={GRID_SIZE * CELL_SIZE} spectatorCount={gameMode === 'online' && mpState.playerId === null ? 1 : 0} />
+          <MedievalBg boardSize={GRID_SIZE * CELL_SIZE} spectators={gameMode === 'online' ? (mpState.serverState?.spectators ?? []) : []} />
 
           <Board
             gridSize={GRID_SIZE} cellSize={CELL_SIZE}
@@ -935,20 +984,15 @@ export default function Game() {
             <CombatLog entries={gameMode === 'online' ? mpCombatLog : (gameState?.log ?? [])} />
           </Collapsible>
 
-          <Collapsible title="💬 Chat" defaultOpen={false}>
-            <ChatPanel
-              playerName={playerName}
-              gameMode={gameMode}
-              externalMessages={mpState.serverState?.chatMessages ?? []}
-              onSendMessage={(text: string) => {
-                fetch(buildUrl('/api/game/chat'), {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ sender: playerName, text }),
-                });
-              }}
-            />
-          </Collapsible>
+          {gameMode === 'online' && (
+            <Collapsible title="💬 Chat" defaultOpen={false}>
+              <ChatPanel
+                playerName={playerName}
+                messages={chat.messages}
+                onSendMessage={chat.sendMessage}
+              />
+            </Collapsible>
+          )}
         </div>
       )}
 
@@ -977,6 +1021,7 @@ export default function Game() {
         isPlayerTurn={isPlayerTurn} isGameOver={isGameOver}
         winner={gameState?.winner ?? null}
         humanPlayerId={gameMode === 'online' ? mpState.playerId : null}
+        isSpectator={isSpectator}
       />
 
       {/* Post-game countdown overlay (online only) */}

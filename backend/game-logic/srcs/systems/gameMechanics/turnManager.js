@@ -27,8 +27,8 @@ class   TurnManager {
     }
 
     /** Push an entry to the shared action log (visible to all clients). */
-    _addLog(text, type = 'info') {
-        this.actionLog.push({ id: ++this._logIdCounter, text, type, ts: Date.now() });
+    _addLog(text, type = 'info', meta = {}) {
+        this.actionLog.push({ id: ++this._logIdCounter, text, type, ts: Date.now(), ...meta });
         /* Keep last 100 entries max to avoid unbounded growth */
         if (this.actionLog.length > 100) this.actionLog.splice(0, this.actionLog.length - 100);
     }
@@ -169,6 +169,11 @@ class   TurnManager {
                 const moveResult = this.movePlayer(playerId, targetPosition);
                 if (!moveResult.success) {
                     return moveResult;
+                }
+                // If the player has now used both move actions, auto-end the turn
+                const mover = this.players.find(p => p.id === playerId);
+                if (mover && (mover.moveCount || 0) >= 2) {
+                    break; // falls through to nextTurn()
                 }
                 // Move successful, but don't end turn - player can still attack
                 return { success: true, message: "Move executed", position: moveResult.position };
@@ -372,14 +377,14 @@ class   TurnManager {
         
         if (combatResult.hit) {
             const dmgText = combatResult.damage != null ? ` → ${combatResult.damage} damage` : '';
-            this._addLog(`${currentPlayer.name} hits ${target.name}${dmgText}`, 'attack');
-            if (target.isDead) this._addLog(`💀 ${target.name} has been slain!`, 'kill');
+            this._addLog(`${currentPlayer.name} hits ${target.name}${dmgText}`, 'attack', { attackerId: currentPlayer.id, targetId: target.id });
+            if (target.isDead) this._addLog(`💀 ${target.name} has been slain!`, 'kill', { attackerId: currentPlayer.id, targetId: target.id });
             this._lastCombatResult = combatResult;
             return { success: true, _endTurn: true };
         }
         
         // Miss - the attack failed but the action was taken → end turn
-        this._addLog(`${currentPlayer.name} misses ${target.name}`, 'miss');
+        this._addLog(`${currentPlayer.name} misses ${target.name}`, 'miss', { attackerId: currentPlayer.id, targetId: target.id });
         this._lastCombatResult = combatResult;
         return {
             success: true,

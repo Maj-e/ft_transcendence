@@ -84,10 +84,16 @@ export class GameController {
     return this.game.setGameMode(body.gameMode);
   }
 
-  @Post('chat')
-  chat(@Body() body: { sender: string; text: string }) {
-    return this.game.addChatMessage(body.sender, body.text);
+  @Post('spectate')
+  spectate(@Body() body: { name: string; classType: string }) {
+    return this.game.joinSpectator(body.name, body.classType);
   }
+
+  @Post('spectate/leave')
+  spectateLeave(@Body() body: { spectatorId: number }) {
+    return this.game.leaveSpectator(body.spectatorId);
+  }
+
   // New instance-based endpoints
   @Get(':gameId/state')
   getGameState(@Param('gameId') gameId: string) {

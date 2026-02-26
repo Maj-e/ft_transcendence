@@ -15,14 +15,9 @@ export class GameService {
   private resetScheduled = false;
   private gameOverAt: number | null = null;
   private gameMode: 'ffa' | 'teams' | null = null;
-  private chatMessages: Array<{
-    id: number;
-    sender: string;
-    text: string;
-    timestamp: number;
-  }> = [];
-  private chatId = 0;
   private games = new Map<string, GameInstance>();
+  private spectators: Array<{ id: number; name: string; classType: string }> = [];
+  private nextSpectatorId = 10000;
 
   constructor() {
     this.gameId = this.generateId();
@@ -51,8 +46,6 @@ export class GameService {
     this.started = false;
     this.hostPlayerId = null;
     this.gameMode = null;
-    this.chatMessages = [];
-    this.chatId = 0;
     return {
       gameId: this.gameId,
       mapSize,
@@ -211,11 +204,11 @@ export class GameService {
       hostPlayerId: this.hostPlayerId,
       gameMode: this.gameMode,
       gameOverAt: this.gameOverAt,
+      spectators: this.spectators,
       initiativeRolls: (this.turnManager._lastInitiativeRolls ?? []).map((r: any) => ({
         ...r,
         classType: this.playerClasses[r.id] || 'fighter',
       })),
-      chatMessages: this.chatMessages,
       players: base.players.map((p: any) => {
         // Get the actual player object for hasMoved/hasCommitted and stats
         const actual = this.turnManager.players.find(
@@ -292,18 +285,17 @@ export class GameService {
     return actionResult;
   }
 
-  addChatMessage(sender: string, text: string) {
-    this.chatMessages.push({
-      id: this.chatId++,
-      sender,
-      text,
-      timestamp: Date.now(),
-    });
-    // Keep last 100 messages
-    if (this.chatMessages.length > 100) {
-      this.chatMessages.splice(0, this.chatMessages.length - 100);
-    }
-    return { success: true, messages: this.chatMessages };
+  /** Register a spectator — they don't become players */
+  joinSpectator(name: string, classType: string) {
+    const id = this.nextSpectatorId++;
+    this.spectators.push({ id, name, classType });
+    return { spectatorId: id, gameState: this.getState() };
+  }
+
+  /** Remove a spectator */
+  leaveSpectator(spectatorId: number) {
+    this.spectators = this.spectators.filter((s) => s.id !== spectatorId);
+    return { success: true };
   }
 
   /** Reset the singleton game room — frees it for a new game */
@@ -316,9 +308,13 @@ export class GameService {
     this.gameMode = null;
     this.resetScheduled = false;
     this.gameOverAt = null;
-    this.chatMessages = [];
-    this.chatId = 0;
+    this.spectators = [];
+    this.nextSpectatorId = 10000;
     this.gameId = this.generateId();
+
+    /* Clear chat microservice */
+    fetch('http://chat:3000/messages', { method: 'DELETE' }).catch(() => {});
+
     return { success: true, message: 'Room has been reset' };
   }
 

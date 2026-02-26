@@ -347,17 +347,19 @@ function Banner({ position, color = C.fabric }: { position: [number, number, num
  * WALL SPECTATORS — KayKit characters watching from the walls
  * ═══════════════════════════════════════ */
 
-const SPECTATOR_MODELS = [
-  new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb',       import.meta.url).href,
-  new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian.glb',    import.meta.url).href,
-  new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Mage.glb',         import.meta.url).href,
-  new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb',       import.meta.url).href,
-  new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb', import.meta.url).href,
-];
+/** Map game classType → KayKit model URL */
+const CLASS_MODEL_MAP: Record<string, string> = {
+  fighter:   new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb',       import.meta.url).href,
+  barbarian: new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian.glb',    import.meta.url).href,
+  mage:      new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Mage.glb',         import.meta.url).href,
+  ranger:    new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb',       import.meta.url).href,
+  rogue:     new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb', import.meta.url).href,
+};
+const SPECTATOR_FALLBACK = new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb', import.meta.url).href;
 const SPECTATOR_IDLE_URL = new URL('./KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb', import.meta.url).href;
 
 /* Preload all spectator assets */
-SPECTATOR_MODELS.forEach((url) => useGLTF.preload(url));
+Object.values(CLASS_MODEL_MAP).forEach((url) => useGLTF.preload(url));
 useGLTF.preload(SPECTATOR_IDLE_URL);
 
 /** A single KayKit character standing on the wall, playing Idle_A or Idle_B. */
@@ -388,18 +390,18 @@ function KayKitSpectator({ modelUrl, idleClipName }: { modelUrl: string; idleCli
   return <primitive ref={ref} object={clone} />;
 }
 
-function WallSpectator({ position, rotation, modelIdx }: {
+function WallSpectator({ position, rotation, modelUrl, idleVariant }: {
   position: [number, number, number];
   rotation: number;
-  modelIdx: number;
+  modelUrl: string;
+  idleVariant: number;
 }) {
-  const url = SPECTATOR_MODELS[modelIdx % SPECTATOR_MODELS.length];
-  const idle = modelIdx % 2 === 0 ? 'Idle_A' : 'Idle_B';
+  const idle = idleVariant % 2 === 0 ? 'Idle_A' : 'Idle_B';
 
   return (
     <group position={position} rotation={[0, rotation, 0]}>
       <Suspense fallback={null}>
-        <KayKitSpectator modelUrl={url} idleClipName={idle} />
+        <KayKitSpectator modelUrl={modelUrl} idleClipName={idle} />
       </Suspense>
     </group>
   );
@@ -449,7 +451,10 @@ function ArenaGround({ boardSize, wd }: { boardSize: number; wd: number }) {
  * MAIN COMPONENT
  * ═══════════════════════════════════════ */
 
-export default function MedievalBg({ boardSize, spectatorCount = 0 }: { boardSize: number; spectatorCount?: number }) {
+export default function MedievalBg({ boardSize, spectators: spectatorData = [] }: {
+  boardSize: number;
+  spectators?: Array<{ classType: string }>;
+}) {
   const half = boardSize / 2;
   const wd = half + 5; // wall distance
 
@@ -526,39 +531,58 @@ export default function MedievalBg({ boardSize, spectatorCount = 0 }: { boardSiz
     return { barrels, crates, hays, racks, dummies, trees, bushes };
   }, [half, wd]);
 
-  /* Spectators on the castle walls — only when real spectators exist */
-  const spectators = useMemo(() => {
-    if (spectatorCount <= 0) return [];
-    let seed = 137;
-    function seededRandom() {
-      seed = (seed * 16807 + 0) % 2147483647;
-      return (seed - 1) / 2147483646;
+  /* Spectators on the castle walls — placed BETWEEN merlons (gap slots) */
+  const spectatorPlacements = useMemo(() => {
+    if (!spectatorData || spectatorData.length === 0) return [];
+
+    /* Compute merlon gap positions along a wall.
+     * Merlons sit at even indices of a 0.8-unit grid; gaps at odd indices.
+     * We skip positions near the center (gate) and near the edges (towers). */
+    const wallLen = wd * 2;
+    const merlonCount = Math.floor(wallLen / 0.8);
+    const gapSlots: number[] = [];
+    for (let i = 0; i < merlonCount; i++) {
+      if (i % 2 === 0) continue; // even = merlon block, odd = gap
+      const along = (i - (merlonCount - 1) / 2) * 0.8;
+      if (Math.abs(along) < 2.5) continue;        // skip gate area
+      if (Math.abs(along) > wallLen / 2 - 3) continue; // skip tower area
+      gapSlots.push(along);
     }
 
-    const wallY = 3.1; // top of wall (wall height 3.2, sitting just above merlons)
-    const count = spectatorCount;  // one per real spectator
-    const result: { pos: [number, number, number]; rot: number }[] = [];
+    const wallY = 2.85; // walkway top (wall body 2.7 + trim 0.15)
+    /* 4 walls: north, south, west, east */
+    const walls: { axis: 'x' | 'z'; coord: number; rot: number }[] = [
+      { axis: 'x', coord: -wd, rot: 0 },           // north: along x, z = -wd
+      { axis: 'x', coord: wd,  rot: Math.PI },      // south: along x, z = +wd
+      { axis: 'z', coord: -wd, rot: Math.PI / 2 },  // west:  along z, x = -wd
+      { axis: 'z', coord: wd,  rot: -Math.PI / 2 }, // east:  along z, x = +wd
+    ];
 
-    for (let i = 0; i < count; i++) {
-      const side = Math.floor(seededRandom() * 4);
-      // position along the wall (avoid corners where towers are, and center where gates are)
-      const range = wd * 2 - 6; // leave space for towers
-      const along = (seededRandom() - 0.5) * range;
-      // Skip if too close to center (gate area, ~2 units)
-      if (Math.abs(along) < 2) continue;
+    const result: { pos: [number, number, number]; rot: number; modelUrl: string }[] = [];
+    let gapIdx = 0;
+    let wallIdx = 0;
 
-      let pos: [number, number, number];
-      let rot: number;
-      switch (side) {
-        case 0: pos = [along, wallY, -wd]; rot = 0; break;            // north wall → face south (inward)
-        case 1: pos = [along, wallY, wd]; rot = Math.PI; break;       // south wall → face north (inward)
-        case 2: pos = [-wd, wallY, along]; rot = Math.PI / 2; break;  // west wall → face east (inward)
-        default: pos = [wd, wallY, along]; rot = -Math.PI / 2; break; // east wall → face west (inward)
+    for (let si = 0; si < spectatorData.length; si++) {
+      if (gapSlots.length === 0) break; // no valid gaps
+      const spec = spectatorData[si];
+      const wall = walls[wallIdx % 4];
+      const gap  = gapSlots[gapIdx % gapSlots.length];
+
+      const pos: [number, number, number] = wall.axis === 'x'
+        ? [gap, wallY, wall.coord]
+        : [wall.coord, wallY, gap];
+
+      const modelUrl = CLASS_MODEL_MAP[spec.classType] ?? SPECTATOR_FALLBACK;
+      result.push({ pos, rot: wall.rot, modelUrl });
+
+      gapIdx++;
+      if (gapIdx >= gapSlots.length) {
+        gapIdx = 0;
+        wallIdx++;
       }
-      result.push({ pos, rot });
     }
     return result;
-  }, [wd, spectatorCount]);
+  }, [wd, spectatorData]);
 
   return (
     <group>
@@ -621,8 +645,10 @@ export default function MedievalBg({ boardSize, spectatorCount = 0 }: { boardSiz
       {decorations.trees.map((t, i) => <Tree key={`rt-${i}`} position={t.pos} scale={t.scale} />)}
       {decorations.bushes.map((b, i) => <Bush key={`rbu-${i}`} position={b.pos} scale={b.scale} />)}
 
-      {/* Spectators watching from the walls (KayKit characters, only in multi with real spectators) */}
-      {spectators.map((s, i) => <WallSpectator key={`ws-${i}`} position={s.pos} rotation={s.rot} modelIdx={i} />)}
+      {/* Spectators watching from the walls (KayKit characters matching their class) */}
+      {spectatorPlacements.map((s, i) => (
+        <WallSpectator key={`ws-${i}`} position={s.pos} rotation={s.rot} modelUrl={s.modelUrl} idleVariant={i} />
+      ))}
     </group>
   );
 }

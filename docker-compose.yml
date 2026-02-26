@@ -183,6 +183,17 @@ services:
     networks:
       - service-net
 
+  chat:
+    build:
+      context: ./backend/services/chat
+      dockerfile: Dockerfile.dev
+    container_name: chat
+    volumes:
+      - ./backend/services/chat:/app
+      - /app/node_modules
+    networks:
+      - service-net
+
 volumes:
   accounts-db-data:
     name: accounts-db-data

@@ -119,13 +119,22 @@ export function useAI({
       /* Step through AI actions one at a time */
       while (!cur.hasCommitted && cur.alive && engine.state.phase === 'playing') {
         const prevPos = { ...cur.position };
-        const acted =
-          aiTryAttack(engine, cur, setPlayerAnims) ||
-          aiTryMove(engine, cur);
-        if (!acted) break;
+        const didAttack = aiTryAttack(engine, cur, setPlayerAnims);
+        const didMove   = !didAttack && aiTryMove(engine, cur);
+        if (!didAttack && !didMove) break;
+
+        /* If the AI attacked, wait for attack + hit animation to be visible */
+        if (didAttack) {
+          await sleep(900);
+          /* Reset attacker to idle */
+          setPlayerAnims((prev) => ({
+            ...prev,
+            [curId]: { ...prev[curId], animState: 'idle' },
+          }));
+        }
 
         /* Animate walk if the position changed */
-        if (cur.position.x !== prevPos.x || cur.position.y !== prevPos.y) {
+        if (didMove && (cur.position.x !== prevPos.x || cur.position.y !== prevPos.y)) {
           const path = orthogonalPath(prevPos, cur.position);
           for (let i = 1; i < path.length; i++) {
             await animateWalk(cur.id, path[i - 1], path[i]);

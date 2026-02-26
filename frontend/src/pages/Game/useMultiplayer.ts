@@ -26,6 +26,8 @@ export interface MultiplayerState {
   gameId: string | null;
   /** This player's server-assigned numeric ID */
   playerId: number | null;
+  /** Spectator-only ID (non-null when spectating) */
+  spectatorId: number | null;
   /** Latest game state from server */
   serverState: any | null;
   /** Error message if any */
@@ -45,6 +47,8 @@ export interface MultiplayerActions {
   sendAction: (action: { type: string; [key: string]: any }) => Promise<any>;
   /** Set game mode (host only) */
   setGameMode: (mode: 'ffa' | 'teams') => Promise<void>;
+  /** Join as spectator */
+  joinSpectator: (name: string, classType: CharacterClass) => Promise<boolean>;
   /** Poll the game state */
   pollState: () => Promise<any>;
   /** Start polling at regular intervals */
@@ -73,6 +77,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
     status: 'idle',
     gameId: null,
     playerId: null,
+    spectatorId: null,
     serverState: null,
     error: null,
     lobbyPlayers: [],
@@ -123,7 +128,11 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
   useEffect(() => {
     const handleBeforeUnload = () => {
       const cur = stateRef.current;
-      if (cur.playerId != null) {
+      if (cur.spectatorId != null) {
+        const url = buildUrl('/api/game/spectate/leave');
+        const body = JSON.stringify({ spectatorId: cur.spectatorId });
+        navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }));
+      } else if (cur.playerId != null) {
         /* Use /leave for lobby (clean removal) or /abandon for active game */
         const isPlaying = cur.status === 'playing';
         const url = buildUrl(isPlaying ? '/api/game/abandon' : '/api/game/leave');
@@ -285,10 +294,44 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
     }
   }, []);
 
+  /* ── Join as spectator ── */
+  const joinSpectator = useCallback(async (name: string, classType: CharacterClass): Promise<boolean> => {
+    try {
+      const res = await fetch(buildUrl('/api/game/spectate'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, classType }),
+      });
+      if (!res.ok) throw new Error(`Spectate failed: ${res.status}`);
+      const data = await res.json();
+      setState((s) => ({
+        ...s,
+        spectatorId: data.spectatorId,
+        serverState: data.gameState ?? s.serverState,
+        status: 'joined',
+        lobbyPlayers: data.gameState?.players?.map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          classType: p.classType ?? p.class ?? 'fighter',
+        })) ?? s.lobbyPlayers,
+      }));
+      doStartPolling();
+      return true;
+    } catch {
+      return false;
+    }
+  }, [doStartPolling]);
+
   /* ── Disconnect ── */
   const disconnect = useCallback(() => {
     const cur = stateRef.current;
-    if (cur.playerId != null) {
+    if (cur.spectatorId != null) {
+      fetch(buildUrl('/api/game/spectate/leave'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ spectatorId: cur.spectatorId }),
+      }).catch(() => {});
+    } else if (cur.playerId != null) {
       /* Use /leave for lobby (clean removal) or /abandon for active game */
       const isPlaying = cur.status === 'playing';
       const endpoint = isPlaying ? '/api/game/abandon' : '/api/game/leave';
@@ -303,6 +346,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
       status: 'disconnected',
       gameId: null,
       playerId: null,
+      spectatorId: null,
       serverState: null,
       error: null,
       lobbyPlayers: [],
@@ -320,5 +364,5 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
     } catch { /* ignore */ }
   }, []);
 
-  return [state, { createGame, joinGame, startGame, sendAction, setGameMode, pollState, startPolling, stopPolling, disconnect }];
+  return [state, { createGame, joinGame, startGame, sendAction, setGameMode, joinSpectator, pollState, startPolling, stopPolling, disconnect }];
 }

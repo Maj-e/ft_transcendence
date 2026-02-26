@@ -14,6 +14,8 @@ import { THEME } from './types';
 import type { CharacterClass } from './types';
 import { CLASS_DEFS } from './gameData';
 import { buildUrl } from '../../lib/api';
+import ChatPanel from './ChatPanel';
+import type { ChatMessage } from './useChat';
 
 /* ──────────────────────────────────────────────
  * Types
@@ -40,12 +42,16 @@ interface LobbyScreenProps {
   isHost: boolean;
   hostPlayerId: number | null;
   serverGameMode: 'ffa' | 'teams' | null;
+  isSpectator: boolean;
+  spectators: Array<{ id: number; name: string; classType: string }>;
   onCreateRoom: (mode: GameModeType) => void;
   onJoinRoom: () => void;
   onStartGame: (mode: GameModeType, teams: Record<number, string> | null) => void;
   onSetGameMode: (mode: GameModeType) => void;
   onSpectate: () => void;
   onBack: () => void;
+  chatMessages: ChatMessage[];
+  onSendChatMessage: (text: string) => void;
 }
 
 /* ──────────────────────────────────────────────
@@ -88,6 +94,10 @@ export default function LobbyScreen({
   onSetGameMode,
   onSpectate,
   onBack,
+  isSpectator: _isSpectator,
+  spectators,
+  chatMessages,
+  onSendChatMessage,
 }: LobbyScreenProps) {
   const [mode, setMode] = useState<'choose' | 'create' | 'join' | 'spectate'>('choose');
   const [gameMode, setGameMode] = useState<GameModeType>('ffa');
@@ -251,14 +261,13 @@ export default function LobbyScreen({
               }}
             />
 
-            {/* Spectator — disabled when no game exists */}
+            {/* Spectator — always available */}
             <LobbyButton
               label="👁 Spectator"
               onClick={() => {
                 setMode('spectate');
                 onSpectate();
               }}
-              disabled={serverStatus === 'no-room'}
             />
           </div>
         </div>
@@ -460,6 +469,82 @@ export default function LobbyScreen({
               Waiting for more players to join...
             </div>
           )}
+        </div>
+      )}
+
+      {/* Spectators list */}
+      {(mode === 'create' || mode === 'join' || mode === 'spectate') && spectators.length > 0 && (
+        <div style={{
+          background: THEME.panelBg,
+          border: `1px solid ${THEME.panelBorder}`,
+          borderRadius: 12,
+          padding: 16,
+          marginTop: 12,
+          minWidth: 320,
+        }}>
+          <div style={{
+            fontSize: 10,
+            fontWeight: 700,
+            color: THEME.textSecondary,
+            textTransform: 'uppercase',
+            letterSpacing: 1.2,
+            marginBottom: 8,
+          }}>
+            👁 Spectators ({spectators.length})
+          </div>
+          {spectators.map((s) => {
+            const cls = CLASS_DEFS[s.classType as CharacterClass];
+            return (
+              <div key={s.id} style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '4px 8px',
+                borderRadius: 6,
+                marginBottom: 2,
+                background: 'rgba(255,255,255,0.03)',
+              }}>
+                <span style={{ fontSize: 12, opacity: 0.6 }}>👁</span>
+                <span style={{ flex: 1, color: THEME.textSecondary, fontSize: 12 }}>
+                  {s.name}
+                </span>
+                <span style={{ fontSize: 10, color: cls?.color ?? THEME.textSecondary }}>
+                  {cls?.name ?? s.classType}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Lobby Chat — visible as soon as we're in any lobby sub-mode */}
+      {mode !== 'choose' && (
+        <div style={{
+          background: THEME.panelBg,
+          border: `1px solid ${THEME.panelBorder}`,
+          borderRadius: 12,
+          marginTop: 16,
+          minWidth: 340,
+          maxWidth: 440,
+          width: '100%',
+          overflow: 'hidden',
+        }}>
+          <div style={{
+            fontSize: 10,
+            fontWeight: 700,
+            color: THEME.textSecondary,
+            textTransform: 'uppercase',
+            letterSpacing: 1.2,
+            padding: '8px 12px 4px',
+            borderBottom: `1px solid ${THEME.panelBorder}`,
+          }}>
+            💬 Lobby Chat
+          </div>
+          <ChatPanel
+            playerName={playerName}
+            messages={chatMessages}
+            onSendMessage={onSendChatMessage}
+          />
         </div>
       )}
 

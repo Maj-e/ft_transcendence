@@ -320,7 +320,7 @@ export class GameEngine {
     return result;
   }
 
-  /** All cells within weapon range (Manhattan, only if not already committed and actions remain). */
+  /** All cells within weapon range (Chebyshev, only if not already committed and actions remain). */
   getAttackRange(playerId: number): Position[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || !p.weapon || p.hasCommitted || p.alreadyAttacked) return [];
@@ -331,7 +331,7 @@ export class GameEngine {
     for (let x = 0; x < this.gridSize; x++) {
       for (let y = 0; y < this.gridSize; y++) {
         if (x === p.position.x && y === p.position.y) continue;
-        if (manhattan(p.position, { x, y }) <= range) {
+        if (chebyshev(p.position, { x, y }) <= range) {
           result.push({ x, y });
         }
       }
@@ -347,7 +347,7 @@ export class GameEngine {
     if (moveCount >= 2) return []; // Both actions used for movement
     const range = p.weapon.range;
     return this.state.players.filter(
-      (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && manhattan(p.position, t.position) <= range,
+      (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && chebyshev(p.position, t.position) <= range,
     );
   }
 

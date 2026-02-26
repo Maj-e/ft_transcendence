@@ -165,8 +165,8 @@ export default class BaseClass {
 	}
 
 	selectWeapon(weaponId) {
-		if (!this.equippedWeapons.includes(weaponId)) {
-			return { success: false, message: "Weapon not equipped" };
+		if (!this.inventory.includes(weaponId)) {
+			return { success: false, message: "Weapon not in inventory" };
 		}
 		try {
 			const weaponData = getWeapon(weaponId);
