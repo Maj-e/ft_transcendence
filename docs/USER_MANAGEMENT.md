@@ -25,23 +25,23 @@ Implementation of the **User Management** module for ft_transcendence:
 
 ```
                            ┌──────────────────────┐
-                           │   Nginx Proxy :8443   │
+                           │   Nginx Proxy :8443  │
                            └──────────┬───────────┘
                                       │
                            ┌──────────▼───────────┐
-                           │   Gateway :3000       │
+                           │   Gateway :3000      │
                            └──┬────┬────┬────┬────┘
                               │    │    │    │
-           ┌──────────────────┘    │    │    └──────────────────┐
-           │                       │    │                       │
-  ┌────────▼────────┐   ┌─────────▼────▼──┐          ┌────────▼────────┐
-  │  Users Service   │   │ Player Service  │   ...    │ Friends Service  │ ★ NEW
-  │  (modified)      │   │ (unchanged)     │          │                  │
+           ┌──────────────────┘    │    │    └────────────────┐
+           │                       │    │                     │
+  ┌────────▼────────┐   ┌──────────▼────▼─┐          ┌────────▼────────┐
+  │  Users Service  │   │ Player Service  │   ...    │ Friends Service │ ★ NEW
+  │  (modified)     │   │ (unchanged)     │          │                 │
   └────────┬────────┘   └────────┬────────┘          └────────┬────────┘
-           │                     │                             │
-  ┌────────▼────────┐   ┌───────▼─────────┐          ┌───────▼─────────┐
-  │ postgres-accounts│   │ postgres-player  │          │ postgres-friends │ ★ NEW
-  │ accounts_db      │   │ player_db        │          │ friends_db       │
+           │                     │                            │
+  ┌────────▼────────┐   ┌────────▼────────┐          ┌────────▼────────┐
+  │postgres-accounts│   │ postgres-player │          │ postgres-friends│ ★ NEW
+  │accounts_db      │   │ player_db       │          │ friends_db      │
   └─────────────────┘   └─────────────────┘          └─────────────────┘
 ```
 
