@@ -79,8 +79,7 @@ export class CharacterController {
   // For database requirements
   @Get('by-user/:userId')
   async findByUserId(@Param('userId') userId: string){
-    const characters = await this.characterService.findByUserId(userId);
-    return characters[0] ?? null;
+    return this.characterService.findByUserId(userId);
   }
 
   @Get()

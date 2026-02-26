@@ -26,17 +26,15 @@ export class ShopController {
         return item;
     }
 
-    // Endpoint para comprar un artículo
+    // Endpoint for customization element purchase
     @Post('buy')
     buyItem(@Body() body: { itemId: string }) {
-        // Lógica de compra delegada al servicio
         return this.shopService.buyItem(body.itemId);
     }
 
-    // Endpoint para equipar un artículo
+    // Endpoint to equip a customization element
     @Post('equip')
     equipItem(@Body() body: { itemId: string; slot: string }) {
-        // Lógica de equipar delegada al servicio
         return this.shopService.assignItem(body.itemId, body.slot);
     }
 }

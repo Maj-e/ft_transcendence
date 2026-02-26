@@ -100,5 +100,15 @@
     "cost": 15,
     "effect": { "magicPoints": 10 },
     "description": "+10 magic points"
+  },
+
+  "leather_helmet": {
+    "id": "it10",
+    "category": "equipment",
+    "name": "Leather helmet",
+    "type": "pasive",
+    "cost": 15,
+    "effect": { "armor": 1 },
+    "description": "+1 armor"
   }
 }
