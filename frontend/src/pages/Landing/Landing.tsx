@@ -13,21 +13,22 @@ export default function Landing() {
 
   return (
     <>
+      {/* Cercles animés en background, fixes */}
+      <div className="fixed inset-0 w-full h-full z-0 pointer-events-none bg-black">
+        <LandingCircles />
+      </div>
+      {/* Contenu principal centré qui défile normalement */}
       <motion.div
-        className="min-h-screen flex flex-col justify-center items-center bg-black text-white font-mono overflow-x-hidden relative"
+        className="min-h-screen flex flex-col items-center justify-center w-full text-white font-mono overflow-x-hidden relative z-10"
         style={{ filter }}
       >
-        {/* Animated circles background */}
-        <LandingCircles />
-
-        <div className="relative z-10 text-center">
+        <div className="w-full max-w-4xl mx-auto px-4 text-center">
           <h1 className="text-5xl mb-4 tracking-widest drop-shadow-[0_0_10px_white]">42RPG</h1>
           <p className="text-xl mb-12 opacity-80">ft_transcendence</p>
           <div className="relative z-10">
             <LoginButton />
           </div>
         </div>
-
         {/* Dev mode button */}
         <button
           onClick={() => navigate("/home")}
@@ -47,9 +48,9 @@ export default function Landing() {
           dev mode
         </button>
       </motion.div>
-
-      <div className="bg-black text-white py-24 px-6 text-center border-t border-white/5 relative z-20">
-        <div className="max-w-3xl mx-auto">
+      {/* Bloc crédits qui défile normalement */}
+      <div className="relative z-20 bg-black text-white py-24 w-full text-center overflow-x-hidden">
+        <div className="max-w-4xl mx-auto px-4">
           <h2 className="text-lg mb-2 opacity-95 text-center">Project by</h2>
           <div className="grid grid-cols-2 gap-x-40 gap-y-14 mt-8 justify-items-center items-center max-w-4xl mx-auto px-12 md:grid-cols-2 sm:grid-cols-1 sm:gap-x-8 sm:gap-y-8">
             <div className="font-bold font-mono text-5xl tracking-wider uppercase leading-tight py-4 px-6 whitespace-nowrap">Jmondon</div>
