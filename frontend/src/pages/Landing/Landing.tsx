@@ -14,15 +14,15 @@ export default function Landing() {
   return (
     <>
       {/* Cercles animés en background, fixes */}
-      <div className="fixed inset-0 w-full h-full z-0 pointer-events-none bg-black">
+      <div className="fixed inset-0 z-0 pointer-events-none bg-black">
         <LandingCircles />
       </div>
       {/* Contenu principal centré qui défile normalement */}
       <motion.div
-        className="min-h-screen flex flex-col items-center justify-center w-full text-white font-mono overflow-x-hidden relative z-10"
+        className="min-h-screen flex flex-col items-center justify-center text-white font-mono overflow-x-hidden relative z-10"
         style={{ filter }}
       >
-        <div className="w-full max-w-4xl mx-auto px-4 text-center">
+        <div className="max-w-4xl mx-auto px-4 text-center w-full">
           <h1 className="text-5xl mb-4 tracking-widest drop-shadow-[0_0_10px_white]">42RPG</h1>
           <p className="text-xl mb-12 opacity-80">ft_transcendence</p>
           <div className="relative z-10">
