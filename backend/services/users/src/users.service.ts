@@ -23,6 +23,8 @@ import { LoginLocalDto } from "./dto/login-local.dto";
 import { calculateCustomizationPoints } from "@game/logic";
 
 const BCRYPT_SALT_ROUNDS = 12;
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 
 @Injectable()
 export class AccountsService {
@@ -142,12 +144,13 @@ export class AccountsService {
   /**
    * Login local: verifica email + password.
    * Solo funciona para usuarios con registro completo (validados por 42 + password asignado).
+   * Incluye protección contra fuerza bruta: lockout tras N intentos fallidos.
    * Retorna la cuenta si las credenciales son válidas.
    */
   async validateLocalLogin(
     dto: LoginLocalDto,
   ): Promise<UserAccountEntity> {
-    // Buscar por email incluyendo el campo password
+    // Buscar por email incluyendo el campo password y lockout fields
     const account = await this.accountRepo
       .createQueryBuilder("account")
       .addSelect("account.password")
@@ -159,6 +162,21 @@ export class AccountsService {
       throw new UnauthorizedException("Invalid email or password");
     }
 
+    // ── Account lockout check ──
+    if (account.lockedUntil && account.lockedUntil > new Date()) {
+      const remainingMs = account.lockedUntil.getTime() - Date.now();
+      const remainingMin = Math.ceil(remainingMs / 60_000);
+      throw new ForbiddenException(
+        `Account is locked due to too many failed login attempts. Try again in ${remainingMin} minute(s).`,
+      );
+    }
+
+    // If lockout has expired, reset
+    if (account.lockedUntil && account.lockedUntil <= new Date()) {
+      account.failedLoginAttempts = 0;
+      account.lockedUntil = null;
+    }
+
     if (!account.registrationComplete || !account.password) {
       throw new ForbiddenException(
         "Registration is incomplete. Please complete your registration by setting a password after authenticating with 42.",
@@ -167,10 +185,27 @@ export class AccountsService {
 
     const isPasswordValid = await bcrypt.compare(dto.password, account.password);
     if (!isPasswordValid) {
+      // ── Increment failed attempts ──
+      account.failedLoginAttempts = (account.failedLoginAttempts ?? 0) + 1;
+
+      if (account.failedLoginAttempts >= MAX_FAILED_ATTEMPTS) {
+        account.lockedUntil = new Date(Date.now() + LOCKOUT_DURATION_MS);
+        await this.accountRepo.save(account);
+        console.warn(
+          `[accounts] Account locked for ${account.login} after ${MAX_FAILED_ATTEMPTS} failed attempts`,
+        );
+        throw new ForbiddenException(
+          `Account locked after ${MAX_FAILED_ATTEMPTS} failed attempts. Try again in 15 minutes.`,
+        );
+      }
+
+      await this.accountRepo.save(account);
       throw new UnauthorizedException("Invalid email or password");
     }
 
-    // Actualizar lastLoginAt
+    // ── Successful login: reset lockout counters ──
+    account.failedLoginAttempts = 0;
+    account.lockedUntil = null;
     account.lastLoginAt = new Date();
     await this.accountRepo.save(account);
 
@@ -202,6 +237,57 @@ export class AccountsService {
       registrationComplete: account.registrationComplete,
       hasPassword: !!account.password,
     };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // PASSWORD CHANGE (for users who already have a password)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Cambia la contraseña de un usuario que ya completó el registro.
+   * Requiere la contraseña actual para verificar la identidad.
+   */
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<{ message: string }> {
+    const account = await this.accountRepo
+      .createQueryBuilder("account")
+      .addSelect("account.password")
+      .where("account.id = :id", { id: userId })
+      .getOne();
+
+    if (!account) {
+      throw new NotFoundException(`Account ${userId} not found`);
+    }
+
+    if (!account.registrationComplete || !account.password) {
+      throw new BadRequestException(
+        "Cannot change password: registration is not complete.",
+      );
+    }
+
+    // Verify current password
+    const isValid = await bcrypt.compare(currentPassword, account.password);
+    if (!isValid) {
+      throw new UnauthorizedException("Current password is incorrect");
+    }
+
+    // Prevent reusing the same password
+    const isSame = await bcrypt.compare(newPassword, account.password);
+    if (isSame) {
+      throw new BadRequestException(
+        "New password must be different from the current password.",
+      );
+    }
+
+    // Hash and save new password
+    account.password = await bcrypt.hash(newPassword, BCRYPT_SALT_ROUNDS);
+    await this.accountRepo.save(account);
+
+    console.log(`[accounts] Password changed for: ${account.login} (${account.id})`);
+    return { message: "Password changed successfully." };
   }
 
   // ══════════════════════════════════════════════════════════════════════════

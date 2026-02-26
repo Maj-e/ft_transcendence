@@ -25,6 +25,58 @@ export function buildUrl(path: string): string
   	return path;
 }
 
+// ── Cookie-aware fetch helpers ──────────────────────────────────────────
+
+/**
+ * Read a cookie value by name (for CSRF double-submit pattern).
+ */
+export function getCookie(name: string): string | null {
+  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+/**
+ * Fetch a fresh CSRF token from the server and return it.
+ * Also sets the csrf_token cookie via the response.
+ */
+export async function fetchCsrfToken(): Promise<string> {
+  const res = await fetch(buildUrl("/api/auth/csrf-token"), {
+    credentials: "include",
+  });
+  if (!res.ok) throw new Error("Failed to fetch CSRF token");
+  const data = await res.json();
+  return data.csrfToken as string;
+}
+
+/**
+ * Cookie-aware fetch wrapper. Automatically includes credentials
+ * and attaches the CSRF token header for mutating requests.
+ */
+export async function apiFetch(
+  path: string,
+  options: RequestInit = {},
+): Promise<Response> {
+  const method = (options.method || "GET").toUpperCase();
+  const headers = new Headers(options.headers || {});
+
+  // For mutating requests, attach the CSRF token
+  if (["POST", "PATCH", "PUT", "DELETE"].includes(method)) {
+    let csrf = getCookie("csrf_token");
+    if (!csrf) {
+      csrf = await fetchCsrfToken();
+    }
+    if (csrf) {
+      headers.set("x-csrf-token", csrf);
+    }
+  }
+
+  return fetch(buildUrl(path), {
+    ...options,
+    headers,
+    credentials: "include",
+  });
+}
+
 /*Definir el tipo de respuesta de la API*/
 // Esto solo dice qué información esperamos recibir de la API
 export type HealthResponse = { 

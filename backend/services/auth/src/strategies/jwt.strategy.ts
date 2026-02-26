@@ -9,7 +9,17 @@ import type { JwtPayload } from "../interfaces/jwt-payload.interface";
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(private readonly authService: AuthService) {
     super({
-      jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
+      jwtFromRequest: ExtractJwt.fromExtractors([
+        // 1. Try HttpOnly cookie first
+        (req: any) => {
+          if (req?.cookies?.access_token) {
+            return req.cookies.access_token;
+          }
+          return null;
+        },
+        // 2. Fallback to Authorization header (for API clients / mobile)
+        ExtractJwt.fromAuthHeaderAsBearerToken(),
+      ]),
       ignoreExpiration: false,
       secretOrKey: authConfig.jwt.secret,
     });
@@ -27,7 +37,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
     try {
       const accountsUrl = authConfig.accountsServiceUrl;
-      const response = await fetch(`${accountsUrl}/${payload.sub}`);
+      const headers: Record<string, string> = {};
+      if (authConfig.serviceAuth.secret) {
+        headers[authConfig.serviceAuth.headerName] = authConfig.serviceAuth.secret;
+      }
+      const response = await fetch(`${accountsUrl}/${payload.sub}`, { headers });
 
       if (!response.ok) {
         console.error(`[auth] Account ${payload.sub} not found in Accounts Service`);

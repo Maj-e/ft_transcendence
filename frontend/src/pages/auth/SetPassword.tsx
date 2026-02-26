@@ -3,13 +3,15 @@
 // Formulario para completar el registro asignando una contraseña local.
 // Se muestra después del primer login OAuth2 (42) si el usuario
 // aún no tiene password (registrationComplete === false).
+//
+// Auth is now cookie-based (HttpOnly). The JWT is stored in a cookie set
+// by the backend OAuth callback, so we read user info from /api/auth/me.
 
 import { useState, useEffect } from "react";
-import { useSearchParams, useNavigate, Link } from "react-router-dom";
-import { buildUrl } from "../../lib/api";
+import { useNavigate, Link } from "react-router-dom";
+import { apiFetch } from "../../lib/api";
 
 export default function SetPassword() {
-  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const [password, setPassword] = useState("");
@@ -19,31 +21,33 @@ export default function SetPassword() {
   const [userId, setUserId] = useState<string | null>(null);
   const [userLogin, setUserLogin] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [initializing, setInitializing] = useState(true);
 
-  // Extraer token de la URL y decodificar el JWT para obtener userId
-  const token = searchParams.get("token");
-
+  // On mount: read user info from the session cookie via /me
   useEffect(() => {
-    if (!token) {
-      setError("No registration token provided. Please login with 42 first.");
-      return;
-    }
-
-    try {
-      // Decodificar JWT payload (base64)
-      const payload = JSON.parse(atob(token.split(".")[1]));
-      setUserId(payload.sub);
-      setUserLogin(payload.login);
-
-      if (payload.registrationComplete) {
-        // Ya completó el registro, redirigir directo
-        localStorage.setItem("access_token", token);
-        navigate("/home");
+    (async () => {
+      try {
+        const res = await apiFetch("/api/auth/me");
+        if (!res.ok) {
+          setError("Not authenticated. Please login with 42 first.");
+          setInitializing(false);
+          return;
+        }
+        const data = await res.json();
+        if (!data.authenticated) {
+          setError("Not authenticated. Please login with 42 first.");
+          setInitializing(false);
+          return;
+        }
+        setUserId(data.user.id);
+        setUserLogin(data.user.login);
+        setInitializing(false);
+      } catch {
+        setError("Failed to verify session. Please login with 42 again.");
+        setInitializing(false);
       }
-    } catch {
-      setError("Invalid token. Please login with 42 again.");
-    }
-  }, [token, navigate]);
+    })();
+  }, [navigate]);
 
   const validate = (): string | null => {
     if (password.length < 8) return "Password must be at least 8 characters.";
@@ -68,12 +72,10 @@ export default function SetPassword() {
 
     setLoading(true);
     try {
-      const res = await fetch(buildUrl("/api/users/complete-registration"), {
+      // Complete registration (cookie-based auth — credentials: include)
+      const res = await apiFetch("/api/users/complete-registration", {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, password }),
       });
 
@@ -82,24 +84,12 @@ export default function SetPassword() {
         throw new Error(data.message || `Error ${res.status}`);
       }
 
-      // Registro completado — obtener un JWT fresco con registrationComplete=true
-      // Refrescar el token para que el payload refleje el nuevo estado.
-      const refreshRes = await fetch(buildUrl("/api/auth/refresh"), {
+      // Get a fresh JWT with registrationComplete=true via refresh-registration
+      // (doesn't require RegistrationCompleteGuard, only JwtAuthGuard)
+      await apiFetch("/api/auth/refresh-registration", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { "Content-Type": "application/json" },
       });
-
-      if (refreshRes.ok) {
-        const refreshData = await refreshRes.json();
-        localStorage.setItem("access_token", refreshData.accessToken);
-      } else {
-        // Fallback: usar el token original (registrationComplete=false)
-        // El usuario podrá hacer login-local después para obtener un token nuevo.
-        localStorage.setItem("access_token", token!);
-      }
 
       setSuccess(true);
       setTimeout(() => navigate("/home"), 1500);
@@ -117,7 +107,13 @@ export default function SetPassword() {
       <div style={styles.modal}>
         <div style={styles.sectionHeader}>COMPLETE REGISTRATION</div>
 
-        {userLogin && (
+        {initializing && (
+          <div style={{ padding: "16px", textAlign: "center", color: "#555" }}>
+            Verifying session...
+          </div>
+        )}
+
+        {!initializing && userLogin && (
           <div style={styles.block}>
             <div style={styles.blockTitle}>ACCOUNT</div>
             <table style={styles.table}>

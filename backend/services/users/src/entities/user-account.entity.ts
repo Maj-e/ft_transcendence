@@ -70,6 +70,15 @@ export class UserAccountEntity {
   @Column({ type: "boolean", default: false })
   registrationComplete!: boolean;
 
+  // ── Account Lockout ──────────────────────────────────────────────────────
+  // Protección contra ataques de fuerza bruta en login local.
+
+  @Column({ type: "int", default: 0 })
+  failedLoginAttempts!: number;
+
+  @Column({ type: "timestamptz", nullable: true })
+  lockedUntil!: Date | null;
+
   @Column({ type: "int", default: 0 })
   customizationPoints!: number;
 

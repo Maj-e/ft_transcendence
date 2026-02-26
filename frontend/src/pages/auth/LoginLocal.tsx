@@ -2,10 +2,11 @@
 //
 // Formulario de login por Email/Password.
 // Solo funciona para estudiantes de 42 que completaron el registro.
+// Auth is now cookie-based (HttpOnly) — the server sets the JWT cookie on success.
 
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { buildUrl } from "../../lib/api";
+import { apiFetch } from "../../lib/api";
 
 export default function LoginLocal() {
   const navigate = useNavigate();
@@ -26,7 +27,7 @@ export default function LoginLocal() {
 
     setLoading(true);
     try {
-      const res = await fetch(buildUrl("/api/auth/login-local"), {
+      const res = await apiFetch("/api/auth/login-local", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
@@ -37,8 +38,7 @@ export default function LoginLocal() {
         throw new Error(data.message || `Error ${res.status}`);
       }
 
-      const data = await res.json();
-      localStorage.setItem("access_token", data.accessToken);
+      // Server has set the HttpOnly cookie — just redirect
       navigate("/home");
     } catch (err: any) {
       setError(err.message || "Login failed.");

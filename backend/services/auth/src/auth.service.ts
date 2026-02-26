@@ -281,7 +281,10 @@ export class AuthService {
 
       const response = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(authConfig.serviceAuth.secret ? { [authConfig.serviceAuth.headerName]: authConfig.serviceAuth.secret } : {}),
+        },
         body: JSON.stringify({ email, password }),
         signal: controller.signal,
       });
@@ -345,7 +348,10 @@ export class AuthService {
 
       const response = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(authConfig.serviceAuth.secret ? { [authConfig.serviceAuth.headerName]: authConfig.serviceAuth.secret } : {}),
+        },
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
@@ -385,7 +391,10 @@ export class AuthService {
 
       const response = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(authConfig.serviceAuth.secret ? { [authConfig.serviceAuth.headerName]: authConfig.serviceAuth.secret } : {}),
+        },
         body: JSON.stringify(payload),
         signal: controller.signal,
       });
@@ -455,5 +464,58 @@ export class AuthService {
       email: user.email,
       imageUrl: user.imageUrl,
     };
+  }
+
+  /**
+   * Proxies a password-change request to the Accounts Service.
+   */
+  async changePasswordViaAccountsService(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<{ message: string }> {
+    const url = `${authConfig.accountsServiceUrl}/change-password`;
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+
+      const response = await fetch(url, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(authConfig.serviceAuth.secret
+            ? { [authConfig.serviceAuth.headerName]: authConfig.serviceAuth.secret }
+            : {}),
+        },
+        body: JSON.stringify({ userId, currentPassword, newPassword }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorBody = await response.json().catch(() => ({}));
+        const status = response.status;
+
+        if (status === 401 || status === 400) {
+          throw new UnauthorizedException(
+            errorBody.message || "Password change failed",
+          );
+        }
+
+        throw new InternalServerErrorException(
+          "Failed to change password via Accounts Service",
+        );
+      }
+
+      return await response.json();
+    } catch (error: any) {
+      if (error?.status) throw error;
+      console.error("[auth] Change-password error:", error.message);
+      throw new InternalServerErrorException(
+        "Accounts Service is unavailable",
+      );
+    }
   }
 }

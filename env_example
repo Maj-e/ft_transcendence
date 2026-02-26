@@ -47,3 +47,17 @@ CHAT_SERVICE_PORT=3006
 GAME_SERVICE_PORT=3007
 DASHBOARD_SERVICE_PORT=3008
 NOTIFICATION_SERVICE_PORT=3009
+
+# ============================================
+# Security: Inter-service authentication
+# Shared secret for service-to-service calls (x-service-secret header)
+# Generate with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# ============================================
+INTERNAL_SERVICE_SECRET=
+
+# ============================================
+# Security: CSRF protection
+# Secret used for HMAC-SHA256 CSRF token generation
+# Generate with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# ============================================
+CSRF_SECRET=
