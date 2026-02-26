@@ -10,15 +10,23 @@ import {
   Delete,
   Param,
   Body,
+  Headers,
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from "@nestjs/common";
+import { ThrottlerGuard, Throttle, SkipThrottle } from "@nestjs/throttler";
 import { AccountsService } from "./users.service";
 import { CreateAccountDto } from "./dto/create-account.dto";
 import { UpdateAccountDto } from "./dto/update-account.dto";
+import { CompleteRegistrationDto } from "./dto/complete-registration.dto";
+import { LoginLocalDto } from "./dto/login-local.dto";
+import { ChangePasswordDto } from "./dto/change-password.dto";
+import { ServiceAuthGuard } from "./guards/service-auth.guard";
 
 @Controller()
+@UseGuards(ThrottlerGuard)
 export class AccountsController {
   constructor(private readonly accountsService: AccountsService) {
     console.log("[accounts] Controller initialized");
@@ -42,12 +50,73 @@ export class AccountsController {
   /**
    * POST /find-or-create
    * Llamado por el AuthService tras un login exitoso en 42.
+   * Protegido por service-to-service authentication.
    * Retorna { account, isNew } para que Auth sepa si hay que crear un Character.
    */
   @Post("find-or-create")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(ServiceAuthGuard)
+  @SkipThrottle()
   async findOrCreate(@Body() dto: CreateAccountDto) {
     return this.accountsService.findOrCreate(dto);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // LOCAL AUTH ENDPOINTS (42-only Email/Password)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * PATCH /complete-registration
+   * Completa el registro de un usuario validado por 42 OAuth2 asignándole
+   * una contraseña local. Solo funciona si:
+   * - El usuario existe (creado previamente por OAuth2 callback de 42)
+   * - Aún no tiene password (registrationComplete === false)
+   */
+  @Patch("complete-registration")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ auth: { ttl: 60_000, limit: 3 } })
+  async completeRegistration(@Body() dto: CompleteRegistrationDto) {
+    return this.accountsService.completeRegistration(dto);
+  }
+
+  /**
+   * POST /login-local
+   * Login por Email/Password. Restringido a estudiantes de 42 que
+   * completaron el registro (fueron validados por OAuth2 + asignaron password).
+   */
+  @Post("login-local")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ auth: { ttl: 60_000, limit: 5 } })
+  async loginLocal(@Body() dto: LoginLocalDto) {
+    return this.accountsService.validateLocalLogin(dto);
+  }
+
+  /**
+   * GET /:id/registration-status
+   * Consulta si un usuario tiene la registración completa.
+   * Llamado por el Auth service tras el callback de 42.
+   */
+  @Get(":id/registration-status")
+  @UseGuards(ServiceAuthGuard)
+  @SkipThrottle()
+  async getRegistrationStatus(@Param("id", ParseUUIDPipe) id: string) {
+    return this.accountsService.getRegistrationStatus(id);
+  }
+
+  /**
+   * PATCH /change-password
+   * Cambia la contraseña de un usuario que ya completó el registro.
+   * Requiere la contraseña actual para verificar identidad.
+   */
+  @Patch("change-password")
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ auth: { ttl: 60_000, limit: 3 } })
+  async changePassword(@Body() dto: ChangePasswordDto) {
+    return this.accountsService.changePassword(
+      dto.userId,
+      dto.currentPassword,
+      dto.newPassword,
+    );
   }
 
   // ══════════════════════════════════════════════════════════════════════════
