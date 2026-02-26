@@ -10,6 +10,8 @@ interface HeroInventoryPanelProps {
 }
 
 export default function HeroInventoryPanel({ hero, items, availableTab, setAvailableTab, setSelectedItem }: HeroInventoryPanelProps) {
+  // Helper to check if an item is in available
+  const isItemAvailable = (itemId: string) => hero.available && hero.available.includes(itemId);
   return (
     <div className="ml-[50%] h-screen">
       <div className="flex items-baseline gap-4 mb-4">
@@ -26,7 +28,7 @@ export default function HeroInventoryPanel({ hero, items, availableTab, setAvail
                   .filter(Boolean)
               : []
           }
-          onItemClick={setSelectedItem}
+          onItemClick={item => setSelectedItem(item ? { ...item, _source: 'equipped' } : null)}
         />
         <div className="my-[18px] mb-[10px] text-white font-semibold text-[22px]">Abilities</div>
         <ItemSlotRow
@@ -37,7 +39,7 @@ export default function HeroInventoryPanel({ hero, items, availableTab, setAvail
                   .filter(Boolean)
               : []
           }
-          onItemClick={setSelectedItem}
+          onItemClick={item => setSelectedItem(item ? { ...item, _source: 'equipped' } : null)}
         />
         <h3 className="text-white font-bold text-[28px] mt-[40px] mb-[16px]">Available Items</h3>
         {/* Tabs for filtering available items by type */}
@@ -73,7 +75,7 @@ export default function HeroInventoryPanel({ hero, items, availableTab, setAvail
                   })
               : []
           }
-          onItemClick={setSelectedItem}
+          onItemClick={item => setSelectedItem(item ? { ...item, _source: 'available' } : null)}
         />
       </div>
     </div>

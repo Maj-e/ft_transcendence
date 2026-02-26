@@ -26,9 +26,15 @@ export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem }: 
               <div className="flex items-center mb-1">
                 <div className="font-bold text-lg">{selectedItem.name}</div>
                 <div className="flex-1" />
-                <button className="w-24 h-10 flex items-center justify-center rounded-xl bg-green-500 hover:bg-green-600 text-white font-bold text-2xl focus:outline-none ml-2 transition-all duration-200" title="Plus">
-                  <span className="text-3xl">+</span>
-                </button>
+                {selectedItem._source === 'available' ? (
+                  <button className="w-24 h-10 flex items-center justify-center rounded-xl bg-green-500 hover:bg-green-600 text-white font-bold text-2xl focus:outline-none ml-2 transition-all duration-200" title="Plus">
+                    <span className="text-3xl">+</span>
+                  </button>
+                ) : (
+                  <button className="w-24 h-10 flex items-center justify-center rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-2xl focus:outline-none ml-2 transition-all duration-200" title="Moins">
+                    <span className="text-3xl">-</span>
+                  </button>
+                )}
               </div>
               <div className="text-[#c4a35a] mb-2">{selectedItem.type}</div>
               <div className="mb-2">{selectedItem.description}</div>
