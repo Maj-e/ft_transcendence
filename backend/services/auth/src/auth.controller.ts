@@ -193,7 +193,7 @@ export class AuthController {
    * GET /api/auth/me
    * 
    * Obtiene el usuario actual basándose en el JWT
-   * Requiere autenticación
+   * Requiere autenticación completa (registrationComplete=true)
    */
   @Get("me")
   @UseGuards(JwtAuthGuard, RegistrationCompleteGuard)
@@ -207,6 +207,32 @@ export class AuthController {
       };
     }
 
+    return {
+      authenticated: true,
+      user: {
+        id: user.id,
+        login: user.login,
+        email: user.email ?? null,
+        imageUrl: user.imageUrl ?? null,
+      },
+    };
+  }
+
+  /**
+   * GET /api/auth/session
+   * 
+   * Lightweight session check — only requires a valid JWT, does NOT require
+   * registrationComplete. Used by the SetPassword page so new users who
+   * haven't set a password yet can still read their own info.
+   */
+  @Get("session")
+  @UseGuards(JwtAuthGuard)
+  @SkipThrottle()
+  getSession(@Req() req: Request): SessionStatus {
+    const user = (req as any).user;
+    if (!user) {
+      return { authenticated: false, user: null };
+    }
     return {
       authenticated: true,
       user: {

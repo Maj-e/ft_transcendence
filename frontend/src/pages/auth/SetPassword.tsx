@@ -23,11 +23,12 @@ export default function SetPassword() {
   const [success, setSuccess] = useState(false);
   const [initializing, setInitializing] = useState(true);
 
-  // On mount: read user info from the session cookie via /me
+  // On mount: read user info from the session cookie via /session
+  // (uses JwtAuthGuard only — no RegistrationCompleteGuard)
   useEffect(() => {
     (async () => {
       try {
-        const res = await apiFetch("/api/auth/me");
+        const res = await apiFetch("/api/auth/session");
         if (!res.ok) {
           setError("Not authenticated. Please login with 42 first.");
           setInitializing(false);
