@@ -23,7 +23,13 @@ export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem }: 
         <div className="bg-white/10 rounded-xl p-5 text-white min-h-[80px] mt-4">
           {selectedItem ? (
             <div>
-              <div className="font-bold text-lg mb-1">{selectedItem.name}</div>
+              <div className="flex items-center mb-1">
+                <div className="font-bold text-lg">{selectedItem.name}</div>
+                <div className="flex-1" />
+                <button className="w-24 h-10 flex items-center justify-center rounded-xl bg-green-500 hover:bg-green-600 text-white font-bold text-2xl focus:outline-none ml-2 transition-all duration-200" title="Plus">
+                  <span className="text-3xl">+</span>
+                </button>
+              </div>
               <div className="text-[#c4a35a] mb-2">{selectedItem.type}</div>
               <div className="mb-2">{selectedItem.description}</div>
               {selectedItem.stats && Object.keys(selectedItem.stats).length > 0 && (

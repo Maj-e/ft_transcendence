@@ -25,7 +25,7 @@ export function ItemSlot({ item }: { item: Item }) {
 export function ItemSlotRow({ items, onItemClick }: { items: Item[], onItemClick?: (item: Item) => void }) {
   if (!items || items.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-4">
       {items.map(item => (
         <div key={item.id} onClick={() => onItemClick && onItemClick(item)}>
           <ItemSlot item={item} />
