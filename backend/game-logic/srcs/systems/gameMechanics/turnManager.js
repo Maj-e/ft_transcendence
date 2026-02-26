@@ -239,6 +239,7 @@ class   TurnManager {
 
     //  Next player's turn
     nextTurn() {
+        console.log(`player ${this.activePlayer} team: ${this.activePlayer.teamId}`);
         this._addLog(`${this.activePlayer.name} ends their turn`, 'turnEnd');
         
         this.activePlayer.hasMoved = false; //  movement flag reset

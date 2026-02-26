@@ -21,7 +21,6 @@ export class GameService {
 
   constructor() {
     this.gameId = this.generateId();
-    this.gameId = this.generateId();
     this.turnManager = new TurnManager([], map);
   }
 
