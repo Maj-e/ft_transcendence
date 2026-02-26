@@ -6,6 +6,7 @@ import HeroStatsPanel from "./HeroStatsPanel";
 import HeroInventoryPanel from "./HeroInventoryPanel";
 
 import Navbar from "../../components/Navbar/Navbar";
+import FirefliesBackground from "../../FirefliesBackground";
 import { ItemSlot, ItemSlotRow, Item } from "./ItemSlot";
 
 export default function HeroDetails() {
@@ -29,16 +30,17 @@ export default function HeroDetails() {
   if (!hero) return <div style={{ color: '#999', textAlign: 'center', marginTop: 32 }}>Hero not found.</div>;
 
   return (
-    <div className="mt-[50px]">
-      <Navbar />
-
-      <div className="mt-[100px] flex justify-start items-start gap-[200px] bg-opacity-0 rounded-[18px] pt-0 pr-12 pb-12 pl-12 min-w-[600px] w-[98%] min-h-screen">
-        {/* Stats Section */}
-        <HeroStatsPanel hero={hero} selectedItem={selectedItem} setSelectedItem={setSelectedItem} />
-
-        {/* Inventory Section */}
-        <HeroInventoryPanel hero={hero} items={items} availableTab={availableTab} setAvailableTab={setAvailableTab} setSelectedItem={setSelectedItem} />
+    <>
+      <FirefliesBackground />
+      <div className="mt-[50px]">
+        <Navbar />
+        <div className="mt-[100px] flex justify-start items-start gap-[200px] bg-opacity-0 rounded-[18px] pt-0 pr-12 pb-12 pl-12 min-w-[600px] w-[98%] min-h-screen">
+          {/* Stats Section */}
+          <HeroStatsPanel hero={hero} selectedItem={selectedItem} setSelectedItem={setSelectedItem} />
+          {/* Inventory Section */}
+          <HeroInventoryPanel hero={hero} items={items} availableTab={availableTab} setAvailableTab={setAvailableTab} setSelectedItem={setSelectedItem} />
+        </div>
       </div>
-    </div>
+    </>
   );
 }
