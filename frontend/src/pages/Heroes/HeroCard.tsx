@@ -15,16 +15,24 @@ export default function HeroCard({ hero }: { hero: Hero }) {
   if (!hero) return null;
   return (
     <div
-      className="cursor-pointer w-96 bg-gray-800 rounded-xl shadow-lg p-6 flex flex-col items-center transition hover:scale-105 hover:bg-gray-800/90"
-      onClick={() => navigate(`/heroes/${hero.id}`)}
+      className="cursor-pointer w-96 bg-transparent rounded-xl shadow-lg p-6 flex flex-col items-center transition hover:scale-105"
     >
+      <div className="w-full flex flex-col items-center">
         <HeroModelViewer classType={hero.class} />
-      <div className="flex items-center gap-4 mb-4">
-        <div className="text-2xl font-bold text-white">{hero.name}</div>
-        <div className="text-lg text-yellow-400">{hero.class}</div>
       </div>
-      <div className="w-full flex justify-center">
-        <HeroStatsRadar stats={hero.stats} />
+      <div className="w-full flex flex-col items-center bg-gray-800 rounded-xl p-4 mt-2"
+      onClick={() => navigate(`/heroes/${hero.id}`)}
+      >
+        <div className="flex items-center gap-4 mb-4">
+          <div className="text-2xl font-bold text-white">{hero.name}</div>
+          <div className="text-lg text-yellow-400">{hero.class}</div>
+        </div>
+            <div
+              className="w-full flex justify-center cursor-default"
+              onClick={e => e.stopPropagation()}
+            >
+              <HeroStatsRadar stats={hero.stats} />
+            </div>
       </div>
     </div>
   );
