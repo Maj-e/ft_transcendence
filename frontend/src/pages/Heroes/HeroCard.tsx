@@ -15,13 +15,13 @@ export default function HeroCard({ hero }: { hero: Hero }) {
   if (!hero) return null;
   return (
     <div
-      className="cursor-pointer bg-gray-800 rounded-xl shadow-lg p-6 flex flex-col items-center transition hover:scale-105"
+      className="cursor-pointer w-96 bg-gray-800 rounded-xl shadow-lg p-6 flex flex-col items-center transition hover:scale-105 hover:bg-gray-800/60"
       onClick={() => navigate(`/heroes/${hero.id}`)}
     >
-      <div className="text-2xl font-bold text-white mb-2">{hero.name}</div>
-      <div className="text-lg text-yellow-400 mb-4">{hero.class}</div>
-      <div className="mb-4 w-32 h-32 flex items-center justify-center">
         <HeroModelViewer classType={hero.class} />
+      <div className="flex items-center gap-4 mb-4">
+        <div className="text-2xl font-bold text-white">{hero.name}</div>
+        <div className="text-lg text-yellow-400">{hero.class}</div>
       </div>
       <div className="w-full flex justify-center">
         <HeroStatsRadar stats={hero.stats} />
