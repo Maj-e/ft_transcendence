@@ -73,6 +73,8 @@ services:
       - FRONTEND_URL=${FRONTEND_URL:-https://localhost:8443}
       - ACCOUNTS_SERVICE_URL=http://users:3000
       - PLAYER_SERVICE_URL=http://player:3000
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-}
+      - CSRF_SECRET=${CSRF_SECRET:-}
     networks:
       - backend-net
       - service-net
@@ -119,6 +121,7 @@ services:
       - DB_NAME=${ACCOUNTS_DB_NAME:-accounts_db}
       - DB_SYNC=true
       - DB_LOGGING=false
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-}
     networks:
       - backend-net
       - service-net
@@ -180,6 +183,17 @@ services:
     volumes:
       - ./backend/game-service:/app
       - ./backend/game-logic:/app/node_modules/@game/logic
+      - /app/node_modules
+    networks:
+      - service-net
+
+  chat:
+    build:
+      context: ./backend/services/chat
+      dockerfile: Dockerfile.dev
+    container_name: chat
+    volumes:
+      - ./backend/services/chat:/app
       - /app/node_modules
     networks:
       - service-net

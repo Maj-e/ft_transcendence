@@ -68,3 +68,20 @@
   clip: rect(1px, 1px, 1px, 1px); 
   white-space: nowrap; 
 }
+
+/* thin vertical separator before logout */
+.nav-separator{
+  width: 1px;
+  height: 24px;
+  align-self: center;
+  background: rgba(255,255,255,0.15);
+  margin: 0 2px;
+}
+
+/* logout button — subtle red tint on hover */
+.nav-logout:hover{
+  background: rgba(220,60,60,0.85) !important;
+}
+.nav-logout:hover .nav-label{
+  color: #fff !important;
+}

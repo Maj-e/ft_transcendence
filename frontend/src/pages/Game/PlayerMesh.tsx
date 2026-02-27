@@ -14,7 +14,7 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { GamePlayer, CharacterClass } from './types';
+import type { GamePlayer, CharacterClass, Weapon } from './types';
 import { THEME } from './types';
 import { CLASS_DEFS } from './gameData';
 
@@ -59,15 +59,25 @@ const CLIP_MAP: Record<AnimState, string> = {
 
 /* ──────────────────────────────────────────────
  * Procedural weapon geometries
- * (replaces .gltf weapon loading which fails due to .bin resolution)
+ * Maps weapon ID → visual. Falls back to class default when no weapon.
  * ────────────────────────────────────────────── */
 
-function createWeaponGroup(classType: CharacterClass): THREE.Group {
+/** Default weapon ID per class (used when player.weapon is null). */
+const CLASS_DEFAULT_WEAPON: Record<CharacterClass, string> = {
+  fighter:   'we01', // 1-hand sword
+  ranger:    'we03', // bow
+  mage:      'we05', // staff
+  rogue:     'we04', // dagger
+  barbarian: 'we06', // 2-hand axe
+};
+
+function createWeaponGroup(weaponId: string | null, classType: CharacterClass): THREE.Group {
+  const id = weaponId ?? CLASS_DEFAULT_WEAPON[classType];
   const g = new THREE.Group();
 
-  switch (classType) {
-    case 'fighter': {
-      /* One-handed sword */
+  switch (id) {
+    /* ── Swords ── */
+    case 'we01': /* one-handed sword */ {
       const blade = new THREE.Mesh(
         new THREE.BoxGeometry(0.04, 0.55, 0.015),
         new THREE.MeshStandardMaterial({ color: '#c0c0d0', metalness: 0.9, roughness: 0.15 }),
@@ -87,40 +97,49 @@ function createWeaponGroup(classType: CharacterClass): THREE.Group {
       g.rotation.set(0, 0, -Math.PI / 4);
       break;
     }
-    case 'ranger': {
-      /* Bow */
+    case 'we02': /* two-handed sword */ {
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.05, 0.75, 0.018),
+        new THREE.MeshStandardMaterial({ color: '#c0c0d0', metalness: 0.9, roughness: 0.15 }),
+      );
+      blade.position.set(0, 0.48, 0);
+      const guard = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18, 0.03, 0.035),
+        new THREE.MeshStandardMaterial({ color: '#8b6914' }),
+      );
+      guard.position.set(0, 0.1, 0);
+      const grip = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.022, 0.022, 0.18, 8),
+        new THREE.MeshStandardMaterial({ color: '#5c3a1e' }),
+      );
+      grip.position.set(0, -0.02, 0);
+      g.add(blade, guard, grip);
+      g.rotation.set(0, 0, -Math.PI / 4);
+      break;
+    }
+
+    /* ── Bows ── */
+    case 'we03': /* bow */
+    case 'we07': /* long bow */
+    case 'we08': /* precision bow */ {
+      const bowRadius = id === 'we07' ? 0.28 : 0.22;
       const bow = new THREE.Mesh(
-        new THREE.TorusGeometry(0.22, 0.015, 8, 16, Math.PI * 0.85),
+        new THREE.TorusGeometry(bowRadius, 0.015, 8, 16, Math.PI * 0.85),
         new THREE.MeshStandardMaterial({ color: '#8b5e3c' }),
       );
       bow.rotation.set(0, 0, Math.PI / 2);
       const string = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.003, 0.003, 0.4, 4),
+        new THREE.CylinderGeometry(0.003, 0.003, bowRadius * 1.8, 4),
         new THREE.MeshStandardMaterial({ color: '#d4c4a0' }),
       );
-      string.position.set(0.07, 0, 0);
+      string.position.set(bowRadius * 0.32, 0, 0);
       g.add(bow, string);
       g.position.set(0, 0.15, 0.05);
       break;
     }
-    case 'mage': {
-      /* Staff */
-      const shaft = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.015, 0.02, 0.9, 8),
-        new THREE.MeshStandardMaterial({ color: '#5c3a1e' }),
-      );
-      shaft.position.set(0, 0.3, 0);
-      const orb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.05, 12, 12),
-        new THREE.MeshStandardMaterial({ color: '#6644cc', emissive: '#4422aa', emissiveIntensity: 0.8 }),
-      );
-      orb.position.set(0, 0.78, 0);
-      g.add(shaft, orb);
-      g.rotation.set(0.2, 0, -Math.PI / 6);
-      break;
-    }
-    case 'rogue': {
-      /* Dagger */
+
+    /* ── Dagger ── */
+    case 'we04': {
       const blade = new THREE.Mesh(
         new THREE.BoxGeometry(0.03, 0.25, 0.01),
         new THREE.MeshStandardMaterial({ color: '#b0b0c0', metalness: 0.9, roughness: 0.1 }),
@@ -135,8 +154,26 @@ function createWeaponGroup(classType: CharacterClass): THREE.Group {
       g.rotation.set(0, 0, -Math.PI / 4);
       break;
     }
-    case 'barbarian': {
-      /* Two-handed axe */
+
+    /* ── Staff ── */
+    case 'we05': {
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.015, 0.02, 0.9, 8),
+        new THREE.MeshStandardMaterial({ color: '#5c3a1e' }),
+      );
+      shaft.position.set(0, 0.3, 0);
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.05, 12, 12),
+        new THREE.MeshStandardMaterial({ color: '#6644cc', emissive: '#4422aa', emissiveIntensity: 0.8 }),
+      );
+      orb.position.set(0, 0.78, 0);
+      g.add(shaft, orb);
+      g.rotation.set(0.2, 0, -Math.PI / 6);
+      break;
+    }
+
+    /* ── Two-handed axe ── */
+    case 'we06': {
       const handle = new THREE.Mesh(
         new THREE.CylinderGeometry(0.018, 0.02, 0.8, 8),
         new THREE.MeshStandardMaterial({ color: '#5c3a1e' }),
@@ -152,6 +189,11 @@ function createWeaponGroup(classType: CharacterClass): THREE.Group {
       g.rotation.set(0.1, 0, -Math.PI / 5);
       break;
     }
+
+    /* ── Fallback: same as class default ── */
+    default: {
+      return createWeaponGroup(CLASS_DEFAULT_WEAPON[classType], classType);
+    }
   }
   return g;
 }
@@ -164,11 +206,13 @@ interface CharacterModelProps {
   classType: CharacterClass;
   isEnemy: boolean;
   animState: AnimState;
+  /** Weapon ID from player.weapon?.id — drives the visual weapon mesh. */
+  weaponId?: string | null;
   /** Called when a one-shot animation (attack, hit, death) finishes */
   onAnimDone?: () => void;
 }
 
-export function CharacterModel({ classType, isEnemy, animState, onAnimDone }: CharacterModelProps) {
+export function CharacterModel({ classType, isEnemy, animState, weaponId, onAnimDone }: CharacterModelProps) {
   const { scene } = useGLTF(MODEL_URLS[classType]);
   const { animations: generalAnims } = useGLTF(ANIM_GENERAL_URL);
   const { animations: moveAnims }    = useGLTF(ANIM_MOVEMENT_URL);
@@ -253,11 +297,11 @@ export function CharacterModel({ classType, isEnemy, animState, onAnimDone }: Ch
       return;
     }
 
-    const weaponGroup = createWeaponGroup(classType);
+    const weaponGroup = createWeaponGroup(weaponId ?? null, classType);
     weaponGroup.name = '__weapon__';
     bone.add(weaponGroup);
     return () => { bone!.remove(weaponGroup); };
-  }, [clonedScene, classType]);
+  }, [clonedScene, classType, weaponId]);
 
   /* AnimationMixer bound to the cloned scene */
   const mixer = useMemo(() => new THREE.AnimationMixer(clonedScene), [clonedScene]);
@@ -457,6 +501,7 @@ export function PlayerMesh({
         <CharacterModel
           classType={player.classType}
           isEnemy={player.isAI}
+          weaponId={player.weapon?.id ?? null}
           animState={player.alive ? animState : 'death'}
           onAnimDone={stableOnAnimDone}
         />

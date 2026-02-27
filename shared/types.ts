@@ -74,6 +74,7 @@ export interface AccountUser {
   email: string;
   imageUrl: string | null;
   profileData: ProfileData;
+  registrationComplete: boolean;
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string | null;

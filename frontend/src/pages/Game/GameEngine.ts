@@ -320,7 +320,7 @@ export class GameEngine {
     return result;
   }
 
-  /** All cells within weapon range (Manhattan, only if not already committed and actions remain). */
+  /** All cells within weapon range (Chebyshev, only if not already committed and actions remain). */
   getAttackRange(playerId: number): Position[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || !p.weapon || p.hasCommitted || p.alreadyAttacked) return [];
@@ -331,7 +331,7 @@ export class GameEngine {
     for (let x = 0; x < this.gridSize; x++) {
       for (let y = 0; y < this.gridSize; y++) {
         if (x === p.position.x && y === p.position.y) continue;
-        if (manhattan(p.position, { x, y }) <= range) {
+        if (chebyshev(p.position, { x, y }) <= range) {
           result.push({ x, y });
         }
       }
@@ -347,7 +347,7 @@ export class GameEngine {
     if (moveCount >= 2) return []; // Both actions used for movement
     const range = p.weapon.range;
     return this.state.players.filter(
-      (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && manhattan(p.position, t.position) <= range,
+      (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && chebyshev(p.position, t.position) <= range,
     );
   }
 
@@ -529,36 +529,11 @@ export class GameEngine {
     /* Advance index. */
     this.state.currentTurnIndex = (this.state.currentTurnIndex + 1) % alive.length;
 
-    /* If we've gone around to index 0, it's a new round — re-roll initiative. */
+    /* If we've gone around to index 0, it's a new round. */
     if (this.state.currentTurnIndex === 0) {
       this.state.turnNumber += 1;
       this.log(`── Round ${this.state.turnNumber} ──`, 'system');
-      
-      /* Re-roll initiative for the new round */
-      const rollData = alive.map((p) => {
-        const roll = d20();
-        const modifier = getInitiative(p);
-        return { player: p, roll, modifier, total: roll + modifier };
-      });
-      rollData.sort((a, b) => {
-        const diff = b.total - a.total;
-        return diff !== 0 ? diff : Math.random() - 0.5;
-      });
-      
-      /* Reorder alive players in state.players, keeping dead ones in place */
-      const deadPlayers = this.state.players.filter(p => !p.alive);
-      this.state.players = [...rollData.map(r => r.player), ...deadPlayers];
-      this.state.currentTurnIndex = 0;
-      
-      /* Store roll data for UI display */
-      this._lastInitiativeRolls = rollData.map((r) => ({
-        id: r.player.id,
-        name: r.player.name,
-        classType: r.player.classType,
-        roll: r.roll,
-        modifier: r.modifier,
-        total: r.total,
-      }));
+      /* Initiative order stays fixed for the entire game (set at startGame). */
     }
 
     /* Prepare the next player's turn. */
@@ -613,6 +588,8 @@ export class GameEngine {
     const ai = this.getCurrentPlayer();
     if (!ai || !ai.isAI || !ai.alive) return;
 
+    const aiId = ai.id; /* remember who started */
+
     /* try: attack → move → attack cycle until AP is 0 */
     while (!ai.hasCommitted && ai.alive && this.state.phase === 'playing') {
       const acted = this.aiTryAttack(ai) || this.aiTryMove(ai);
@@ -621,8 +598,9 @@ export class GameEngine {
       if (delay > 0) await this.sleep(delay);
     }
 
-    /* End AI turn. */
-    if (this.state.phase === 'playing') {
+    /* Only end turn if attackPlayer() didn't already advance it */
+    const stillSamePlayer = this.getCurrentPlayer()?.id === aiId;
+    if (stillSamePlayer && this.state.phase === 'playing') {
       this.endTurn();
     }
   }

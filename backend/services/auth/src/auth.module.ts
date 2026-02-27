@@ -1,6 +1,7 @@
 import { Module, OnModuleInit } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
+import { ThrottlerModule } from "@nestjs/throttler";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
 import { JwtStrategy } from "./strategies/jwt.strategy";
@@ -15,6 +16,18 @@ import { authConfig, validateConfig } from "./config/auth.config";
         expiresIn: authConfig.jwt.expiresIn,
       },
     }),
+    ThrottlerModule.forRoot([
+      {
+        name: "login",
+        ttl: 60_000,   // 1 minute window
+        limit: 5,       // 5 attempts per minute on login
+      },
+      {
+        name: "default",
+        ttl: 60_000,
+        limit: 30,       // 30 requests/min for general endpoints
+      },
+    ]),
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy],

@@ -27,6 +27,18 @@ export default function Landing() {
           <p className="text-xl mb-12 opacity-80">ft_transcendence</p>
           <div className="relative z-10">
             <LoginButton />
+            <button
+              className="btn-enter"
+              onClick={() => navigate("/auth/login-local")}
+              style={{
+                background: "transparent",
+                border: "1px solid rgba(255,255,255,0.4)",
+                fontSize: "14px",
+                marginTop: "8px",
+              }}
+            >
+              Login with Email/Password
+            </button>
           </div>
         </div>
         {/* Dev mode button */}

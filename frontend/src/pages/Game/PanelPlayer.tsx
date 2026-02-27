@@ -37,7 +37,6 @@ const panelStyle: React.CSSProperties = {
   fontFamily: "'Segoe UI', sans-serif",
   color: THEME.textPrimary,
   fontSize: 'clamp(10px, 1.1vw, 12px)',
-  overflow: 'hidden',
 };
 
 const sectionTitle: React.CSSProperties = {

@@ -22,6 +22,15 @@ class   TurnManager {
         this.map = map;         // Map is received as a parameter
         this._lastCombatResult = null; // Stores combat info for response
         this.gameOver = false;
+        this.actionLog = []; // Accumulated action log for all clients
+        this._logIdCounter = 0;
+    }
+
+    /** Push an entry to the shared action log (visible to all clients). */
+    _addLog(text, type = 'info', meta = {}) {
+        this.actionLog.push({ id: ++this._logIdCounter, text, type, ts: Date.now(), ...meta });
+        /* Keep last 100 entries max to avoid unbounded growth */
+        if (this.actionLog.length > 100) this.actionLog.splice(0, this.actionLog.length - 100);
     }
 
     addPlayer(player) {
@@ -109,6 +118,7 @@ class   TurnManager {
         player.position = targetPosition;
         player.moveCount = (player.moveCount || 0) + 1;
         player.hasMoved = true;
+        this._addLog(`${player.name} moves to (${targetPosition.x},${targetPosition.y})`, 'move');
         
         return { success: true, message: "Move executed", position: targetPosition };
     }
@@ -159,6 +169,11 @@ class   TurnManager {
                 const moveResult = this.movePlayer(playerId, targetPosition);
                 if (!moveResult.success) {
                     return moveResult;
+                }
+                // If the player has now used both move actions, auto-end the turn
+                const mover = this.players.find(p => p.id === playerId);
+                if (mover && (mover.moveCount || 0) >= 2) {
+                    break; // falls through to nextTurn()
                 }
                 // Move successful, but don't end turn - player can still attack
                 return { success: true, message: "Move executed", position: moveResult.position };
@@ -224,12 +239,15 @@ class   TurnManager {
 
     //  Next player's turn
     nextTurn() {
+        console.log(`player ${this.activePlayer} team: ${this.activePlayer.teamId}`);
+        this._addLog(`${this.activePlayer.name} ends their turn`, 'turnEnd');
         
         this.activePlayer.hasMoved = false; //  movement flag reset
         this.activePlayer.hasCommitted = false; //  action flag reset
         this.activePlayer.moveCount = 0; //  movement count reset
         this.activePlayer.isPlayerTurn = false;
         this.activePlayer.recoverMagicPoints();
+        this.activePlayer.recoverTalentPoints();
                 
         // Skip dead players
         let attempts = 0;
@@ -240,9 +258,18 @@ class   TurnManager {
             if (this.currentIndex >= this.players.length) {
                 this.currentIndex = 0;
                 this.turnNumber++;
-                // Initiative order stays fixed for the entire game (set at startGame)
-                this.activePlayer.isPlayerTurn = true;
+
+        // Cooldown manager
+            for (const player of this.players) {
+                for (const id in player.cooldowns) {
+                    if (player.cooldowns[id] > 0) {
+                        player.cooldowns[id]--;
+                    }
+                }
             }
+            // Initiative order stays fixed for the entire game (set at startGame)
+            this.activePlayer.isPlayerTurn = true;
+            }   
             attempts++;
         } while (this.activePlayer.isDead && attempts < maxAttempts);
         
@@ -309,11 +336,9 @@ class   TurnManager {
                 dex: p.dex,
                 int: p.int,
                 con: p.con,
-                hasMoved: p.hasMoved || false,
-                hasCommitted: p.hasCommitted || false,
-                moveCount: p.moveCount || 0,
-                teamId: this.teamId,
+                teamId: p.teamId,
             })),
+            actionLog: this.actionLog,
         };
     }
 
@@ -359,13 +384,19 @@ class   TurnManager {
         currentPlayer.hasCommitted = true;
         
         if (combatResult.hit) {
+            const dmgText = combatResult.damage != null ? ` → ${combatResult.damage} damage` : '';
+            this._addLog(`${currentPlayer.name} hits ${target.name}${dmgText}`, 'attack', { attackerId: currentPlayer.id, targetId: target.id });
+            if (target.isDead) this._addLog(`💀 ${target.name} has been slain!`, 'kill', { attackerId: currentPlayer.id, targetId: target.id });
             this._lastCombatResult = combatResult;
             return { success: true, _endTurn: true };
         }
         
-        // Miss - the attack failed but the action was taken
+        // Miss - the attack failed but the action was taken → end turn
+        this._addLog(`${currentPlayer.name} misses ${target.name}`, 'miss', { attackerId: currentPlayer.id, targetId: target.id });
+        this._lastCombatResult = combatResult;
         return {
-            success: false,
+            success: true,
+            _endTurn: true,
             message: combatResult.message,
             combat: combatResult
         };
@@ -383,17 +414,33 @@ class   TurnManager {
 }
 
 function checkTeamVictory(players) {
-    const aliveTeams = new Set(
-        players.filter(p => !p.isDead).map(p => p.teamId)
-    );
-    if (aliveTeams.size === 1 && players.length > 1) {
-        const winningTeam = Array.from(aliveTeams)[0];
-        return {
-            victory: true,
-            winningTeam,
-            message: `Game over: Team ${winningTeam} wins!`
+    // Only check team victory when players actually have team assignments
+    const alivePlayers = players.filter(p => !p.isDead);
+    const aliveWithTeams = alivePlayers.filter(p => p.teamId != null);
+
+    // Team mode: check if only one team remains alive
+    if (aliveWithTeams.length > 0) {
+        const aliveTeams = new Set(aliveWithTeams.map(p => p.teamId));
+        if (aliveTeams.size === 1 && players.length > 1) {
+            const winningTeam = Array.from(aliveTeams)[0];
+            return {
+                victory: true,
+                winningTeam,
+                message: `Game over: Team ${winningTeam} wins!`
+            }
         }
     }
+
+    // FFA mode: check if only one player remains alive
+    if (alivePlayers.length <= 1 && players.length > 1) {
+        const winner = alivePlayers[0];
+        return {
+            victory: true,
+            winningTeam: null,
+            message: winner ? `Game over: ${winner.name} wins!` : 'Game over: All players eliminated!'
+        }
+    }
+
     return { victory: false };
 }
 

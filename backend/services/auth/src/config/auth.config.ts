@@ -14,6 +14,30 @@ export const authConfig = {
     secret: process.env.JWT_SECRET ?? "CHANGE_ME_IN_PRODUCTION",
     expiresIn: process.env.JWT_EXPIRATION ?? "7d",
   },
+
+  // Cookie configuration
+  cookie: {
+    name: "access_token",
+    httpOnly: true,
+    secure: (process.env.COOKIE_SECURE ?? "true") === "true",
+    sameSite: (process.env.COOKIE_SAMESITE ?? "strict") as "strict" | "lax" | "none",
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in ms
+    path: "/",
+  },
+
+  // CSRF protection
+  csrf: {
+    secret: process.env.CSRF_SECRET ?? process.env.JWT_SECRET ?? "CHANGE_ME_IN_PRODUCTION",
+    tokenLength: 32,
+    headerName: "x-csrf-token",
+    cookieName: "csrf_token",
+  },
+
+  // Inter-service authentication
+  serviceAuth: {
+    secret: process.env.INTERNAL_SERVICE_SECRET ?? "",
+    headerName: "x-service-secret",
+  },
   
   // URLs de microservicios
   frontendUrl: process.env.FRONTEND_URL ?? "https://localhost:8443",
@@ -34,5 +58,9 @@ export function validateConfig(): void {
   
   if (process.env.JWT_SECRET && process.env.JWT_SECRET.length < 32) {
     throw new Error("[auth] JWT_SECRET must be at least 32 characters long");
+  }
+
+  if (!process.env.INTERNAL_SERVICE_SECRET) {
+    console.warn("[auth] WARNING: INTERNAL_SERVICE_SECRET not set. Inter-service calls will be unauthenticated.");
   }
 }
