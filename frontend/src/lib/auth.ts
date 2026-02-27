@@ -35,7 +35,7 @@ export async function getCurrentUser() {
 
   if (!res.ok) {
     if (res.status === 401) {
-      removeToken(); // Token inválido o expirado
+      removeToken(); // Invalid or expired token
     }
     return null;
   }

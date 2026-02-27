@@ -30,11 +30,11 @@ export default function HeroDetails() {
 
   return (
     <div className="relative min-h-screen">
-      {/* Fireflies toujours en fond */}
+      {/* Fireflies always in the background */}
       <div className="fixed inset-0 z-9 pointer-events-none bg-black">
         <FirefliesBackground />
       </div>
-      {/* Tout le contenu dans un wrapper relative z-10 */}
+      {/* All content in a relative z-10 wrapper */}
       <div className="relative z-2 min-h-screen">
         <div className="mt-[50px]">
           <Navbar />

@@ -13,11 +13,11 @@ export default function Landing() {
 
   return (
     <>
-      {/* Cercles animés en background, fixes */}
+      {/* Animated circles in fixed background */}
       <div className="fixed inset-0 z-0 pointer-events-none bg-black">
         <LandingCircles />
       </div>
-      {/* Contenu principal centré qui défile normalement */}
+      {/* Main centered content, scrolls normally */}
       <motion.div
         className="min-h-screen flex flex-col items-center justify-center text-white font-mono overflow-x-hidden relative z-10"
         style={{ filter }}
@@ -48,7 +48,7 @@ export default function Landing() {
           dev mode
         </button>
       </motion.div>
-      {/* Bloc crédits qui défile normalement */}
+      {/* Credits block, scrolls normally */}
       <div className="relative z-20 bg-black text-white py-24 w-full text-center overflow-x-hidden">
         <div className="max-w-4xl mx-auto px-4">
           <h2 className="text-lg mb-2 opacity-95 text-center">Project by</h2>
