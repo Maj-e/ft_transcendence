@@ -1,4 +1,4 @@
-import { Module, OnModuleInit } from "@nestjs/common";
+import { Logger, Module, OnModuleInit } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
 import { PassportModule } from "@nestjs/passport";
 import { ThrottlerModule } from "@nestjs/throttler";
@@ -34,8 +34,10 @@ import { authConfig, validateConfig } from "./config/auth.config";
   exports: [AuthService, JwtModule],
 })
 export class AuthModule implements OnModuleInit {
+  private readonly logger = new Logger(AuthModule.name);
+
   onModuleInit() {
     validateConfig();
-    console.log("[auth] Module initialized successfully");
+    this.logger.log('Module initialized successfully');
   }
 }

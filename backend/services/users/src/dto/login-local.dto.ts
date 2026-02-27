@@ -1,6 +1,6 @@
 // backend/services/users/src/dto/login-local.dto.ts
 
-import { IsEmail, IsString, MinLength } from "class-validator";
+import { IsEmail, IsString, MinLength, MaxLength } from "class-validator";
 
 /**
  * DTO para login local (Email/Password).
@@ -13,5 +13,6 @@ export class LoginLocalDto {
 
   @IsString()
   @MinLength(1, { message: "Password is required" })
+  @MaxLength(72, { message: "Password must not exceed 72 characters" })
   password!: string;
 }

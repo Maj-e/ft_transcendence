@@ -1,0 +1,256 @@
+// backend/services/player/src/player.service.spec.ts
+//
+// Unit tests for PlayerService — covers character creation with class defaults,
+// maxHP formula, HP invariant on update, and CRUD operations.
+
+import { NotFoundException } from '@nestjs/common';
+import { PlayerService } from './player.service';
+import { CharacterEntity, ClassName, CLASS_DEFAULTS } from './entities/character.entity';
+
+// ── Mock repository ─────────────────────────────────────────────────────────
+
+const mockRepo = {
+  find: jest.fn(),
+  findOne: jest.fn(),
+  create: jest.fn(),
+  save: jest.fn(),
+  remove: jest.fn(),
+  delete: jest.fn(),
+};
+
+// ── Helper: build mock character ────────────────────────────────────────────
+
+function mockCharacter(overrides: Partial<CharacterEntity> = {}): CharacterEntity {
+  const defaults = CLASS_DEFAULTS[ClassName.FIGHTER];
+  const maxHP = 15 + defaults.con * 2;
+  return {
+    id: 'a1b2c3d4-e5f6-4a7b-8c9d-e0f1a2b3c4d5',
+    userId: '550e8400-e29b-41d4-a716-446655440000',
+    name: 'TestFighter',
+    className: ClassName.FIGHTER,
+    str: defaults.str,
+    dex: defaults.dex,
+    int: defaults.int,
+    con: defaults.con,
+    melee: defaults.melee,
+    ranged: defaults.ranged,
+    magic: defaults.magic,
+    maxHP,
+    currentHP: maxHP,
+    magicPoints: 10,
+    talents: [],
+    inventory: [],
+    spells: [],
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  } as CharacterEntity;
+}
+
+describe('PlayerService', () => {
+  let service: PlayerService;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    service = new PlayerService(mockRepo as any);
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // createCharacter
+  // ════════════════════════════════════════════════════════════════════════
+
+  describe('createCharacter', () => {
+    it('should create a fighter by default when no className provided', async () => {
+      const defaults = CLASS_DEFAULTS[ClassName.FIGHTER];
+      const expectedMaxHP = 15 + defaults.con * 2;
+
+      mockRepo.create.mockImplementation((data: any) => ({ ...data }));
+      mockRepo.save.mockImplementation((data: any) => Promise.resolve({ id: 'new-id', ...data }));
+
+      const result = await service.createCharacter({
+        userId: 'user-1',
+        name: 'MyFighter',
+      });
+
+      expect(mockRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          className: ClassName.FIGHTER,
+          str: defaults.str,
+          dex: defaults.dex,
+          int: defaults.int,
+          con: defaults.con,
+          maxHP: expectedMaxHP,
+          currentHP: expectedMaxHP,
+        }),
+      );
+    });
+
+    it('should use correct stats for mage class', async () => {
+      const defaults = CLASS_DEFAULTS[ClassName.MAGE];
+      const expectedMaxHP = 15 + defaults.con * 2;
+
+      mockRepo.create.mockImplementation((data: any) => ({ ...data }));
+      mockRepo.save.mockImplementation((data: any) => Promise.resolve({ id: 'new-id', ...data }));
+
+      await service.createCharacter({
+        userId: 'user-1',
+        name: 'MyMage',
+        className: ClassName.MAGE,
+      });
+
+      expect(mockRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          className: ClassName.MAGE,
+          str: defaults.str,
+          int: defaults.int,
+          magic: defaults.magic,
+          maxHP: expectedMaxHP,
+          currentHP: expectedMaxHP,
+        }),
+      );
+    });
+
+    it('should calculate maxHP correctly for each class', () => {
+      for (const [className, defaults] of Object.entries(CLASS_DEFAULTS)) {
+        const expected = 15 + defaults.con * 2;
+        expect(expected).toBeGreaterThan(0);
+        // Verify formula: fighter=29, mage=23, rogue=23, ranger=25, barbarian=31
+        if (className === ClassName.FIGHTER) expect(expected).toBe(29);
+        if (className === ClassName.MAGE) expect(expected).toBe(23);
+        if (className === ClassName.BARBARIAN) expect(expected).toBe(31);
+      }
+    });
+
+    it('should initialize progression arrays as empty', async () => {
+      mockRepo.create.mockImplementation((data: any) => ({ ...data }));
+      mockRepo.save.mockImplementation((data: any) => Promise.resolve({ id: 'new-id', ...data }));
+
+      await service.createCharacter({ userId: 'user-1', name: 'Test' });
+
+      expect(mockRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          talents: [],
+          inventory: [],
+          spells: [],
+        }),
+      );
+    });
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // findById
+  // ════════════════════════════════════════════════════════════════════════
+
+  describe('findById', () => {
+    it('should return character when found', async () => {
+      const char = mockCharacter();
+      mockRepo.findOne.mockResolvedValue(char);
+
+      const result = await service.findById(char.id);
+      expect(result).toBe(char);
+    });
+
+    it('should throw NotFoundException when not found', async () => {
+      mockRepo.findOne.mockResolvedValue(null);
+
+      await expect(service.findById('ghost')).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // update — maxHP recalculation & HP invariant
+  // ════════════════════════════════════════════════════════════════════════
+
+  describe('update', () => {
+    it('should recalculate maxHP when con changes', async () => {
+      const char = mockCharacter({ con: 7, maxHP: 29, currentHP: 29 });
+      mockRepo.findOne.mockResolvedValue(char);
+      mockRepo.save.mockImplementation((c: any) => Promise.resolve(c));
+
+      const result = await service.update(char.id, { con: 10 });
+      expect(result.maxHP).toBe(15 + 10 * 2); // 35
+    });
+
+    it('should cap currentHP to maxHP when con decreases', async () => {
+      const char = mockCharacter({ con: 7, maxHP: 29, currentHP: 29 });
+      mockRepo.findOne.mockResolvedValue(char);
+      mockRepo.save.mockImplementation((c: any) => Promise.resolve(c));
+
+      // Decrease con from 7 to 3 → maxHP = 15 + 3*2 = 21
+      const result = await service.update(char.id, { con: 3 });
+      expect(result.maxHP).toBe(21);
+      expect(result.currentHP).toBeLessThanOrEqual(result.maxHP);
+    });
+
+    it('should not allow maxHP to be set directly via dto', async () => {
+      const char = mockCharacter({ maxHP: 29 });
+      mockRepo.findOne.mockResolvedValue(char);
+      mockRepo.save.mockImplementation((c: any) => Promise.resolve(c));
+
+      // Try sneaking maxHP into the update — service should strip it
+      const result = await service.update(char.id, { maxHP: 9999 } as any);
+      // maxHP should remain based on con, not the injected value
+      expect(result.maxHP).toBe(29); // unchanged from original con
+    });
+
+    it('should preserve currentHP invariant: currentHP <= maxHP', async () => {
+      const char = mockCharacter({ con: 5, maxHP: 25, currentHP: 25 });
+      mockRepo.findOne.mockResolvedValue(char);
+      mockRepo.save.mockImplementation((c: any) => Promise.resolve(c));
+
+      // Set currentHP higher than maxHP directly
+      const result = await service.update(char.id, { currentHP: 999 });
+      expect(result.currentHP).toBeLessThanOrEqual(result.maxHP);
+    });
+
+    it('should update name without affecting stats', async () => {
+      const char = mockCharacter();
+      mockRepo.findOne.mockResolvedValue(char);
+      mockRepo.save.mockImplementation((c: any) => Promise.resolve(c));
+
+      const result = await service.update(char.id, { name: 'NewName' });
+      expect(result.name).toBe('NewName');
+      expect(result.maxHP).toBe(char.maxHP); // unchanged
+    });
+
+    it('should update progression arrays', async () => {
+      const char = mockCharacter();
+      mockRepo.findOne.mockResolvedValue(char);
+      mockRepo.save.mockImplementation((c: any) => Promise.resolve(c));
+
+      const result = await service.update(char.id, {
+        talents: ['talent_1', 'talent_2'],
+        inventory: ['sword_iron'],
+        spells: ['fireball'],
+      });
+      expect(result.talents).toEqual(['talent_1', 'talent_2']);
+      expect(result.inventory).toEqual(['sword_iron']);
+      expect(result.spells).toEqual(['fireball']);
+    });
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // remove / removeByUserId
+  // ════════════════════════════════════════════════════════════════════════
+
+  describe('remove', () => {
+    it('should remove a character', async () => {
+      const char = mockCharacter();
+      mockRepo.findOne.mockResolvedValue(char);
+      mockRepo.remove.mockResolvedValue(undefined);
+
+      await service.remove(char.id);
+      expect(mockRepo.remove).toHaveBeenCalledWith(char);
+    });
+  });
+
+  describe('removeByUserId', () => {
+    it('should delete all characters for a user and return count', async () => {
+      mockRepo.delete.mockResolvedValue({ affected: 3 });
+
+      const count = await service.removeByUserId('user-1');
+      expect(count).toBe(3);
+      expect(mockRepo.delete).toHaveBeenCalledWith({ userId: 'user-1' });
+    });
+  });
+});

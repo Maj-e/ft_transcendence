@@ -18,6 +18,7 @@ export class ApprovedProjectDto {
   @IsString()   name!: string;
   @IsString()   slug!: string;
   @IsOptional() @IsNumber() finalMark!: number | null;
+  @IsOptional() @IsString() markedAt!: string | null;
 }
 
 export class ProfileDataDto {
@@ -31,6 +32,7 @@ export class ProfileDataDto {
   @IsNumber()          cursusLevel!: number;
   @IsBoolean()         isStaff!: boolean;
   @IsOptional() @IsString() coalition!: string | null;
+  @IsOptional() @IsString() coalitionColor!: string | null;
 
   @IsOptional()
   @IsArray()

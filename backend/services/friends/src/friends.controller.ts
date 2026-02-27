@@ -13,14 +13,20 @@ import {
   ParseUUIDPipe,
   HttpCode,
   HttpStatus,
+  UseGuards,
+  Logger,
 } from "@nestjs/common";
 import { FriendsService } from "./friends.service";
 import { CreateFriendshipDto } from "./dto/create-friendship.dto";
+import { FriendshipActionDto } from "./dto/friendship-action.dto";
+import { ServiceAuthGuard } from "./guards/service-auth.guard";
 
 @Controller()
 export class FriendsController {
+  private readonly logger = new Logger(FriendsController.name);
+
   constructor(private readonly friendsService: FriendsService) {
-    console.log("[friends] Controller initialized");
+    this.logger.log("Controller initialized");
   }
 
   // ── Health ────────────────────────────────────────────────────────────────
@@ -45,6 +51,7 @@ export class FriendsController {
    */
   @Post("request")
   @HttpCode(HttpStatus.CREATED)
+  @UseGuards(ServiceAuthGuard)
   async sendRequest(@Body() dto: CreateFriendshipDto) {
     return this.friendsService.sendRequest(dto);
   }
@@ -55,11 +62,12 @@ export class FriendsController {
    * Body: { userId: UUID } — el addressee que acepta.
    */
   @Patch(":id/accept")
+  @UseGuards(ServiceAuthGuard)
   async acceptRequest(
     @Param("id", ParseUUIDPipe) id: string,
-    @Body() body: { userId: string },
+    @Body() dto: FriendshipActionDto,
   ) {
-    return this.friendsService.acceptRequest(id, body.userId);
+    return this.friendsService.acceptRequest(id, dto.userId);
   }
 
   /**
@@ -68,11 +76,12 @@ export class FriendsController {
    * Body: { userId: UUID } — el addressee que rechaza.
    */
   @Patch(":id/reject")
+  @UseGuards(ServiceAuthGuard)
   async rejectRequest(
     @Param("id", ParseUUIDPipe) id: string,
-    @Body() body: { userId: string },
+    @Body() dto: FriendshipActionDto,
   ) {
-    return this.friendsService.rejectRequest(id, body.userId);
+    return this.friendsService.rejectRequest(id, dto.userId);
   }
 
   /**
@@ -82,11 +91,12 @@ export class FriendsController {
    */
   @Delete(":id")
   @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(ServiceAuthGuard)
   async removeFriendship(
     @Param("id", ParseUUIDPipe) id: string,
-    @Body() body: { userId: string },
+    @Body() dto: FriendshipActionDto,
   ) {
-    await this.friendsService.removeFriendship(id, body.userId);
+    await this.friendsService.removeFriendship(id, dto.userId);
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -98,6 +108,7 @@ export class FriendsController {
    * Lista todos los amigos aceptados de un usuario.
    */
   @Get("user/:userId")
+  @UseGuards(ServiceAuthGuard)
   async getFriends(@Param("userId", ParseUUIDPipe) userId: string) {
     return this.friendsService.getFriends(userId);
   }
@@ -107,6 +118,7 @@ export class FriendsController {
    * Lista solicitudes pendientes recibidas por el usuario.
    */
   @Get("user/:userId/pending")
+  @UseGuards(ServiceAuthGuard)
   async getPendingReceived(@Param("userId", ParseUUIDPipe) userId: string) {
     return this.friendsService.getPendingReceived(userId);
   }
@@ -116,6 +128,7 @@ export class FriendsController {
    * Lista solicitudes pendientes enviadas por el usuario.
    */
   @Get("user/:userId/sent")
+  @UseGuards(ServiceAuthGuard)
   async getPendingSent(@Param("userId", ParseUUIDPipe) userId: string) {
     return this.friendsService.getPendingSent(userId);
   }
@@ -125,7 +138,26 @@ export class FriendsController {
    * Retorna solo los IDs de los amigos del usuario.
    */
   @Get("user/:userId/ids")
+  @UseGuards(ServiceAuthGuard)
   async getFriendIds(@Param("userId", ParseUUIDPipe) userId: string) {
     return this.friendsService.getFriendIds(userId);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // INTER-SERVICE: Cascade Delete
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * DELETE /user/:userId/all
+   * Elimina TODAS las relaciones de amistad de un usuario.
+   * Protegido por service-to-service authentication.
+   * Llamado por el Users service al eliminar una cuenta.
+   */
+  @Delete("user/:userId/all")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ServiceAuthGuard)
+  async removeAllByUserId(@Param("userId", ParseUUIDPipe) userId: string) {
+    const count = await this.friendsService.removeAllByUserId(userId);
+    return { deleted: count, userId };
   }
 }

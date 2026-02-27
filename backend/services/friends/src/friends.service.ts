@@ -7,6 +7,7 @@ import {
   NotFoundException,
   ConflictException,
   BadRequestException,
+  Logger,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
@@ -18,6 +19,8 @@ import { CreateFriendshipDto } from "./dto/create-friendship.dto";
 
 @Injectable()
 export class FriendsService {
+  private readonly logger = new Logger(FriendsService.name);
+
   constructor(
     @InjectRepository(FriendshipEntity)
     private readonly friendRepo: Repository<FriendshipEntity>,
@@ -52,8 +55,8 @@ export class FriendsService {
         if (existing.addresseeId === dto.requesterId) {
           existing.status = FriendshipStatus.ACCEPTED;
           const saved = await this.friendRepo.save(existing);
-          console.log(
-            `[friends] Auto-accepted: ${dto.requesterId} ↔ ${dto.addresseeId}`,
+          this.logger.log(
+            `Auto-accepted: ${dto.requesterId} ↔ ${dto.addresseeId}`,
           );
           return saved;
         }
@@ -78,8 +81,8 @@ export class FriendsService {
     });
 
     const saved = await this.friendRepo.save(friendship);
-    console.log(
-      `[friends] Request sent: ${dto.requesterId} → ${dto.addresseeId}`,
+    this.logger.log(
+      `Request sent: ${dto.requesterId} → ${dto.addresseeId}`,
     );
     return saved;
   }
@@ -105,8 +108,8 @@ export class FriendsService {
 
     friendship.status = FriendshipStatus.ACCEPTED;
     const saved = await this.friendRepo.save(friendship);
-    console.log(
-      `[friends] Accepted: ${friendship.requesterId} ↔ ${friendship.addresseeId}`,
+    this.logger.log(
+      `Accepted: ${friendship.requesterId} ↔ ${friendship.addresseeId}`,
     );
     return saved;
   }
@@ -132,8 +135,8 @@ export class FriendsService {
 
     friendship.status = FriendshipStatus.REJECTED;
     const saved = await this.friendRepo.save(friendship);
-    console.log(
-      `[friends] Rejected: ${friendship.requesterId} → ${friendship.addresseeId}`,
+    this.logger.log(
+      `Rejected: ${friendship.requesterId} → ${friendship.addresseeId}`,
     );
     return saved;
   }
@@ -155,7 +158,7 @@ export class FriendsService {
     }
 
     await this.friendRepo.remove(friendship);
-    console.log(`[friends] Removed friendship: ${id}`);
+    this.logger.log(`Removed friendship: ${id}`);
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -223,6 +226,23 @@ export class FriendsService {
       throw new NotFoundException(`Friendship ${id} not found`);
     }
     return friendship;
+  }
+
+  /**
+   * Elimina TODAS las relaciones de amistad de un usuario.
+   * Llamado en cascada cuando se elimina una cuenta de usuario.
+   * Retorna el número de registros eliminados.
+   */
+  async removeAllByUserId(userId: string): Promise<number> {
+    const result = await this.friendRepo
+      .createQueryBuilder()
+      .delete()
+      .from(FriendshipEntity)
+      .where("requesterId = :userId OR addresseeId = :userId", { userId })
+      .execute();
+    const count = result.affected ?? 0;
+    this.logger.log(`Cascade delete: removed ${count} friendships for user ${userId}`);
+    return count;
   }
 
   /**

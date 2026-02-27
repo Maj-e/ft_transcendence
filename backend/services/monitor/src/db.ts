@@ -42,6 +42,12 @@ db.exec(`
 	);
 `);
 
+// ─── Indexes para queries frecuentes ────────────────────────────────────
+
+db.exec(`CREATE INDEX IF NOT EXISTS idx_events_type ON events(type);`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_events_source ON events(source);`);
+db.exec(`CREATE INDEX IF NOT EXISTS idx_events_created_at ON events(created_at DESC);`);
+
 const insertEventStmt = db.prepare(
 	"INSERT INTO events (type, source, message, payload, created_at) VALUES (@type, @source, @message, @payload, @created_at)",
 );

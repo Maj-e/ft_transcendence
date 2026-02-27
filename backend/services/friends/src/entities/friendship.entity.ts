@@ -22,6 +22,7 @@ export enum FriendshipStatus {
 
 @Entity("friendships")
 @Unique("UQ_friendship_pair", ["requesterId", "addresseeId"])
+@Index("IDX_friendship_addressee_status", ["addresseeId", "status"])
 export class FriendshipEntity {
   @PrimaryGeneratedColumn("uuid")
   id!: string;

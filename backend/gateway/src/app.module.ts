@@ -65,6 +65,11 @@ export class AppModule implements NestModule {
                 path: reqProxy.path,
                 target: service.target,
               });
+              // Inject inter-service auth header so ServiceAuthGuard endpoints work
+              const serviceSecret = process.env.INTERNAL_SERVICE_SECRET;
+              if (serviceSecret) {
+                proxyReq.setHeader('x-service-secret', serviceSecret);
+              }
               // Fix body forwarding: NestJS already parsed the body,
               // so we need to re-serialize it for the proxy
               if (reqProxy.body && Object.keys(reqProxy.body).length > 0) {

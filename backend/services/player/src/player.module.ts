@@ -1,6 +1,6 @@
 // backend/services/player/src/player.module.ts
 
-import { Module, OnModuleInit } from "@nestjs/common";
+import { Module, OnModuleInit, Logger } from "@nestjs/common";
 import { TypeOrmModule } from "@nestjs/typeorm";
 import { databaseConfig, validateDatabaseConfig } from "./config/database.config";
 import { CharacterEntity } from "./entities/character.entity";
@@ -9,7 +9,12 @@ import { PlayerService } from "./player.service";
 
 @Module({
   imports: [
-    TypeOrmModule.forRoot(databaseConfig),
+    TypeOrmModule.forRootAsync({
+      useFactory: () => {
+        validateDatabaseConfig();
+        return databaseConfig;
+      },
+    }),
     TypeOrmModule.forFeature([CharacterEntity]),
   ],
   controllers: [PlayerController],
@@ -17,8 +22,9 @@ import { PlayerService } from "./player.service";
   exports: [PlayerService],
 })
 export class PlayerModule implements OnModuleInit {
+  private readonly logger = new Logger(PlayerModule.name);
+
   onModuleInit() {
-    validateDatabaseConfig();
-    console.log("[player] Module initialized successfully");
+    this.logger.log("Module initialized successfully");
   }
 }

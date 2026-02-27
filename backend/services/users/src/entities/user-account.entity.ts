@@ -8,6 +8,7 @@ import {
   UpdateDateColumn,
   Index,
 } from "typeorm";
+import { Exclude } from "class-transformer";
 
 // ─── Profile Data (JSONB) ──────────────────────────────────────────────────
 // Datos variables de la API de 42.
@@ -24,6 +25,7 @@ export interface ProfileDataJson {
   cursusLevel: number;
   isStaff: boolean;
   coalition: string | null;
+  coalitionColor: string | null;
   approvedProjects: ApprovedProject[];
   projectScores: Record<string, number>;
 }
@@ -33,6 +35,7 @@ export interface ApprovedProject {
   name: string;
   slug: string;
   finalMark: number | null;
+  markedAt: string | null;
 }
 
 // ─── Entidad UserAccount ───────────────────────────────────────────────────
@@ -43,15 +46,15 @@ export class UserAccountEntity {
   id!: string;
 
   @Index({ unique: true })
-  @Column({ type: "int", unique: true })
+  @Column({ type: "int" })
   ftId!: number;
 
   @Index({ unique: true })
-  @Column({ type: "varchar", length: 50, unique: true })
+  @Column({ type: "varchar", length: 50 })
   login!: string;
 
   @Index({ unique: true })
-  @Column({ type: "varchar", length: 255, unique: true })
+  @Column({ type: "varchar", length: 255 })
   email!: string;
 
   @Column({ type: "varchar", length: 500, nullable: true })
@@ -64,6 +67,7 @@ export class UserAccountEntity {
   // Se asigna cuando el usuario completa el registro tras el primer OAuth2.
   // NULL = registro incompleto (pendiente de set-password).
 
+  @Exclude()
   @Column({ type: "varchar", length: 255, nullable: true, select: false })
   password!: string | null;
 
@@ -72,11 +76,15 @@ export class UserAccountEntity {
 
   // ── Account Lockout ──────────────────────────────────────────────────────
   // Protección contra ataques de fuerza bruta en login local.
+  // select: false → nunca se incluyen en queries normales (no se filtran a API responses).
+  // Se cargan explícitamente solo en validateLocalLogin vía addSelect.
 
-  @Column({ type: "int", default: 0 })
+  @Exclude()
+  @Column({ type: "int", default: 0, select: false })
   failedLoginAttempts!: number;
 
-  @Column({ type: "timestamptz", nullable: true })
+  @Exclude()
+  @Column({ type: "timestamptz", nullable: true, select: false })
   lockedUntil!: Date | null;
 
   @Column({ type: "int", default: 0 })
@@ -90,6 +98,7 @@ export class UserAccountEntity {
   @Column({ type: "text", nullable: true })
   customAvatar!: string | null;
 
+  @Index()
   @Column({ type: "timestamptz", nullable: true })
   lastSeenAt!: Date | null;
 
