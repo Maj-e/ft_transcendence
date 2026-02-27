@@ -49,7 +49,7 @@ export default function Landing() {
         </button>
       </motion.div>
       {/* Credits block, scrolls normally */}
-      <div className="relative z-20 bg-black text-white py-24 w-full text-center overflow-x-hidden">
+      <div className="relative z-20 bg-black text-white py-24 w-full text-center overflow-x-hidden min-h-screen flex flex-col justify-center">
         <div className="max-w-4xl mx-auto px-4">
           <h2 className="text-lg mb-2 opacity-95 text-center">Project by</h2>
           <div className="grid grid-cols-2 gap-x-40 gap-y-14 mt-8 justify-items-center items-center max-w-4xl mx-auto px-12 md:grid-cols-2 sm:grid-cols-1 sm:gap-x-8 sm:gap-y-8">
