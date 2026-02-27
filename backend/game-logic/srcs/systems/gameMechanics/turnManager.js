@@ -202,6 +202,9 @@ class   TurnManager {
             
             case "castSpell":
                 const spellResult = this._handleSpellCast(this.activePlayer, action);
+                if (spellResult.success) {
+                    break; // falls through to nextTurn()
+                }
                 return spellResult;
             
             case "activateTalent":

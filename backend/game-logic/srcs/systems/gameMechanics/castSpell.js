@@ -18,23 +18,23 @@ export function castSpell(caster, players, action) {
     }
 
     // Has spell?
-    if (!caster.spells.includes(spellId)) {
+    if (!caster.spells.includes(action.spellId)) {
         return { success: false, message: 'Caster doesn\'t know that spell' };
     }
 
     // Cooldown?
-    if (caster.cooldowns[spellId] > 0) {
+    if (caster.cooldowns[action.spellId] > 0) {
         return { success: false, message : 'Spell is on cooldown' };
     }
 
 
     // MP cost
-    if (spell.costMP && caster.magicPoints < spell.costMP){
+    if (spell.costMP && caster.currentMagicPoints < spell.costMP){
         return { success: false, message: 'Not enough MP' };
     }
 
     // Pay costs
-    if (spell.costMP) caster.magicPoints -= spell.costMP;
+    if (spell.costMP) caster.currentMagicPoints -= spell.costMP;
     
     // Resolve targets
     const targets = resolveSpellTargets(spell, caster, players, action);
@@ -64,7 +64,7 @@ export function castSpell(caster, players, action) {
     });
 
     // Set cooldown
-    caster.cooldowns[spellId] = spell.cooldown;
+    caster.cooldowns[action.spellId] = spell.cooldown;
     caster.hasCommitted = true;
 
     return {
@@ -117,10 +117,22 @@ function resolveSpellTargets(spell, caster, players, action) {
             return [caster];
         case "ally":
             if (!action.targetId) return [];
-            return players.filter(p => p.id === action.targetId && p.id !== caster.id && p.team === caster.team && !p.isDead);
+            // In FFA (null teamId) there are no allies — require a real team
+            return players.filter(p =>
+                p.id === action.targetId &&
+                p.id !== caster.id &&
+                !p.isDead &&
+                p.teamId != null && caster.teamId != null && p.teamId === caster.teamId
+            );
         case "enemy":
             if (!action.targetId) return [];
-            return players.filter(p => p.id === action.targetId && p.id !== caster.id && p.team !== caster.team && p.isEnemy);
+            // In FFA (null teamId) everyone except self is an enemy
+            return players.filter(p =>
+                p.id === action.targetId &&
+                p.id !== caster.id &&
+                !p.isDead &&
+                (p.teamId == null || caster.teamId == null || p.teamId !== caster.teamId)
+            );
         case "area":
             if (!action.areaCenter) return [];
             const radius = spell.effects.aoeDamage?.radius || 1;

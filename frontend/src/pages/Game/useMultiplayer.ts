@@ -47,6 +47,8 @@ export interface MultiplayerActions {
   sendAction: (action: { type: string; [key: string]: any }) => Promise<any>;
   /** Set game mode (host only) */
   setGameMode: (mode: 'ffa' | 'teams') => Promise<void>;
+  /** Update this player's class before the game starts */
+  updatePlayerClass: (classType: string) => Promise<boolean>;
   /** Join as spectator */
   joinSpectator: (name: string, classType: CharacterClass) => Promise<boolean>;
   /** Poll the game state */
@@ -364,5 +366,33 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
     } catch { /* ignore */ }
   }, []);
 
-  return [state, { createGame, joinGame, startGame, sendAction, setGameMode, joinSpectator, pollState, startPolling, stopPolling, disconnect }];
+  /* ── Update player class (before game starts) ── */
+  const updatePlayerClass = useCallback(async (classType: string): Promise<boolean> => {
+    const cur = stateRef.current;
+    if (cur.playerId == null) return false;
+    try {
+      const res = await fetch(buildUrl('/api/game/updateClass'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: cur.playerId, classType }),
+      });
+      if (!res.ok) return false;
+      const data = await res.json();
+      if (data.gameState) {
+        setState((s) => ({
+          ...s,
+          serverState: data.gameState,
+          lobbyPlayers: data.gameState.players?.map((p: any) => ({
+            id: p.id, name: p.name,
+            classType: p.classType ?? p.class ?? 'fighter',
+          })) ?? s.lobbyPlayers,
+        }));
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  return [state, { createGame, joinGame, startGame, sendAction, setGameMode, updatePlayerClass, joinSpectator, pollState, startPolling, stopPolling, disconnect }];
 }

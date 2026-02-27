@@ -52,6 +52,8 @@ interface LobbyScreenProps {
   onBack: () => void;
   chatMessages: ChatMessage[];
   onSendChatMessage: (text: string) => void;
+  /** If set, skip the create/join/spectate chooser and go straight to this mode. */
+  initialMode?: 'create' | 'join' | 'spectate';
 }
 
 /* ──────────────────────────────────────────────
@@ -98,8 +100,9 @@ export default function LobbyScreen({
   spectators,
   chatMessages,
   onSendChatMessage,
+  initialMode,
 }: LobbyScreenProps) {
-  const [mode, setMode] = useState<'choose' | 'create' | 'join' | 'spectate'>('choose');
+  const [mode, setMode] = useState<'choose' | 'create' | 'join' | 'spectate'>(initialMode ?? 'choose');
   const [gameMode, setGameMode] = useState<GameModeType>('ffa');
   const [serverStatus, setServerStatus] = useState<ServerStatus>('loading');
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);

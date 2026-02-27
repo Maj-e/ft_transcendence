@@ -1,7 +1,7 @@
 /**
  * Game.tsx — Main game orchestrator.
  *
- * Phase flow:  nameEntry → modeSelect → classSelect → lobby → initiative → playing → gameOver
+ * Phase flow:  nameEntry → modeSelect → [online: joinType →] classSelect → lobby → initiative → playing → gameOver
  *
  * This file wires together all sub-modules:
  *   • gameHelpers   – constants, grid↔world, camera math
@@ -86,8 +86,10 @@ import {
 import { useAnimations, type PlayerAnim } from './useAnimations';
 import { useGameActions } from './useGameActions';
 import { useAI } from './useAI';
-import { PlayerNameForm, ModeSelectScreen } from './PhaseScreens';
+import { PlayerNameForm, ModeSelectScreen, JoinTypeScreen } from './PhaseScreens';
+import type { OnlineJoinType } from './PhaseScreens';
 import SimpleZoom from './SimpleZoom';
+import { buildUrl } from '../../lib/api';
 
 /* ══════════════════════════════════════════════
  * MAIN COMPONENT
@@ -99,6 +101,7 @@ export default function Game() {
   const [playerName, setPlayerName]     = useState('');
   const [gameMode, setGameMode]         = useState<GameMode>('local');
   const [selectedClass, setSelectedClass] = useState<CharacterClass>('fighter');
+  const [onlineJoinType, setOnlineJoinType] = useState<OnlineJoinType | null>(null);
 
   /* ── Game engine (local mode) ── */
   const engineRef = useRef<GameEngine | null>(null);
@@ -122,6 +125,10 @@ export default function Game() {
 
   /* ── Per-player animation map ── */
   const [playerAnims, setPlayerAnims] = useState<Record<number, PlayerAnim>>({});
+
+  /* ── Recently-dead players: kept visible for death animation ── */
+  const [dyingIds, setDyingIds] = useState<Set<number>>(new Set());
+  const prevAliveRef = useRef<Set<number>>(new Set());
 
   /* ── Refs ── */
   const orbitControlsRef     = useRef<any>(null);
@@ -203,15 +210,58 @@ export default function Game() {
       prevPositionsRef.current[p.id] = { ...p.position };
     }
     setPlayerAnims(map);
+    /* Seed alive tracking */
+    prevAliveRef.current = new Set(players.filter((p) => p.alive).map((p) => p.id));
   }, []);
+
+  /* ── Detect newly-dead players → keep them visible for death animation ── */
+  useEffect(() => {
+    if (!gameState) return;
+    const currentAlive = new Set(gameState.players.filter((p) => p.alive).map((p) => p.id));
+    const newlyDead: number[] = [];
+    for (const id of prevAliveRef.current) {
+      if (!currentAlive.has(id)) {
+        newlyDead.push(id);
+      }
+    }
+    prevAliveRef.current = currentAlive;
+    if (newlyDead.length === 0) return;
+
+    /* Add to dying set and set death animation */
+    setDyingIds((prev) => {
+      const next = new Set(prev);
+      for (const id of newlyDead) next.add(id);
+      return next;
+    });
+    setPlayerAnims((prev) => {
+      const next = { ...prev };
+      for (const id of newlyDead) {
+        next[id] = { ...next[id], animState: 'death' };
+      }
+      return next;
+    });
+
+    /* Remove from dying set after 2 seconds (death anim plays in that time) */
+    const timers = newlyDead.map((id) =>
+      setTimeout(() => {
+        setDyingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+      }, 2000),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [gameState]);
 
   /* ──────────────────────────────────────────
    * EFFECTS — server state sync, auto-transitions
    * ────────────────────────────────────────── */
 
-  /** Sync server state → local gameState during online play. */
+  /** Sync server state → local gameState during online play.
+   *  Also runs during 'initiative' so early abandons are detected. */
   useEffect(() => {
-    if (gameMode !== 'online' || phase !== 'playing') return;
+    if (gameMode !== 'online' || (phase !== 'playing' && phase !== 'initiative')) return;
     const ss = mpState.serverState;
     if (!ss || !ss.players || !Array.isArray(ss.players) || ss.players.length === 0) return;
 
@@ -321,6 +371,12 @@ export default function Game() {
       logIdCounter: mpLogId.current,
     };
     setGameState(gs);
+
+    /* If the game ended during initiative (early abandon), jump to playing so UI renders */
+    if (isOver && phase === 'initiative') {
+      setPhase('playing');
+    }
+
     prevTurnNumberRef.current = ss.turnNumber ?? 1;
 
     /* Update anim positions (skip animated players) */
@@ -360,6 +416,11 @@ export default function Game() {
     const ss = mpState.serverState;
     if (!ss?.started) return;
 
+    /* If the game is already over (spectator re-joining a finished game),
+     * skip initiative rolls and go straight to playing — the state-sync
+     * effect will set phase to gameOver from the server state. */
+    const serverGameOver = ss.gameOver === true;
+
     const sp = ss.players ?? [];
     const fakePlayers: GamePlayer[] = sp.map((p: any) => ({
       id: p.id, name: p.name,
@@ -367,16 +428,31 @@ export default function Game() {
       classType: (p.classType ?? 'fighter') as CharacterClass,
       isAI: false,
       actionPoints: 1, defaultActionPoints: 1, alreadyAttacked: false,
-      str: 5, dex: 5, con: 5, int: 5, melee: 0, ranged: 0, magic: 0,
-      maxHP: 20, currentHP: 20, movement: 6, weapon: null, inventory: [],
-      talents: [], buffs: [], hasMoved: false, hasCommitted: false,
-      alive: true, magicPoints: 0, maxMagicPoints: 0, spells: [], cooldowns: {},
+      str: p.str ?? 5, dex: p.dex ?? 5, con: p.con ?? 5, int: p.int ?? 5,
+      melee: p.melee ?? 0, ranged: p.ranged ?? 0, magic: p.magic ?? 0,
+      maxHP: p.maxHP ?? 20, currentHP: p.currentHP ?? 20,
+      movement: p.movement ?? 6, weapon: p.weapon ?? null, inventory: p.inventory ?? [],
+      talents: p.talents ?? [], buffs: p.buffs ?? [],
+      hasMoved: p.hasMoved ?? false, hasCommitted: p.hasCommitted ?? false,
+      alive: p.alive ?? (p.isDead === true ? false : true),
+      magicPoints: p.magicPoints ?? 0, maxMagicPoints: p.maxMagicPoints ?? 0,
+      spells: p.spells ?? [], cooldowns: p.cooldowns ?? {},
     }));
-    setGameState({ players: fakePlayers, currentTurnIndex: 0, turnNumber: 1, phase: 'playing', log: [], winner: null } as any);
+
+    const alivePlayers = fakePlayers.filter((p) => p.alive);
+    const isOver = serverGameOver || (alivePlayers.length <= 1 && fakePlayers.length > 1);
+
+    setGameState({
+      players: fakePlayers, currentTurnIndex: 0, turnNumber: ss.turnNumber ?? 1,
+      phase: isOver ? 'gameOver' : 'playing',
+      winner: isOver ? alivePlayers[0] ?? null : null,
+      log: [], logIdCounter: 0,
+    } as any);
     initAnims(fakePlayers);
 
+    /* Skip initiative rolls if game is already over or we're a spectator */
     const rolls = ss.initiativeRolls;
-    if (!isSpectator && rolls && rolls.length > 0) {
+    if (!isSpectator && !serverGameOver && rolls && rolls.length > 0) {
       setInitiativeRolls(rolls.map((r: any, idx: number) => ({
         id: r.id ?? idx,
         name: r.name ?? r.playerName ?? 'Player',
@@ -448,6 +524,15 @@ export default function Game() {
     setSelectedClass(classType);
     if (gameMode === 'online') {
       setPhase('lobby');
+      if (onlineJoinType === 'create') {
+        /* Room was already created in joinType phase with a placeholder class.
+           Now update to the real class the player picked. */
+        mpActions.updatePlayerClass(classType);
+      } else if (onlineJoinType === 'join') {
+        mpActions.joinGame('default', playerName, classType);
+      } else if (onlineJoinType === 'spectate') {
+        mpActions.joinSpectator(playerName, classType);
+      }
       return;
     }
     /* Local mode: create engine, spawn AI, roll initiative */
@@ -473,7 +558,7 @@ export default function Game() {
     } else {
       setPhase('playing');
     }
-  }, [playerName, gameMode, initAnims]);
+  }, [playerName, gameMode, initAnims, onlineJoinType, mpActions]);
 
   /* ──────────────────────────────────────────
    * Click-vs-drag detection
@@ -531,12 +616,72 @@ export default function Game() {
   }, [humanPlayer, aiTurnActive, animBusy, isPlayerTurn, selectedPlayerId]);
 
   /** Execute an attack from the action panel. */
-  const handleAttack = useCallback(async (skill: 'melee' | 'ranged' | 'magic') => {
+  const handleAttack = useCallback(async (skill: 'melee' | 'ranged' | 'magic', spellId?: string) => {
     if (!humanPlayer || !actionTarget || !isPlayerTurn) return;
+
+    /* Spell cast — send as castSpell action instead of attack */
+    if (spellId) {
+      const capturedTarget = actionTarget;
+      setActionTarget(null);
+
+      if (gameMode === 'online') {
+        /* Animate cast then send to server */
+        setAnimBusy(true);
+        const angle = Math.atan2(
+          capturedTarget.position.x - humanPlayer.position.x,
+          capturedTarget.position.y - humanPlayer.position.y,
+        );
+        setPlayerAnims((prev) => ({
+          ...prev,
+          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_ranged' as AnimState, facingAngle: angle },
+        }));
+        await mpActions.sendAction({ type: 'castSpell', spellId, targetId: capturedTarget.id });
+        /* Reset to idle after 600ms */
+        await new Promise((r) => setTimeout(r, 600));
+        setPlayerAnims((prev) => ({
+          ...prev,
+          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
+        }));
+        setAnimBusy(false);
+      } else if (engineRef.current) {
+        /* Animate cast locally */
+        setAnimBusy(true);
+        const angle = Math.atan2(
+          capturedTarget.position.x - humanPlayer.position.x,
+          capturedTarget.position.y - humanPlayer.position.y,
+        );
+        setPlayerAnims((prev) => ({
+          ...prev,
+          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_ranged' as AnimState, facingAngle: angle },
+        }));
+        engineRef.current.castSpell(humanPlayer.id, spellId, capturedTarget.id);
+        setGameState(engineRef.current.getSnapshot());
+        /* Show hit/death on target after 300ms */
+        await new Promise((r) => setTimeout(r, 300));
+        const updTarget = engineRef.current.state.players.find((p) => p.id === capturedTarget.id);
+        if (updTarget && !updTarget.alive) {
+          setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'death' as AnimState } }));
+        } else if (updTarget) {
+          setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'hit' as AnimState } }));
+        }
+        await new Promise((r) => setTimeout(r, 600));
+        setPlayerAnims((prev) => ({
+          ...prev,
+          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
+        }));
+        if (updTarget && updTarget.alive) {
+          setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'idle' as AnimState } }));
+        }
+        setGameState(engineRef.current.getSnapshot());
+        setAnimBusy(false);
+      }
+      return;
+    }
+
     if (gameMode !== 'online' && !engineRef.current) return;
     setActionTarget(null);
     await doAnimatedAttack(humanPlayer.id, actionTarget.id, skill);
-  }, [humanPlayer, actionTarget, isPlayerTurn, doAnimatedAttack, gameMode]);
+  }, [humanPlayer, actionTarget, isPlayerTurn, doAnimatedAttack, gameMode, mpActions, setPlayerAnims, setAnimBusy]);
 
   /** Reset the game and return to class select. */
   const handleRestart = useCallback(() => {
@@ -548,6 +693,10 @@ export default function Game() {
     setPlayerAnims({});
     setMpCombatLog([]);
     mpLogId.current = 0;
+    setAiTurnActive(false);
+    setAnimBusy(false);
+    setDyingIds(new Set());
+    prevAliveRef.current = new Set();
     setPhase('classSelect');
   }, [gameMode, mpActions]);
 
@@ -562,6 +711,11 @@ export default function Game() {
     setMpCombatLog([]);
     mpLogId.current = 0;
     setCountdown(null);
+    setAiTurnActive(false);
+    setAnimBusy(false);
+    setDyingIds(new Set());
+    prevAliveRef.current = new Set();
+    setOnlineJoinType(null);
     setPhase('modeSelect');
   }, [gameMode, mpActions]);
 
@@ -663,7 +817,7 @@ export default function Game() {
     if (!canHit) return [];
 
     const weapon = humanPlayer.weapon;
-    const options: { label: string; skill: 'melee' | 'ranged' | 'magic'; bonus: number; description: string }[] = [];
+    const options: { label: string; skill: 'melee' | 'ranged' | 'magic'; bonus: number; description: string; spellId?: string }[] = [];
 
     if (weapon) {
       if (weapon.attack_skill === 'melee') {
@@ -681,9 +835,11 @@ export default function Game() {
     if (humanPlayer.spells && humanPlayer.spells.length > 0) {
       const cooldowns = (humanPlayer as any).cooldowns ?? {};
       const mp = humanPlayer.magicPoints ?? 0;
+      /* Use server spellCatalog for online; local SPELLS for AI mode */
+      const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
       const availableSpellIds = gameMode === 'online'
         ? humanPlayer.spells.filter((sid: string) => {
-            const spell = SPELLS[sid];
+            const spell = catalog[sid];
             if (!spell) return false;
             if ((cooldowns[sid] ?? 0) > 0) return false;
             if (mp < (spell.mpCost ?? 0)) return false;
@@ -693,7 +849,7 @@ export default function Game() {
           ? engineRef.current.getAvailableSpells(humanPlayer.id)
           : [];
       for (const spellId of availableSpellIds) {
-        const spell = SPELLS[spellId];
+        const spell = catalog[spellId];
         if (!spell) continue;
         if (spell.target === 'enemy' && spell.type === 'damage') {
           const inRange = chebyshev(humanPlayer.position, actionTarget.position) <= (spell.range ?? 1);
@@ -701,23 +857,26 @@ export default function Game() {
           options.push({
             label: `🔮 ${spell.name}`, skill: 'magic', bonus: getMagicAttack(humanPlayer),
             description: `${spell.description} (${spell.mpCost} MP, ${spell.damage ?? '?'} dmg, range ${spell.range})`,
+            spellId,
           });
         }
       }
     }
     return options;
-  }, [humanPlayer, actionTarget, isPlayerTurn, selectedPlayerId, gameState, gameMode]);
+  }, [humanPlayer, actionTarget, isPlayerTurn, selectedPlayerId, gameState, gameMode, mpState.serverState]);
 
   /** Self-cast spells (heal, buff, teleport) — works in both local and online mode. */
   const selfSpells = useMemo(() => {
     if (!humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
+    /* Use server spellCatalog for online; local SPELLS for AI mode */
+    const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
     if (gameMode === 'online') {
       if (!humanPlayer.spells || humanPlayer.spells.length === 0) return [];
       const cooldowns = (humanPlayer as any).cooldowns ?? {};
       const mp = humanPlayer.magicPoints ?? 0;
       return humanPlayer.spells
-        .map((sid: string) => SPELLS[sid])
-        .filter((s): s is NonNullable<typeof s> => {
+        .map((sid: string) => catalog[sid])
+        .filter((s: any): s is NonNullable<typeof s> => {
           if (!s) return false;
           if (s.target !== 'self') return false;
           if ((cooldowns[s.id] ?? 0) > 0) return false;
@@ -727,9 +886,9 @@ export default function Game() {
     }
     if (!engineRef.current) return [];
     return engineRef.current.getAvailableSpells(humanPlayer.id)
-      .map((sid) => SPELLS[sid])
-      .filter((s) => s && s.target === 'self');
-  }, [humanPlayer, isPlayerTurn, selectedPlayerId, gameState, gameMode]);
+      .map((sid) => catalog[sid])
+      .filter((s: any) => s && s.target === 'self');
+  }, [humanPlayer, isPlayerTurn, selectedPlayerId, gameState, gameMode, mpState.serverState]);
 
   const handleSelfSpell = useCallback((spellId: string) => {
     if (!humanPlayer) return;
@@ -756,15 +915,52 @@ export default function Game() {
     return (
       <ModeSelectScreen
         playerName={playerName}
-        onSelectMode={(mode) => { setGameMode(mode); setPhase('classSelect'); }}
+        onSelectMode={(mode) => {
+          setGameMode(mode);
+          /* Online → pick join type first; Local → go straight to class select */
+          setPhase(mode === 'online' ? 'joinType' : 'classSelect');
+        }}
         onBack={() => setPhase('nameEntry')}
+      />
+    );
+  }
+
+  /* ── Phase: Join type select (online only) ── */
+  if (phase === 'joinType') {
+    return (
+      <JoinTypeScreen
+        playerName={playerName}
+        onSelectJoinType={(type) => {
+          setOnlineJoinType(type);
+          if (type === 'create') {
+            /* Reserve the room immediately so nobody else can create one
+               while we're picking a character. Use 'fighter' as placeholder;
+               the real class is applied via updatePlayerClass after ClassSelect. */
+            fetch(buildUrl('/api/chat/messages'), { method: 'DELETE' }).catch(() => {});
+            mpActions.createGame(playerName, 'fighter', 'ffa');
+          }
+          setPhase('classSelect');
+        }}
+        onBack={() => setPhase('modeSelect')}
       />
     );
   }
 
   /* ── Phase: Class select ── */
   if (phase === 'classSelect') {
-    return <ClassSelect playerName={playerName} onSelect={startGame} onBack={() => setPhase('modeSelect')} />;
+    return (
+      <ClassSelect
+        playerName={playerName}
+        onSelect={startGame}
+        onBack={() => {
+          /* If we already reserved a room (create flow), disconnect so the room frees up */
+          if (gameMode === 'online' && onlineJoinType === 'create' && mpState.playerId != null) {
+            mpActions.disconnect();
+          }
+          setPhase(gameMode === 'online' ? 'joinType' : 'modeSelect');
+        }}
+      />
+    );
   }
 
   /* ── Phase: Multiplayer lobby ── */
@@ -822,16 +1018,21 @@ export default function Game() {
           mpActions.joinSpectator(playerName, selectedClass);
           setGameMode('online');
         }}
-        onBack={() => { mpActions.disconnect(); setPhase('classSelect'); }}
+        onBack={() => { mpActions.disconnect(); setPhase('joinType'); }}
         chatMessages={chat.messages}
         onSendChatMessage={chat.sendMessage}
+        initialMode={onlineJoinType ?? undefined}
       />
     );
   }
 
   /* ── Derived scene data ── */
   const players       = gameState?.players ?? [];
-  const alivePlayers  = players.filter((p) => p.alive);
+  /* Visible = alive + still playing death animation.
+   * Players who left the game (leftGame flag) are excluded immediately. */
+  const visiblePlayers = players.filter((p) =>
+    !(p as any).leftGame && (p.alive || dyingIds.has(p.id)),
+  );
   const selectedCell  = selectedPlayerId === humanPlayer?.id ? humanPlayer?.position ?? null : null;
   const showInitiative = phase === 'initiative' || initiativeFading;
 
@@ -937,18 +1138,19 @@ export default function Game() {
             onCellClick={handleCellClick}
           />
 
-          {/* Only render player meshes after initiative overlay completes */}\n          {!showInitiative && alivePlayers.map((p) => {
+          {/* Only render player meshes after initiative overlay completes */}\n          {!showInitiative && visiblePlayers.map((p) => {
             const anim = playerAnims[p.id];
+            const isDying = dyingIds.has(p.id);
             return (
               <PlayerMesh
                 key={p.id} player={p}
                 gridSize={GRID_SIZE} cellSize={CELL_SIZE}
-                isSelected={p.id === selectedPlayerId}
-                isCurrentTurn={p.id === currentPlayer?.id}
+                isSelected={!isDying && p.id === selectedPlayerId}
+                isCurrentTurn={!isDying && p.id === currentPlayer?.id}
                 animatedPos={anim?.worldPos}
                 facingAngle={anim?.facingAngle ?? 0}
-                animState={anim?.animState ?? 'idle'}
-                onClick={() => handlePlayerMeshClick(p)}
+                animState={isDying ? 'death' : (anim?.animState ?? 'idle')}
+                onClick={() => !isDying && handlePlayerMeshClick(p)}
               />
             );
           })}
