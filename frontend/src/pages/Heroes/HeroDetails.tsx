@@ -1,6 +1,5 @@
 
 import React, { useEffect, useState } from "react";
-// Tailwind conversion: CSS import removed
 import { useParams } from "react-router-dom";
 import HeroStatsPanel from "./HeroStatsPanel";
 import HeroInventoryPanel from "./HeroInventoryPanel";
@@ -30,17 +29,23 @@ export default function HeroDetails() {
   if (!hero) return <div style={{ color: '#999', textAlign: 'center', marginTop: 32 }}>Hero not found.</div>;
 
   return (
-    <>
-      <FirefliesBackground />
-      <div className="mt-[50px]">
-        <Navbar />
-        <div className="mt-[100px] flex justify-start items-start gap-[200px] bg-opacity-0 rounded-[18px] pt-0 pr-12 pb-12 pl-12 min-w-[600px] w-[98%] min-h-screen">
-          {/* Stats Section */}
-          <HeroStatsPanel hero={hero} selectedItem={selectedItem} setSelectedItem={setSelectedItem} />
-          {/* Inventory Section */}
-          <HeroInventoryPanel hero={hero} items={items} availableTab={availableTab} setAvailableTab={setAvailableTab} setSelectedItem={setSelectedItem} />
+    <div className="relative min-h-screen">
+      {/* Fireflies toujours en fond */}
+      <div className="fixed inset-0 z-9 pointer-events-none bg-black">
+        <FirefliesBackground />
+      </div>
+      {/* Tout le contenu dans un wrapper relative z-10 */}
+      <div className="relative z-2 min-h-screen">
+        <div className="mt-[50px]">
+          <Navbar />
+          <div className="mt-[100px] flex justify-start items-start gap-[200px] rounded-[18px] pt-0 pr-12 pb-12 pl-12 min-w-[600px] w-[98%] min-h-screen bg-opacity-95">
+            {/* Stats Section */}
+            <HeroStatsPanel hero={hero} selectedItem={selectedItem} setSelectedItem={setSelectedItem} />
+            {/* Inventory Section */}
+            <HeroInventoryPanel hero={hero} items={items} availableTab={availableTab} setAvailableTab={setAvailableTab} setSelectedItem={setSelectedItem} />
+          </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
