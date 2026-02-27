@@ -5,7 +5,7 @@
  * (walk → pause → attack/spell) so the player can follow the action.
  */
 
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import type { Position, GameState, GamePlayer } from './types';
 import type { AnimState } from './PlayerMesh';
 import type { PlayerAnim } from './useAnimations';
@@ -43,6 +43,9 @@ function aiTryCastSpell(
   const available = engine.getAvailableSpells(ai.id);
   if (available.length === 0) return false;
 
+  /* Only attempt spells if it's actually this AI's turn */
+  if (engine.getCurrentPlayer()?.id !== ai.id) return false;
+
   /* Try self-heal first if HP low */
   if (ai.currentHP < ai.maxHP * 0.5) {
     const heals = available.filter((sid) => {
@@ -56,7 +59,8 @@ function aiTryCastSpell(
         ...prev,
         [ai.id]: { ...prev[ai.id], animState: 'attack_ranged' as AnimState },
       }));
-      engine.castSpell(ai.id, spellId);
+      const ok = engine.castSpell(ai.id, spellId);
+      if (!ok) return false; /* spell failed (turn already advanced?) */
       console.debug(`[AI] ${ai.name} casts self-spell ${spell?.name ?? spellId}`);
       return true;
     }
@@ -81,7 +85,8 @@ function aiTryCastSpell(
       [ai.id]: { ...prev[ai.id], animState: 'attack_ranged' as AnimState, facingAngle: angle },
     }));
 
-    engine.castSpell(ai.id, spellId, target.id);
+    const ok = engine.castSpell(ai.id, spellId, target.id);
+    if (!ok) continue; /* spell failed — try next spell */
     console.debug(`[AI] ${ai.name} casts ${spell.name} on ${target.name}`);
 
     const updatedTarget = engine.state.players.find((p) => p.id === target.id);
@@ -103,6 +108,7 @@ function aiTryAttack(
   setPlayerAnims: React.Dispatch<React.SetStateAction<Record<number, PlayerAnim>>>,
 ): boolean {
   if (ai.alreadyAttacked || ai.hasCommitted || !ai.weapon) return false;
+  if (engine.getCurrentPlayer()?.id !== ai.id) return false; /* not our turn */
   const targets = engine.getValidTargets(ai.id);
   if (targets.length === 0) return false;
   targets.sort((a, b) => a.currentHP - b.currentHP);
@@ -116,7 +122,8 @@ function aiTryAttack(
     [ai.id]: { ...prev[ai.id], animState: (isRanged ? 'attack_ranged' : 'attack_melee') as AnimState, facingAngle: angle },
   }));
 
-  engine.attackPlayer(ai.id, target.id);
+  const result = engine.attackPlayer(ai.id, target.id);
+  if (!result) return false; /* attack failed (turn already advanced?) */
 
   const updatedTarget = engine.state.players.find((p) => p.id === target.id);
   if (updatedTarget && !updatedTarget.alive) {
@@ -163,6 +170,10 @@ export function useAI({
   setAnimBusy,
   animateWalk,
 }: AIHookDeps) {
+  /** Synchronous ref guard — prevents concurrent runs even before
+   *  the React state update (setAiTurnActive) is flushed. */
+  const aiRunningRef = useRef(false);
+
   /**
    * Process all consecutive AI turns, animating each action step.
    * Exits when a human player's turn is reached or the game ends.
@@ -170,12 +181,17 @@ export function useAI({
   const runAITurns = useCallback(async () => {
     const engine = engineRef.current;
     if (!engine) return;
+    /* Synchronous guard — immediately blocks re-entry */
+    if (aiRunningRef.current) return;
+    aiRunningRef.current = true;
 
     setAiTurnActive(true);
     setAnimBusy(true);
     let guard = 0;
     const MAX_OUTER = 20;
     const MAX_INNER = 6;
+
+    try {
 
     while (guard < MAX_OUTER) {
       guard++;
@@ -192,6 +208,10 @@ export function useAI({
       /* Step through AI actions one at a time */
       while (innerGuard < MAX_INNER && !cur.hasCommitted && cur.alive && engine.state.phase === 'playing') {
         innerGuard++;
+
+        /* If the turn already advanced (e.g. attackPlayer auto-called endTurn), stop */
+        if (engine.getCurrentPlayer()?.id !== curId) break;
+
         const prevPos = { ...cur.position };
 
         /* Mages prefer spells over weapon attacks */
@@ -264,8 +284,11 @@ export function useAI({
       console.error('[AI] Outer loop guard hit — stopping AI to prevent infinite loop');
     }
 
-    setAiTurnActive(false);
-    setAnimBusy(false);
+    } finally {
+      aiRunningRef.current = false;
+      setAiTurnActive(false);
+      setAnimBusy(false);
+    }
     setGameState(engine.getSnapshot());
   }, [
     engineRef, setGameState, setPlayerAnims, setAiTurnActive,

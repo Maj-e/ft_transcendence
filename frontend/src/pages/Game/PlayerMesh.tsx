@@ -15,7 +15,7 @@ import { useGLTF, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { GamePlayer, CharacterClass, Weapon } from './types';
+import type { GamePlayer, CharacterClass } from './types';
 import { THEME } from './types';
 import { CLASS_DEFS } from './gameData';
 

@@ -246,6 +246,31 @@ export const BUFFS: Record<string, BuffTemplate> = {
     duration: 2,
     effects: { dex: -2 },  // Reduces movement via dex
   },
+  /* ── Debuff templates for local/AI mode ── */
+  blindness_debuff: {
+    id: 'blindness_debuff',
+    name: 'Blinded',
+    duration: 1,
+    effects: { melee: -3, ranged: -3, magic: -3 },
+  },
+  stun_debuff: {
+    id: 'stun_debuff',
+    name: 'Stunned',
+    duration: 1,
+    effects: { dex: -6 },
+  },
+  silence_debuff: {
+    id: 'silence_debuff',
+    name: 'Silenced',
+    duration: 2,
+    effects: { magic: -5 },
+  },
+  memory_leak_debuff: {
+    id: 'memory_leak_debuff',
+    name: 'Memory Leak',
+    duration: 1,
+    effects: { magic: -5 },
+  },
 };
 
 /* ──────────────────────────────────────────────
@@ -262,21 +287,21 @@ export const SPELLS: Record<string, Spell> = {
     range: 6,
     damage: 3,
     apCost: 1,
-    mpCost: 2,
-    cooldown: 0,
+    mpCost: 1,
+    cooldown: 1,
   },
   fireball: {
     id: 'fireball',
     name: 'Fireball',
-    description: 'Explosive blast in an area. 5 damage to all in radius 2.',
+    description: 'Explosive blast in an area. 10 damage to all in radius 1.',
     type: 'damage',
     target: 'area',
     range: 6,
-    damage: 5,
+    damage: 10,
     apCost: 1,
-    mpCost: 4,
+    mpCost: 5,
     cooldown: 3,
-    aoeRadius: 2,
+    aoeRadius: 1,
   },
   lightning_bolt: {
     id: 'lightning_bolt',
@@ -300,7 +325,7 @@ export const SPELLS: Record<string, Spell> = {
     damage: 4,
     apCost: 1,
     mpCost: 2,
-    cooldown: 1,
+    cooldown: 2,
   },
   heal: {
     id: 'heal',
@@ -312,7 +337,7 @@ export const SPELLS: Record<string, Spell> = {
     healing: 10,
     apCost: 1,
     mpCost: 3,
-    cooldown: 2,
+    cooldown: 3,
   },
   mage_armor: {
     id: 'mage_armor',
@@ -323,8 +348,8 @@ export const SPELLS: Record<string, Spell> = {
     range: 0,
     buffId: 'mage_armor_buff',
     apCost: 1,
-    mpCost: 2,
-    cooldown: 4,
+    mpCost: 1,
+    cooldown: 2,
   },
   teleport: {
     id: 'teleport',
@@ -334,8 +359,8 @@ export const SPELLS: Record<string, Spell> = {
     target: 'self',
     range: 6,
     apCost: 1,
-    mpCost: 3,
-    cooldown: 3,
+    mpCost: 7,
+    cooldown: 4,
   },
   /* ── New spells synced from backend game-logic/data/spells.json ── */
   healing_word: {
@@ -441,6 +466,7 @@ export const SPELLS: Record<string, Spell> = {
     apCost: 2,
     mpCost: 5,
     cooldown: 4,
+    aoeRadius: 99,
   },
 };
 

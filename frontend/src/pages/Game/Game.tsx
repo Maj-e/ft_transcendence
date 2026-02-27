@@ -77,6 +77,12 @@ import InitiativeRoll from './InitiativeRoll';
 import type { InitiativeRollData } from './InitiativeRoll';
 import { useMultiplayer } from './useMultiplayer';
 import { useChat } from './useChat';
+import {
+  playSoundSpell, playSoundHeal, playSoundDeath, playSoundTurnStart,
+  playSoundSelect, playSoundInitiative, playSoundArea,
+  playSoundBuff, playSoundDebuff, playSoundMeleeHit, playSoundRangedHit,
+  playSoundMiss, playSoundClick, playSoundWalk,
+} from './useSound';
 
 /* ── Extracted helpers & hooks ── */
 import {
@@ -123,12 +129,17 @@ export default function Game() {
   const [aiTurnActive, setAiTurnActive]         = useState(false);
   const [animBusy, setAnimBusy]                 = useState(false);
 
+  /* ── Area spell targeting mode (spellId when active, null otherwise) ── */
+  const [areaSpellPending, setAreaSpellPending] = useState<string | null>(null);
+
   /* ── Per-player animation map ── */
   const [playerAnims, setPlayerAnims] = useState<Record<number, PlayerAnim>>({});
 
   /* ── Recently-dead players: kept visible for death animation ── */
   const [dyingIds, setDyingIds] = useState<Set<number>>(new Set());
   const prevAliveRef = useRef<Set<number>>(new Set());
+  /** Tracks players who already had leftGame=true so we only animate the transition once */
+  const prevLeftGameRef = useRef<Set<number>>(new Set());
 
   /* ── Refs ── */
   const orbitControlsRef     = useRef<any>(null);
@@ -136,6 +147,7 @@ export default function Game() {
   const animatingPlayersRef  = useRef<Set<number>>(new Set());
   const prevPositionsRef     = useRef<Record<number, Position>>({});
   const prevTurnNumberRef    = useRef<number>(0);
+  const areaSpellCastRef     = useRef<((pos: Position) => void) | null>(null);
 
   /* ── Initiative overlay ── */
   const [initiativeRolls, setInitiativeRolls]     = useState<InitiativeRollData[]>([]);
@@ -225,7 +237,24 @@ export default function Game() {
       }
     }
     prevAliveRef.current = currentAlive;
+
+    /* Detect players who just left the game (leftGame went false → true) */
+    const currentLeftGame = new Set(gameState.players.filter((p) => (p as any).leftGame).map((p) => p.id));
+    const newlyLeft: number[] = [];
+    for (const id of currentLeftGame) {
+      if (!prevLeftGameRef.current.has(id)) {
+        newlyLeft.push(id);
+        if (!newlyDead.includes(id)) {
+          newlyDead.push(id);
+        }
+      }
+    }
+    prevLeftGameRef.current = currentLeftGame;
+
     if (newlyDead.length === 0) return;
+
+    /* Play death sound for players who just left the game */
+    if (newlyLeft.length > 0) playSoundDeath();
 
     /* Add to dying set and set death animation */
     setDyingIds((prev) => {
@@ -290,6 +319,7 @@ export default function Game() {
       alive: sp.alive ?? !sp.isDead,
       magicPoints: sp.magicPoints ?? 0, maxMagicPoints: sp.maxMagicPoints ?? 0,
       spells: sp.spells ?? [], cooldowns: sp.cooldowns ?? {},
+      leftGame: sp.leftGame ?? false,
     }));
 
     const alivePlayers = serverPlayers.filter((p) => p.alive);
@@ -314,10 +344,12 @@ export default function Game() {
         setMpCombatLog((prev) => [...prev, ...mapped]);
         mpLogId.current = serverLog[serverLog.length - 1].id;
 
-        /* ── Trigger attack/miss animations from structured actionLog entries ── */
+        /* ── Trigger animations & sounds from structured actionLog entries ── */
         for (const entry of newEntries) {
-          const aId = (entry as any).attackerId;
+          const aId = (entry as any).attackerId ?? (entry as any).casterId;
           const tId = (entry as any).targetId;
+
+          /* ── Attack / miss entries ── */
           if ((entry.type === 'attack' || entry.type === 'miss') && aId != null && tId != null) {
             /* Local attacker already animated via doAnimatedAttack — skip */
             if (aId === mpState.playerId) continue;
@@ -328,6 +360,13 @@ export default function Game() {
 
             const isRanged = attacker.weapon?.attack_skill === 'ranged' || attacker.weapon?.attack_skill === 'magic';
             const angle = Math.atan2(target.position.x - attacker.position.x, target.position.y - attacker.position.y);
+
+            /* Sound for remote attack/miss */
+            if (entry.type === 'attack') {
+              if (isRanged) playSoundRangedHit(); else playSoundMeleeHit();
+            } else {
+              playSoundMiss();
+            }
 
             /* Attacker swing / shot */
             setPlayerAnims((prev) => ({
@@ -342,6 +381,7 @@ export default function Game() {
                 ...prev,
                 [tId]: { ...prev[tId], animState: (capturedTarget.alive ? 'hit' : 'death') as AnimState },
               }));
+              if (!capturedTarget.alive) playSoundDeath();
             }, 300);
 
             /* Reset to idle after 800 ms */
@@ -355,6 +395,21 @@ export default function Game() {
                 return next;
               });
             }, 800);
+          }
+
+          /* ── Spell entries from remote players ── */
+          if (entry.type === 'spell' && aId != null && aId !== mpState.playerId) {
+            const text = (entry.text ?? '').toLowerCase();
+            if (text.includes('heal')) playSoundHeal();
+            else if (text.includes('buff')) playSoundBuff();
+            else if (text.includes('debuff')) playSoundDebuff();
+            else if (text.includes('damage') || text.includes('aoe') || text.includes('chain')) playSoundSpell();
+            else playSoundSpell();
+          }
+
+          /* ── Kill entries (remote) ── */
+          if (entry.type === 'kill' && aId !== mpState.playerId) {
+            playSoundDeath();
           }
         }
       }
@@ -402,6 +457,7 @@ export default function Game() {
         (prevPos.x !== p.position.x || prevPos.y !== p.position.y) &&
         !animatingPlayersRef.current.has(p.id)
       ) {
+        playSoundWalk();
         animateRemoteMove(p.id, prevPos, p.position);
       }
       prevPositionsRef.current[p.id] = { ...p.position };
@@ -437,6 +493,7 @@ export default function Game() {
       alive: p.alive ?? (p.isDead === true ? false : true),
       magicPoints: p.magicPoints ?? 0, maxMagicPoints: p.maxMagicPoints ?? 0,
       spells: p.spells ?? [], cooldowns: p.cooldowns ?? {},
+      leftGame: p.leftGame ?? false,
     }));
 
     const alivePlayers = fakePlayers.filter((p) => p.alive);
@@ -490,10 +547,17 @@ export default function Game() {
         }
         setActionTarget(null);
         setSelectedPlayerId(null);
+        setAreaSpellPending(null);
       }, 300);
       return () => clearTimeout(timer);
     }
   }, [humanPlayer?.hasCommitted, (humanPlayer as any)?.moveCount, isPlayerTurn, animBusy, gameMode, phase, isGameOver, humanPlayer, mpActions, doLocalEndTurn]);
+
+  /** Play turn-start chime when it becomes the human player's turn. */
+  useEffect(() => {
+    if (phase !== 'playing' || !isPlayerTurn || isGameOver) return;
+    playSoundTurnStart();
+  }, [isPlayerTurn, phase, isGameOver]);
 
   /* ──────────────────────────────────────────
    * Callbacks
@@ -572,9 +636,20 @@ export default function Game() {
    * Board / player-mesh click handlers
    * ────────────────────────────────────────── */
 
-  /** Click on a board cell — select character, move, or show enemy actions. */
+  /** Click on a board cell — select character, move, cast area spell, or show enemy actions. */
   const handleCellClick = useCallback((cell: Position) => {
     if (!humanPlayer || !isPlayerTurn || aiTurnActive || animBusy) return;
+
+    /* Area spell targeting mode — cast at clicked cell */
+    if (areaSpellPending) {
+      const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
+      const spell = catalog[areaSpellPending];
+      if (spell && chebyshev(humanPlayer.position, cell) <= (spell.range ?? 6)) {
+        /* Delegate to handleAreaSpellCast (defined below) via ref-stable call */
+        areaSpellCastRef.current?.(cell);
+      }
+      return;
+    }
 
     /* Click own cell → select/deselect */
     if (cell.x === humanPlayer.position.x && cell.y === humanPlayer.position.y) {
@@ -600,11 +675,12 @@ export default function Game() {
     if (clicked && clicked.id !== humanPlayer.id) { setActionTarget(clicked); return; }
     doAnimatedMove(humanPlayer.id, cell);
     setActionTarget(null);
-  }, [humanPlayer, isPlayerTurn, aiTurnActive, animBusy, selectedPlayerId, doAnimatedMove, gameMode, gameState]);
+  }, [humanPlayer, isPlayerTurn, aiTurnActive, animBusy, selectedPlayerId, doAnimatedMove, gameMode, gameState, areaSpellPending, mpState.serverState]);
 
   /** Click on a player mesh — select own character or pick enemy target. */
   const handlePlayerMeshClick = useCallback((player: GamePlayer) => {
     if (!humanPlayer || aiTurnActive || animBusy) return;
+    playSoundSelect();
     if (player.id === humanPlayer.id) {
       setSelectedPlayerId((prev) => (prev === humanPlayer.id ? null : humanPlayer.id));
       setActionTarget(null);
@@ -623,6 +699,11 @@ export default function Game() {
     if (spellId) {
       const capturedTarget = actionTarget;
       setActionTarget(null);
+      /* Pick sound based on spell type */
+      const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
+      const spellInfo = catalog[spellId];
+      if (spellInfo?.type === 'debuff') playSoundDebuff();
+      else playSoundSpell();
 
       if (gameMode === 'online') {
         /* Animate cast then send to server */
@@ -660,6 +741,7 @@ export default function Game() {
         await new Promise((r) => setTimeout(r, 300));
         const updTarget = engineRef.current.state.players.find((p) => p.id === capturedTarget.id);
         if (updTarget && !updTarget.alive) {
+          playSoundDeath();
           setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'death' as AnimState } }));
         } else if (updTarget) {
           setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'hit' as AnimState } }));
@@ -685,11 +767,13 @@ export default function Game() {
 
   /** Reset the game and return to class select. */
   const handleRestart = useCallback(() => {
+    playSoundClick();
     if (gameMode === 'online') mpActions.disconnect();
     engineRef.current = null;
     setGameState(null);
     setSelectedPlayerId(null);
     setActionTarget(null);
+    setAreaSpellPending(null);
     setPlayerAnims({});
     setMpCombatLog([]);
     mpLogId.current = 0;
@@ -702,11 +786,13 @@ export default function Game() {
 
   /** Return to mode select and clean up. */
   const handleBackToMenu = useCallback(() => {
+    playSoundClick();
     if (gameMode === 'online') mpActions.disconnect();
     engineRef.current = null;
     setGameState(null);
     setSelectedPlayerId(null);
     setActionTarget(null);
+    setAreaSpellPending(null);
     setPlayerAnims({});
     setMpCombatLog([]);
     mpLogId.current = 0;
@@ -805,7 +891,7 @@ export default function Game() {
 
   /** Available attack options against the current target. */
   const attackOptions = useMemo(() => {
-    if (!humanPlayer || !actionTarget || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
+    if (!humanPlayer || !actionTarget || !isPlayerTurn || animBusy || selectedPlayerId !== humanPlayer.id) return [];
 
     let canHit = false;
     if (gameMode === 'online') {
@@ -851,19 +937,22 @@ export default function Game() {
       for (const spellId of availableSpellIds) {
         const spell = catalog[spellId];
         if (!spell) continue;
-        if (spell.target === 'enemy' && spell.type === 'damage') {
+        if (spell.target === 'enemy' && (spell.type === 'damage' || spell.type === 'debuff')) {
           const inRange = chebyshev(humanPlayer.position, actionTarget.position) <= (spell.range ?? 1);
           if (!inRange) continue;
+          const desc = spell.type === 'debuff'
+            ? `${spell.description} (${spell.mpCost} MP, range ${spell.range})`
+            : `${spell.description} (${spell.mpCost} MP, ${spell.damage ?? '?'} dmg, range ${spell.range})`;
           options.push({
             label: `🔮 ${spell.name}`, skill: 'magic', bonus: getMagicAttack(humanPlayer),
-            description: `${spell.description} (${spell.mpCost} MP, ${spell.damage ?? '?'} dmg, range ${spell.range})`,
+            description: desc,
             spellId,
           });
         }
       }
     }
     return options;
-  }, [humanPlayer, actionTarget, isPlayerTurn, selectedPlayerId, gameState, gameMode, mpState.serverState]);
+  }, [humanPlayer, actionTarget, isPlayerTurn, animBusy, selectedPlayerId, gameState, gameMode, mpState.serverState]);
 
   /** Self-cast spells (heal, buff, teleport) — works in both local and online mode. */
   const selfSpells = useMemo(() => {
@@ -892,6 +981,17 @@ export default function Game() {
 
   const handleSelfSpell = useCallback((spellId: string) => {
     if (!humanPlayer) return;
+    /* Teleport needs a target cell — redirect to area targeting mode */
+    if (spellId === 'teleport' || spellId === 'mage_teleport') {
+      setAreaSpellPending((prev) => (prev === spellId ? null : spellId));
+      return;
+    }
+    /* Pick sound based on spell type */
+    const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
+    const spellInfo = catalog[spellId];
+    if (spellInfo?.type === 'heal') playSoundHeal();
+    else if (spellInfo?.type === 'buff') playSoundBuff();
+    else playSoundBuff();
     if (gameMode === 'online') {
       mpActions.sendAction({ type: 'castSpell', spellId, targetId: humanPlayer.id });
       return;
@@ -900,6 +1000,106 @@ export default function Game() {
     engineRef.current.castSpell(humanPlayer.id, spellId);
     setGameState(engineRef.current.getSnapshot());
   }, [humanPlayer, gameMode, mpActions]);
+
+  /** Area-targeting spells (fireball, chain_lightning, fork_bomb) — shown in sidebar. */
+  const areaSpells = useMemo(() => {
+    if (!humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
+    const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
+    if (gameMode === 'online') {
+      if (!humanPlayer.spells || humanPlayer.spells.length === 0) return [];
+      const cooldowns = (humanPlayer as any).cooldowns ?? {};
+      const mp = humanPlayer.magicPoints ?? 0;
+      return humanPlayer.spells
+        .map((sid: string) => catalog[sid])
+        .filter((s: any): s is NonNullable<typeof s> => {
+          if (!s) return false;
+          if (s.target !== 'area') return false;
+          if ((cooldowns[s.id] ?? 0) > 0) return false;
+          if (mp < (s.mpCost ?? 0)) return false;
+          return true;
+        });
+    }
+    if (!engineRef.current) return [];
+    return engineRef.current.getAvailableSpells(humanPlayer.id)
+      .map((sid) => catalog[sid])
+      .filter((s: any) => s && s.target === 'area');
+  }, [humanPlayer, isPlayerTurn, selectedPlayerId, gameState, gameMode, mpState.serverState]);
+
+  /** Cells within range of the pending area spell (shown as targeting overlay). */
+  const areaTargetCells = useMemo(() => {
+    if (!areaSpellPending || !humanPlayer) return [];
+    const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
+    const spell = catalog[areaSpellPending];
+    if (!spell) return [];
+    const range = spell.range ?? 6;
+    /* For teleport, exclude occupied cells */
+    const isTeleport = areaSpellPending === 'teleport' || areaSpellPending === 'mage_teleport';
+    const occupied = isTeleport && gameState
+      ? new Set(gameState.players.filter((p) => p.alive).map((p) => `${p.position.x},${p.position.y}`))
+      : null;
+    const cells: Position[] = [];
+    for (let x = 0; x < GRID_SIZE; x++) {
+      for (let y = 0; y < GRID_SIZE; y++) {
+        if (chebyshev(humanPlayer.position, { x, y }) <= range) {
+          if (occupied && occupied.has(`${x},${y}`)) continue;
+          cells.push({ x, y });
+        }
+      }
+    }
+    return cells;
+  }, [areaSpellPending, humanPlayer, gameMode, mpState.serverState, gameState]);
+
+  /** Handle clicking an area spell button — activate targeting mode. */
+  const handleAreaSpellSelect = useCallback((spellId: string) => {
+    setAreaSpellPending((prev) => (prev === spellId ? null : spellId));
+    setActionTarget(null);
+  }, []);
+
+  /** Cast the pending area spell at a target position. */
+  const handleAreaSpellCast = useCallback(async (targetPos: Position) => {
+    if (!humanPlayer || !areaSpellPending) return;
+    const spellId = areaSpellPending;
+    setAreaSpellPending(null);
+    playSoundArea();
+
+    if (gameMode === 'online') {
+      setAnimBusy(true);
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_ranged' as AnimState },
+      }));
+      await mpActions.sendAction({ type: 'castSpell', spellId, areaCenter: targetPos });
+      await new Promise((r) => setTimeout(r, 600));
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
+      }));
+      setAnimBusy(false);
+    } else if (engineRef.current) {
+      setAnimBusy(true);
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_ranged' as AnimState },
+      }));
+      engineRef.current.castSpell(humanPlayer.id, spellId, undefined, targetPos);
+      setGameState(engineRef.current.getSnapshot());
+      await new Promise((r) => setTimeout(r, 600));
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
+      }));
+      setGameState(engineRef.current.getSnapshot());
+      setAnimBusy(false);
+    }
+  }, [humanPlayer, areaSpellPending, gameMode, mpActions, setPlayerAnims, setAnimBusy]);
+
+  /* Keep the ref in sync so handleCellClick can call it without a forward reference */
+  areaSpellCastRef.current = handleAreaSpellCast;
+
+  /** Play initiative sound when entering initiative phase. */
+  useEffect(() => {
+    if (phase === 'initiative') playSoundInitiative();
+  }, [phase]);
 
   /* ══════════════════════════════════════════
    * RENDER
@@ -1029,9 +1229,10 @@ export default function Game() {
   /* ── Derived scene data ── */
   const players       = gameState?.players ?? [];
   /* Visible = alive + still playing death animation.
-   * Players who left the game (leftGame flag) are excluded immediately. */
+   * Players who left the game (leftGame flag) are excluded UNLESS they
+   * are currently in the dyingIds set (playing their death animation). */
   const visiblePlayers = players.filter((p) =>
-    !(p as any).leftGame && (p.alive || dyingIds.has(p.id)),
+    dyingIds.has(p.id) || (!(p as any).leftGame && p.alive),
   );
   const selectedCell  = selectedPlayerId === humanPlayer?.id ? humanPlayer?.position ?? null : null;
   const showInitiative = phase === 'initiative' || initiativeFading;
@@ -1070,21 +1271,26 @@ export default function Game() {
           maxHeight: 'calc(100vh - 120px)', overflowY: 'auto',
           scrollbarWidth: 'thin', scrollbarColor: `${THEME.panelBorder} transparent`,
         }}>
-          <Collapsible title="Player Stats" defaultOpen>
-            <PanelPlayer player={humanPlayer} />
-          </Collapsible>
+          {/* Hide player-specific panels for spectators (no humanPlayer) */}
+          {!isSpectator && humanPlayer && (
+            <>
+              <Collapsible title="Player Stats" defaultOpen>
+                <PanelPlayer player={humanPlayer} />
+              </Collapsible>
 
-          {humanPlayer && (
-            <Collapsible title="Weapons" defaultOpen>
-              <WeaponsPanel
-                player={humanPlayer}
-                isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
-                onChangeWeapon={handleChangeWeapon}
-              />
-            </Collapsible>
+              <Collapsible title="Weapons" defaultOpen>
+                <WeaponsPanel
+                  player={humanPlayer}
+                  isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
+                  onChangeWeapon={handleChangeWeapon}
+                />
+              </Collapsible>
+            </>
           )}
 
-          {selfSpells.length > 0 && (
+          {!isSpectator && (
+          <>
+          <div style={{ display: selfSpells.length > 0 ? 'block' : 'none' }}>
             <Collapsible title="Spells" defaultOpen>
               <div style={{ padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
                 {selfSpells.map((s) => (
@@ -1107,6 +1313,40 @@ export default function Game() {
                 ))}
               </div>
             </Collapsible>
+          </div>
+
+          <div style={{ display: areaSpells.length > 0 ? 'block' : 'none' }}>
+            <Collapsible title="Area Spells" defaultOpen>
+              <div style={{ padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                {areaSpellPending && (
+                  <div style={{ fontSize: 9, color: '#d4a0ff', padding: '2px 4px', textAlign: 'center', opacity: 0.8 }}>
+                    Click a purple cell to cast
+                  </div>
+                )}
+                {areaSpells.map((s) => (
+                  <button
+                    key={s.id}
+                    onClick={() => handleAreaSpellSelect(s.id)}
+                    title={`${s.description} (${s.mpCost} MP, range ${s.range})`}
+                    style={{
+                      padding: '5px 8px',
+                      background: areaSpellPending === s.id ? 'rgba(153,51,255,0.45)' : 'rgba(153,51,255,0.2)',
+                      border: `1px solid ${areaSpellPending === s.id ? 'rgba(153,51,255,0.8)' : 'rgba(153,51,255,0.4)'}`,
+                      borderRadius: 6,
+                      color: '#d4a0ff', fontSize: 11, cursor: 'pointer', textAlign: 'left',
+                      display: 'flex', justifyContent: 'space-between', transition: 'background 0.15s',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = areaSpellPending === s.id ? 'rgba(153,51,255,0.55)' : 'rgba(153,51,255,0.35)')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = areaSpellPending === s.id ? 'rgba(153,51,255,0.45)' : 'rgba(153,51,255,0.2)')}
+                  >
+                    <span>💥 {s.name}</span>
+                    <span style={{ fontSize: 9, opacity: 0.7 }}>{s.mpCost} MP</span>
+                  </button>
+                ))}
+              </div>
+            </Collapsible>
+          </div>
+          </>
           )}
 
           <Collapsible title="Turn Order" defaultOpen>
@@ -1119,7 +1359,16 @@ export default function Game() {
 
       {/* 3-D Canvas */}
       <CanvasErrorBoundary>
-        <Canvas camera={{ position: cameraPos, fov: FOV }} shadows style={{ background: '#0d0a06', flex: 1 }}>
+        <Canvas
+          camera={{ position: cameraPos, fov: FOV }}
+          shadows
+          style={{ background: '#0d0a06', flex: 1 }}
+          onCreated={({ gl }) => {
+            /* Suppress noisy "Context Lost" errors from Three.js on unmount / tab switch */
+            const canvas = gl.domElement;
+            canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); });
+          }}
+        >
           <ambientLight intensity={0.4} />
           <directionalLight
             position={[10, 25, 10]} intensity={1.2} castShadow
@@ -1135,6 +1384,7 @@ export default function Game() {
           <Board
             gridSize={GRID_SIZE} cellSize={CELL_SIZE}
             selectedCell={selectedCell} moveCells={moveCells} attackCells={attackCells}
+            areaTargetCells={areaTargetCells}
             onCellClick={handleCellClick}
           />
 
@@ -1201,7 +1451,7 @@ export default function Game() {
       {/* Abandon button */}
       {!showInitiative && (
         <button
-          onClick={handleBackToMenu}
+          onClick={() => { playSoundClick(); handleBackToMenu(); }}
           title="Abandon battle"
           style={{
             position: 'absolute', top: 12, left: 12, zIndex: 30,
@@ -1268,7 +1518,7 @@ export default function Game() {
 
       {/* Camera recenter */}
       <button
-        onClick={handleRecenterCamera} title="Recenter camera"
+        onClick={() => { playSoundClick(); handleRecenterCamera(); }} title="Recenter camera"
         style={{
           position: 'absolute', bottom: 14, right: 14, zIndex: 30,
           width: 40, height: 40, borderRadius: '50%',

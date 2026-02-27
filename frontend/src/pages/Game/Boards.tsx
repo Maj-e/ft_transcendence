@@ -23,6 +23,8 @@ export interface BoardProps {
   moveCells?: Position[];
   /** Cells the current player can attack. */
   attackCells?: Position[];
+  /** Cells valid for area spell targeting (shown in purple). */
+  areaTargetCells?: Position[];
   /** Callback when any cell is clicked. */
   onCellClick?: (cell: Position) => void;
 }
@@ -74,6 +76,7 @@ export function Board({
   selectedCell = null,
   moveCells = [],
   attackCells = [],
+  areaTargetCells = [],
   onCellClick,
 }: BoardProps) {
   const [hovered, setHovered] = useState<string | null>(null);
@@ -81,6 +84,7 @@ export function Board({
   /* Pre-compute sets for O(1) lookup. */
   const moveSet = useMemo(() => setFromPositions(moveCells), [moveCells]);
   const attackSet = useMemo(() => setFromPositions(attackCells), [attackCells]);
+  const areaSet = useMemo(() => setFromPositions(areaTargetCells), [areaTargetCells]);
 
   const offset = (gridSize * cellSize) / 2 - cellSize / 2;
 
@@ -101,6 +105,7 @@ export function Board({
         const isSelected = selectedCell?.x === x && selectedCell?.y === y;
         const isMove = moveSet.has(key);
         const isAttack = attackSet.has(key);
+        const isArea = areaSet.has(key);
 
         /* Natural stone tile — random palette pick per cell (deterministic). */
         const h = cellHash(x, y);
@@ -116,6 +121,10 @@ export function Board({
           color = THEME.selectedHighlight;
           emissive = THEME.selectedHighlight;
           emissiveIntensity = 0.6;
+        } else if (isArea) {
+          emissive = '#9933ff';
+          emissiveIntensity = 0.5;
+          opacity = 0.92;
         } else if (isAttack) {
           emissive = '#cc3333';
           emissiveIntensity = 0.5;
@@ -147,7 +156,7 @@ export function Board({
       }
     }
     return result;
-  }, [gridSize, cellSize, cellHeight, offset, selectedCell, moveSet, attackSet, hovered, handleClick]);
+  }, [gridSize, cellSize, cellHeight, offset, selectedCell, moveSet, attackSet, areaSet, hovered, handleClick]);
 
   return <group>{cells}</group>;
 }

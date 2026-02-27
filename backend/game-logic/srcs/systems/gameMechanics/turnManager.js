@@ -3,6 +3,7 @@ import BaseClass from '../characterClasses/BaseClass.js'
 import { attackPlayer } from './combat.js'
 import { castSpell } from './castSpell.js';
 import { getSpell } from './spellSystem.js';
+import { tickBuffs } from './tickBuffs.js';
 
 /*
 
@@ -245,6 +246,9 @@ class   TurnManager {
         console.log(`player ${this.activePlayer} team: ${this.activePlayer.teamId}`);
         this._addLog(`${this.activePlayer.name} ends their turn`, 'turnEnd');
         
+        // Tick down buffs for the player whose turn just ended
+        tickBuffs(this.activePlayer);
+
         this.activePlayer.hasMoved = false; //  movement flag reset
         this.activePlayer.hasCommitted = false; //  action flag reset
         this.activePlayer.moveCount = 0; //  movement count reset
@@ -262,19 +266,20 @@ class   TurnManager {
                 this.currentIndex = 0;
                 this.turnNumber++;
 
-        // Cooldown manager
-            for (const player of this.players) {
-                for (const id in player.cooldowns) {
-                    if (player.cooldowns[id] > 0) {
-                        player.cooldowns[id]--;
+                // Cooldown manager — tick down at end of each full round
+                for (const player of this.players) {
+                    for (const id in player.cooldowns) {
+                        if (player.cooldowns[id] > 0) {
+                            player.cooldowns[id]--;
+                        }
                     }
                 }
             }
-            // Initiative order stays fixed for the entire game (set at startGame)
-            this.activePlayer.isPlayerTurn = true;
-            }   
             attempts++;
         } while (this.activePlayer.isDead && attempts < maxAttempts);
+
+        // Set the new active player's turn flag
+        this.activePlayer.isPlayerTurn = true;
         
         if (this.gameOver) {
             return { victory: true, message: 'Game already ended' };
@@ -319,12 +324,13 @@ class   TurnManager {
                 dex: this.activePlayer.dex,
                 int: this.activePlayer.int,
                 con: this.activePlayer.con,
-                teamId: this.teamId,
+                teamId: this.activePlayer.teamId,
             } : null,
             players: this.players.map(p => ({
                 id: p.id,
                 name: p.name,
                 className: p.className,
+                classType: p.className,
                 position: p.position,
                 maxHP: p.maxHP,
                 currentHP: p.currentHP,
@@ -332,6 +338,7 @@ class   TurnManager {
                 weapon: p.weapon,
                 inventory: p.inventory,
                 isDead: p.isDead,
+                alive: !p.isDead,
                 hasMoved: p.hasMoved || false,
                 hasCommitted: p.hasCommitted || false,
                 moveCount: p.moveCount || 0,
@@ -339,7 +346,19 @@ class   TurnManager {
                 dex: p.dex,
                 int: p.int,
                 con: p.con,
+                melee: p.melee || 0,
+                ranged: p.ranged || 0,
+                magic: p.magic || 0,
+                armorClass: p.armorClass || 10,
+                actionPoints: p.actionPoints ?? 1,
+                magicPoints: p.currentMagicPoints ?? 0,
+                maxMagicPoints: p.maxMagicPoints ?? 0,
+                spells: p.spells || [],
+                cooldowns: p.cooldowns || {},
+                talents: p.talents || [],
+                buffs: p.buffs || [],
                 teamId: p.teamId,
+                leftGame: p.leftGame || false,
             })),
             actionLog: this.actionLog,
         };
@@ -353,10 +372,6 @@ class   TurnManager {
         const currentPlayer = this.activePlayer;
         if (currentPlayer.hasCommitted) {
             return { success: false, message: 'Main action already used this turn' };
-        }
-        // If player already moved twice, they've used both actions
-        if ((currentPlayer.moveCount || 0) >= 2) {
-            return { success: false, message: 'No actions remaining (moved twice)' };
         }
         // If player already moved twice, they've used both actions
         if ((currentPlayer.moveCount || 0) >= 2) {
@@ -407,7 +422,36 @@ class   TurnManager {
 
     // Spell casting handler
     _handleSpellCast(caster, action) {
-        return castSpell(caster, this.players, action);
+        const result = castSpell(caster, this.players, action);
+        if (result.success) {
+            const spellData = getSpell(action.spellId);
+            const spellName = spellData?.name ?? action.spellId;
+            if (result.targets && result.targets.length > 0) {
+                for (const t of result.targets) {
+                    const parts = [];
+                    if (t.effects?.damage) parts.push(`${t.effects.damage} damage`);
+                    if (t.effects?.aoeDamage) parts.push(`${t.effects.aoeDamage} AoE damage`);
+                    if (t.effects?.chainDamage) parts.push(`${t.effects.chainDamage} chain damage`);
+                    if (t.effects?.heal) parts.push(`heals ${t.effects.heal} HP`);
+                    if (t.effects?.buff) parts.push('buff applied');
+                    if (t.effects?.debuff) parts.push('debuff applied');
+                    const effectStr = parts.length > 0 ? ` → ${parts.join(', ')}` : '';
+                    this._addLog(
+                        `${caster.name} casts ${spellName} on ${t.target}${effectStr}`,
+                        'spell',
+                        { casterId: caster.id, targetId: t.targetId, spellId: action.spellId }
+                    );
+                    // Check if target was killed
+                    const targetPlayer = this.players.find(p => p.id === t.targetId);
+                    if (targetPlayer && targetPlayer.isDead) {
+                        this._addLog(`💀 ${t.target} has been slain!`, 'kill', { casterId: caster.id, targetId: t.targetId });
+                    }
+                }
+            } else {
+                this._addLog(`${caster.name} casts ${spellName} but misses all targets`, 'spell', { casterId: caster.id, spellId: action.spellId });
+            }
+        }
+        return result;
     }
 
     _activateTalent(activeCharacter, action) {
