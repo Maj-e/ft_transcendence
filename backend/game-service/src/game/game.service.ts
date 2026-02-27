@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { TurnManager, CharacterFactory } from '@game/logic';
+import { TurnManager, CharacterFactory, getSpell } from '@game/logic';
 import { map } from '@game/logic';
 import { GameInstance } from './game.instance';
 
@@ -135,8 +135,13 @@ export class GameService {
       }
     }
 
-    /* If nobody remains, reset the room entirely */
+    /* If nobody remains (players + spectators), reset the room entirely */
     if (this.turnManager.players.length === 0) {
+      if (this.spectators.length === 0) {
+        this.resetRoom();
+        return { success: true, message: 'Room reset (no participants left)', gameState: null };
+      }
+      /* Players are gone but spectators remain — still reset to allow new games */
       this.resetRoom();
       return { success: true, message: 'Room reset (no players left)', gameState: null };
     }
@@ -150,6 +155,26 @@ export class GameService {
     return { success: true, gameMode: this.gameMode };
   }
 
+  /** Update a player's class BEFORE the game starts (e.g. after room reservation). */
+  updatePlayerClass(playerId: number, classType: string) {
+    if (this.started) {
+      return { success: false, message: 'Cannot change class after game started' };
+    }
+    const idx = this.turnManager.players.findIndex((p: any) => p.id === playerId);
+    if (idx === -1) return { success: false, message: 'Player not found' };
+
+    const oldPlayer = this.turnManager.players[idx];
+    const newPlayer = CharacterFactory.create(classType, oldPlayer.name);
+    newPlayer.id = playerId;
+    newPlayer.position = oldPlayer.position;
+    if (oldPlayer.teamId) newPlayer.teamId = oldPlayer.teamId;
+
+    this.turnManager.players[idx] = newPlayer;
+    this.playerClasses[playerId] = classType;
+
+    return { success: true, gameState: this.getState() };
+  }
+
   /** Mark a player as dead (abandoned) and skip their turn if active */
   abandonPlayer(playerId: number) {
     /* If the game hasn't started yet, use leaveGame instead (clean removal) */
@@ -161,6 +186,7 @@ export class GameService {
     if (!player) return { success: false, message: 'Player not found' };
     player.currentHP = 0;
     player.isDead = true;
+    player.leftGame = true; // Frontend uses this to remove the mesh entirely
     // If it was this player's turn, advance to next
     if (this.turnManager.activePlayer?.id === playerId) {
       this.turnManager.nextTurn();
@@ -187,6 +213,12 @@ export class GameService {
         this.gameOverAt = Date.now();
         setTimeout(() => this.resetRoom(), 3_000);
       }
+    }
+
+    /* If all players abandoned and no spectators remain, reset immediately */
+    if (this.turnManager.players.every((p: any) => p.isDead) && this.spectators.length === 0) {
+      this.resetRoom();
+      return { success: true, gameState: null };
     }
 
     return { success: true, gameState: this.getState() };
@@ -229,16 +261,56 @@ export class GameService {
           ranged: actual?.ranged ?? 0,
           magic: actual?.magic ?? 0,
           actionPoints: actual?.actionPoints ?? 1,
-          magicPoints: actual?.magicPoints ?? 0,
+          magicPoints: actual?.currentMagicPoints ?? actual?.magicPoints ?? 0,
           maxMagicPoints: actual?.maxMagicPoints ?? 0,
           spells: actual?.spells ?? [],
           talents: actual?.talents ?? [],
           buffs: actual?.buffs ?? [],
           cooldowns: actual?.cooldowns ?? {},
           teamId: actual?.teamId ?? null,
+          leftGame: actual?.leftGame ?? false,
         };
       }),
+      /* Spell catalog — keyed by spellId → display info.
+       * The frontend uses this instead of its own SPELLS constant. */
+      spellCatalog: this._buildSpellCatalog(),
     };
+  }
+
+  /** Build a map of spellId → display data for all spells used in this game. */
+  private _buildSpellCatalog(): Record<string, any> {
+    const catalog: Record<string, any> = {};
+    for (const player of this.turnManager.players) {
+      for (const sid of (player as any).spells ?? []) {
+        if (catalog[sid]) continue;
+        try {
+          const raw = getSpell(sid);
+          if (!raw) continue;
+          // Normalise backend-format to what the frontend expects
+          const eff = raw.effects ?? {};
+          const dmg = eff.damage?.amount ?? eff.aoeDamage?.amount ?? eff.chainDamage?.amount ?? 0;
+          const healing = eff.heal ?? 0;
+          const isEnemy = raw.target === 'enemy';
+          const isArea = raw.target === 'area';
+          const isSelf = raw.target === 'self' || raw.target === 'ally';
+          catalog[sid] = {
+            id: sid,
+            name: raw.name,
+            description: raw.description,
+            type: dmg > 0 ? 'damage' : healing > 0 ? 'heal' : eff.buff ? 'buff' : eff.debuff ? 'debuff' : 'utility',
+            target: isSelf ? 'self' : isEnemy ? 'enemy' : isArea ? 'area' : raw.target,
+            range: raw.range ?? (isEnemy || isArea ? 6 : 0),
+            damage: dmg,
+            healing,
+            apCost: 1,
+            mpCost: raw.costMP ?? 0,
+            cooldown: raw.cooldown ?? 0,
+            aoeRadius: eff.aoeDamage?.radius ?? eff.chainDamage?.targets ?? undefined,
+          };
+        } catch { /* spell not in registry */ }
+      }
+    }
+    return catalog;
   }
 
   performAction(playerId: number, action: any) {
@@ -254,6 +326,12 @@ export class GameService {
       this.gameOverAt = Date.now();
       setTimeout(() => this.resetRoom(), 20_000); // 20s grace period
     }
+
+    /* Always include the latest game state so the frontend updates immediately */
+    if (result && result.success && !result.gameState) {
+      result.gameState = this.getState();
+    }
+
     return result;
   }
 
@@ -294,6 +372,14 @@ export class GameService {
   /** Remove a spectator */
   leaveSpectator(spectatorId: number) {
     this.spectators = this.spectators.filter((s) => s.id !== spectatorId);
+
+    /* If nobody remains (no players, no spectators), reset the room immediately */
+    const alivePlayers = this.turnManager.players.filter((p: any) => !p.isDead);
+    if (this.spectators.length === 0 && alivePlayers.length === 0) {
+      this.resetRoom();
+      return { success: true, message: 'Room reset (no participants left)' };
+    }
+
     return { success: true };
   }
 

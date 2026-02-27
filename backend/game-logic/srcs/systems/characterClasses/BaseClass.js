@@ -155,7 +155,7 @@ export default class BaseClass {
 	addBuff(buffId, duration) {
 		this.buffs.push({
 			id: buffId,
-			remaing: duration
+			remaining: duration
 		});
 	}
 

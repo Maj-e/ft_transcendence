@@ -84,6 +84,11 @@ export class GameController {
     return this.game.setGameMode(body.gameMode);
   }
 
+  @Post('updateClass')
+  updateClass(@Body() body: { playerId: number; classType: string }) {
+    return this.game.updatePlayerClass(body.playerId, body.classType);
+  }
+
   @Post('spectate')
   spectate(@Body() body: { name: string; classType: string }) {
     return this.game.joinSpectator(body.name, body.classType);
