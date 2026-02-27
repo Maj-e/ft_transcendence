@@ -1,8 +1,9 @@
 
-import "./Landing.css";
+// import "./Landing.css";
 import { useNavigate } from "react-router-dom";
 import LoginButton from "../../components/LoginButton/LoginButton";
 import { motion, useScroll, useTransform } from "framer-motion";
+import LandingCircles from "./LandingCircles";
 
 
 export default function Landing() {
@@ -12,44 +13,19 @@ export default function Landing() {
 
   return (
     <>
-      <motion.div className="landing-container" style={{ filter }}>
-        {/* Animated circles background */}
-        <div className="circles-container">
-          {/* Center dot */}
-          <div className="center-dot"></div>
-          {/* Circle 1 - Outermost */}
-          <div className="circle circle-1">
-            <div className="orbit-dot"></div>
-          </div>
-          {/* Circle 2 - with 2 dots at random positions */}
-          <div className="circle circle-2">
-            <div className="orbit-dot"></div>
-            <div className="orbit-dot dot-opposite"></div>
-          </div>
-          {/* Circle 3 */}
-          <div className="circle circle-3">
-            <div className="orbit-dot"></div>
-          </div>
-          {/* Circle 4 - with 3 dots at random positions */}
-          <div className="circle circle-4">
-            <div className="orbit-dot"></div>
-            <div className="orbit-dot dot-120"></div>
-            <div className="orbit-dot dot-240"></div>
-          </div>
-          {/* Circle 5 */}
-          <div className="circle circle-5">
-            <div className="orbit-dot"></div>
-          </div>
-          {/* Circle 6 - Innermost */}
-          <div className="circle circle-6">
-            <div className="orbit-dot"></div>
-          </div>
-        </div>
-
-        <div className="landing-content">
-          <h1>42RPG</h1>
-          <p className="subtitle">ft_transcendence</p>
-          <div className="action-buttons">
+      {/* Animated circles in fixed background */}
+      <div className="fixed inset-0 z-0 pointer-events-none bg-black">
+        <LandingCircles />
+      </div>
+      {/* Main centered content, scrolls normally */}
+      <motion.div
+        className="min-h-screen flex flex-col items-center justify-center text-white font-mono overflow-x-hidden relative z-10"
+        style={{ filter }}
+      >
+        <div className="max-w-4xl mx-auto px-4 text-center w-full">
+          <h1 className="text-5xl mb-4 tracking-widest drop-shadow-[0_0_10px_white]">42RPG</h1>
+          <p className="text-xl mb-12 opacity-80">ft_transcendence</p>
+          <div className="relative z-10">
             <LoginButton />
             <button
               className="btn-enter"
@@ -65,7 +41,6 @@ export default function Landing() {
             </button>
           </div>
         </div>
-
         {/* Dev mode button */}
         <button
           onClick={() => navigate("/home")}
@@ -85,26 +60,22 @@ export default function Landing() {
           dev mode
         </button>
       </motion.div>
-
-      <div className="landing-more">
-        <div className="landing-more-inner">
-          <h2 className="credit-title">Project by</h2>
-
-          <div className="students-grid" role="list">
-            <div className="student" role="listitem">Jmondon</div>
-            <div className="student" role="listitem">Chanin</div>
-            <div className="student" role="listitem">Mjeannin</div>
-            <div className="student" role="listitem">Hgamiz-G</div>
+      {/* Credits block, scrolls normally */}
+      <div className="relative z-20 bg-black text-white py-24 w-full text-center overflow-x-hidden min-h-screen flex flex-col justify-center">
+        <div className="max-w-4xl mx-auto px-4">
+          <h2 className="text-lg mb-2 opacity-95 text-center">Project by</h2>
+          <div className="grid grid-cols-2 gap-x-40 gap-y-14 mt-8 justify-items-center items-center max-w-4xl mx-auto px-12 md:grid-cols-2 sm:grid-cols-1 sm:gap-x-8 sm:gap-y-8">
+            <div className="font-bold font-mono text-5xl tracking-wider uppercase leading-tight py-4 px-6 whitespace-nowrap">Jmondon</div>
+            <div className="font-bold font-mono text-5xl tracking-wider uppercase leading-tight py-4 px-6 whitespace-nowrap">Chanin</div>
+            <div className="font-bold font-mono text-5xl tracking-wider uppercase leading-tight py-4 px-6 whitespace-nowrap">Mjeannin</div>
+            <div className="font-bold font-mono text-5xl tracking-wider uppercase leading-tight py-4 px-6 whitespace-nowrap">Hgamiz-G</div>
           </div>
-
-          <p className="summary">
-            42RPG is a small multiplayer game built to fulfill the Transcendence project
-            objectives. It showcases core gameplay mechanics, matchmaking, and real-time
-            interactions implemented by the student team.
+          <p className="max-w-2xl mx-auto mt-8 text-lg leading-relaxed opacity-95 text-gray-300">
+            42RPG is a small multiplayer game built to fulfill the Transcendence project objectives. It showcases core gameplay mechanics, matchmaking, and real-time interactions implemented by the student team.
           </p>
-          <p className="small-note">If you're not from 42 you can</p>
+          <p className="mt-4 text-base opacity-80">If you're not from 42 you can</p>
           <button
-            className="btn-enter demo-button"
+            className="mt-4 inline-block cursor-pointer px-8 py-3 bg-yellow-500 hover:bg-yellow-600 text-black font-bold rounded transition text-lg"
             onClick={() => navigate("/game")}
             aria-label="Try the demo"
           >

@@ -48,3 +48,32 @@ export function getAuthHeaders(): HeadersInit {
   const token = getToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
+
+// Obtener datos del usuario actual
+export async function getCurrentUser() {
+  const token = getToken();
+  if (!token) return null;
+
+  const res = await fetch(buildUrl("/api/auth/me"), {
+    headers: getAuthHeaders(),
+  });
+
+  if (!res.ok) {
+    if (res.status === 401) {
+      removeToken(); // Invalid or expired token
+    }
+    return null;
+  }
+
+  const data = await res.json();
+  return data.authenticated ? data.user : null;
+}
+
+// Logout
+export async function logout(): Promise<void> {
+  await fetch(buildUrl("/api/auth/logout"), {
+    method: "POST",
+    headers: getAuthHeaders(),
+  });
+  removeToken();
+}

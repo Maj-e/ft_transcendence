@@ -1,11 +1,11 @@
 
 import React, { useEffect, useState } from "react";
-import "./HeroDetails.css";
 import { useParams } from "react-router-dom";
-import TotalStats from "./TotalStats";
-import HeroModelViewer from "./HeroModelViewer";
+import HeroStatsPanel from "./HeroStatsPanel";
+import HeroInventoryPanel from "./HeroInventoryPanel";
 
 import Navbar from "../../components/Navbar/Navbar";
+import FirefliesBackground from "../../FirefliesBackground";
 import { ItemSlot, ItemSlotRow, Item } from "./ItemSlot";
 
 export default function HeroDetails() {
@@ -16,7 +16,7 @@ export default function HeroDetails() {
   const [availableTab, setAvailableTab] = useState<string>('All');
 
   useEffect(() => {
-    fetch('example')
+    fetch('/src/pages/Heroes/heroes.json')
       .then(res => res.json())
       .then(data => setHero(data.find((h: any) => h.id === id)))
       .catch(() => setHero(null));
@@ -29,113 +29,20 @@ export default function HeroDetails() {
   if (!hero) return <div style={{ color: '#999', textAlign: 'center', marginTop: 32 }}>Hero not found.</div>;
 
   return (
-    <div>
-      <Navbar />
-
-      <div className="hero-details-main">
-        {/* Stats Section */}
-        <div className="hero-details-stats">
-          <div className="hero-visual-block">
-            <HeroModelViewer classType={hero.class} />
-          </div>
-          <div className="hero-total-stats-block">
-            <TotalStats stats={hero.stats} />
-          </div>
-          {/* Details panel under stats */}
-          <div style={{ margin: '32px 0 0 0', background: 'rgba(255,255,255,0.08)', borderRadius: 16, padding: 20, color: '#fff', minHeight: 80 }}>
-            {selectedItem ? (
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '1.2em', marginBottom: 6 }}>{selectedItem.name}</div>
-                <div style={{ color: '#c4a35a', marginBottom: 8 }}>{selectedItem.type}</div>
-                <div style={{ marginBottom: 10 }}>{selectedItem.description}</div>
-                {selectedItem.stats && Object.keys(selectedItem.stats).length > 0 && (
-                  <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                    {Object.entries(selectedItem.stats).map(([key, value]) => (
-                      <li key={key}><span style={{ fontWeight: 600 }}>{key}</span>: <span>{value}</span></li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ) : (
-              <div style={{ color: '#aaa', fontStyle: 'italic' }}>Click an item to see details</div>
-            )}
-          </div>
-        </div>
-
-        {/* Inventory Section */}
-        <div className="hero-details-items">
-          <h2 className="hero-details-title">{hero.name}</h2>
-          <div className="hero-details-class">{hero.class}</div>
-          <div className="hero-details-inventory-block">
-            <h3 className="hero-details-section">Equipped Items</h3>
-            <div className="hero-details-row-label">Equipment</div>
-            <ItemSlotRow
-              items={
-                hero.equipped && hero.equipped.equipment.length > 0
-                  ? hero.equipped.equipment
-                      .map((itemId: string) => items.find(i => i.id === itemId))
-                      .filter(Boolean)
-                  : []
-              }
-              onItemClick={setSelectedItem}
-            />
-            <div className="hero-details-row-label hero-details-row-label-abilities">Abilities</div>
-            <ItemSlotRow
-              items={
-                hero.equipped && hero.equipped.actions.length > 0
-                  ? hero.equipped.actions
-                      .map((itemId: string) => items.find(i => i.id === itemId))
-                      .filter(Boolean)
-                  : []
-              }
-              onItemClick={setSelectedItem}
-            />
-            <h3 className="hero-details-section hero-details-section-available">Available Items</h3>
-            {/* Tabs for filtering available items by type */}
-            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-              {['All', 'weapon', 'armor', 'shield', 'accessory', 'other'].map(tab => (
-                <div
-                  key={tab}
-                  onClick={() => setAvailableTab(tab)}
-                  style={{
-                    padding: '6px 18px',
-                    borderRadius: 8,
-                    background: availableTab === tab ? '#c4a35a' : 'rgba(255,255,255,0.08)',
-                    color: availableTab === tab ? '#222' : '#fff',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    border: 'none',
-                    outline: 'none',
-                    fontSize: 16,
-                    transition: 'background 0.2s, color 0.2s',
-                  }}
-                >
-                  {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                </div>
-              ))}
-            </div>
-            <ItemSlotRow
-              items={
-                hero.available && hero.available.length > 0
-                  ? hero.available
-                      .map((itemId: string) => items.find(i => i.id === itemId))
-                      .filter((item) => {
-                        if (!item) return false;
-                        if (availableTab === 'All') return true;
-                        if (availableTab === 'other') {
-                          return (
-                            item.type !== 'weapon' &&
-                            item.type !== 'armor' &&
-                            item.type !== 'shield' &&
-                            item.type !== 'accessory'
-                          );
-                        }
-                        return item.type === availableTab;
-                      })
-                  : []
-              }
-              onItemClick={setSelectedItem}
-            />
+    <div className="relative min-h-screen">
+      {/* Fireflies always in the background */}
+      <div className="fixed inset-0 z-9 pointer-events-none bg-black">
+        <FirefliesBackground />
+      </div>
+      {/* All content in a relative z-10 wrapper */}
+      <div className="relative z-2 min-h-screen">
+        <div className="mt-[50px]">
+          <Navbar />
+          <div className="mt-8 flex flex-col lg:flex-row justify-start items-start gap-8 lg:gap-[100px] rounded-[18px] pt-0 pr-4 lg:pr-12 pb-12 pl-4 lg:pl-12 w-full min-h-screen bg-opacity-95">
+            {/* Stats Section */}
+            <HeroStatsPanel hero={hero} selectedItem={selectedItem} setSelectedItem={setSelectedItem} />
+            {/* Inventory Section */}
+            <HeroInventoryPanel hero={hero} items={items} availableTab={availableTab} setAvailableTab={setAvailableTab} setSelectedItem={setSelectedItem} />
           </div>
         </div>
       </div>
