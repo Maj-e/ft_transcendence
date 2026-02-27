@@ -17,12 +17,13 @@ import HeroDetails from "./pages/Heroes/HeroDetails";
 import { audioManager } from "./lib/audioManager";
 import backgroundMusic from "./assets/audio/background.mp3";
 import gameMusic from "./assets/audio/game.mp3";
-import FirefliesBackground from "./FirefliesBackground";
 
+// Composant pour gérer la musique selon la route
 function MusicController() {
 	const location = useLocation();
 
 	useEffect(() => {
+		// Choisir la musique selon la page
 		if (location.pathname === "/game") {
 			audioManager.play(gameMusic);
 		} else {
@@ -33,6 +34,7 @@ function MusicController() {
 	return null;
 }
 
+// Bouton mute global avec slider de volume au hover
 function MuteButton() {
 	const [isMuted, setIsMuted] = useState(audioManager.getMuted());
 	const [volume, setVolume] = useState(audioManager.getVolume());
@@ -53,6 +55,7 @@ function MuteButton() {
 		}
 	};
 
+	// Icône minimaliste en SVG
 	const VolumeIcon = () => {
 		if (isMuted || volume === 0) {
 			return (
@@ -98,7 +101,7 @@ function MuteButton() {
 					display: "flex",
 					alignItems: "center",
 				}}
-				title={isMuted ? "Activate sound" : "Stop sound"}
+				title={isMuted ? "Activer le son" : "Couper le son"}
 			>
 				<VolumeIcon />
 			</button>
@@ -120,37 +123,17 @@ function MuteButton() {
 					accentColor: "white",
 				}}
 			/>
-		   </div>
-	   );
-	}
+		</div>
+	);
+}
 
-	function FirefliesWrapper() {
-		const location = useLocation();
-		const showFireflies = location.pathname !== "/";
-		return showFireflies ? <FirefliesBackground /> : null;
-	}
+export default function App() {
+	console.log("Rendering App component");
 
-	function App() {
-		return (
-			<Router>
-				<MusicController />
-				<MuteButton />
-				<FirefliesWrapper />
-				<Routes>
-					<Route path="/" element={<Landing />} />
-					<Route path="/home" element={<Home />} />
-					<Route path="/heroes" element={<Heroes />} />
-					<Route path="/heroes/:id" element={<HeroDetails />} />
-					<Route path="/auth/success" element={<AuthSuccess />} />
-					<Route path="/auth/error" element={<AuthError />} />
-					<Route path="/stats" element={<Stats />} />
-					<Route path="/monitor" element={<Monitor />} />
-					<Route path="/web" element={<Web />} />
-					<Route path="/game" element={<Game />} />
-				</Routes>
-			</Router>
-		);
-	}
+	return (
+		<Router>
+			<MusicController />
+			<MuteButton />
 
 			<Routes>
 				<Route path="/" element={<Landing />} />

@@ -1,0 +1,22 @@
+.item-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 13px;
+  text-align: center;
+  opacity: 1;
+}
+
+.item-slot:hover {
+    background-color: #e0e0e0;
+    cursor: pointer;
+}
+
+.item-slot.empty {
+  opacity: 0.3;
+}
+
+.item-slots-row {
+  flex-wrap: wrap;
+}
