@@ -11,7 +11,7 @@ interface HeroStatsPanelProps {
 
 export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem }: HeroStatsPanelProps) {
   return (
-    <div className="ml-20 h-screen fixed left-0 z-10 flex flex-col items-stretch justify-start min-w-[340px] max-w-[600px] w-[38%] p-6">
+    <div className="ml-20 h-screen fixed left-0 z-10 flex flex-col items-stretch justify-start min-w-[300px] max-w-[450px] w-[32%] p-6 max-h-[92vh]">
       <div className="bg-gray-800/90 rounded-2xl shadow-lg flex flex-col gap-8 p-8 w-full">
         <div className="hero-visual-block">
           <HeroModelViewer classType={hero.class} />

@@ -38,7 +38,7 @@ export default function HeroDetails() {
       <div className="relative z-2 min-h-screen">
         <div className="mt-[50px]">
           <Navbar />
-          <div className="mt-[100px] flex justify-start items-start gap-[200px] rounded-[18px] pt-0 pr-12 pb-12 pl-12 min-w-[600px] w-[98%] min-h-screen bg-opacity-95">
+          <div className="mt-8 flex flex-col lg:flex-row justify-start items-start gap-8 lg:gap-[100px] rounded-[18px] pt-0 pr-4 lg:pr-12 pb-12 pl-4 lg:pl-12 w-full min-h-screen bg-opacity-95">
             {/* Stats Section */}
             <HeroStatsPanel hero={hero} selectedItem={selectedItem} setSelectedItem={setSelectedItem} />
             {/* Inventory Section */}
