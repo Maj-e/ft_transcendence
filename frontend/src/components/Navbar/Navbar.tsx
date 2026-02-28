@@ -10,7 +10,8 @@ export default function Navbar() {
     { path: "/home", label: "Home", icon: "Home" },
     { path: "/game", label: "Game", icon: "Game" },
     { path: "/heroes", label: "Heroes", icon: "Heroes" },
-    { path: "/stats", label: "Stats", icon: "Stats" },
+    { path: "/profile", label: "Profile", icon: "Profile" },
+    // { path: "/stats", label: "Stats", icon: "Stats" },
     { path: "/monitor", label: "Monitor", icon: "Monitor" },
   ];
 

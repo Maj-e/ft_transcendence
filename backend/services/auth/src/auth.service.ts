@@ -1,9 +1,9 @@
-import { Injectable, UnauthorizedException, InternalServerErrorException } from "@nestjs/common";
+import { Injectable, Logger, UnauthorizedException, InternalServerErrorException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { authConfig } from "./config/auth.config";
 import type { FtApiUserResponse, FtTokenResponse } from "./interfaces/ft-user.interface";
 import type { JwtPayload } from "./interfaces/jwt-payload.interface";
-import { AuthErrorCode } from "../shared/types";
+import { AuthErrorCode, UserRole } from "../shared/types";
 
 // ─── Tipos locales (ya no dependen de shared/types para User) ──────────────
 
@@ -36,7 +36,8 @@ interface FtProfileData {
   cursusLevel: number;
   isStaff: boolean;
   coalition: string | null;
-  approvedProjects: Array<{ id: number; name: string; slug: string; finalMark: number | null }>;
+  coalitionColor: string | null;
+  approvedProjects: Array<{ id: number; name: string; slug: string; finalMark: number | null; markedAt: string | null }>;
   projectScores: Record<string, number>;
 }
 
@@ -53,6 +54,8 @@ export interface AuthenticatedUser {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(private readonly jwtService: JwtService) {}
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -79,48 +82,78 @@ export class AuthService {
       redirect_uri: authConfig.ft.redirectUri,
     });
 
-    const response = await fetch(authConfig.ft.tokenUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: body.toString(),
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
 
-    if (!response.ok) {
-      const error = await response.text();
-      console.error("[auth] Token exchange failed:", error);
-      throw new UnauthorizedException({
-        code: AuthErrorCode.TOKEN_EXCHANGE_FAILED,
-        message: "Failed to exchange authorization code for token",
+    try {
+      const response = await fetch(authConfig.ft.tokenUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString(),
+        signal: controller.signal,
       });
-    }
 
-    return response.json() as Promise<FtTokenResponse>;
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const error = await response.text();
+        this.logger.error(`Token exchange failed: ${error}`);
+        throw new UnauthorizedException({
+          code: AuthErrorCode.TOKEN_EXCHANGE_FAILED,
+          message: "Failed to exchange authorization code for token",
+        });
+      }
+
+      return response.json() as Promise<FtTokenResponse>;
+    } catch (error: any) {
+      clearTimeout(timeout);
+      if (error instanceof UnauthorizedException) throw error;
+      this.logger.error(`Token exchange error: ${error.message}`);
+      throw new InternalServerErrorException(
+        "42 API is unavailable for token exchange",
+      );
+    }
   }
 
   async fetchUserFromFt(accessToken: string): Promise<FtApiUserResponse> {
-    const response = await fetch(authConfig.ft.userInfoUrl, {
-      headers: { Authorization: `Bearer ${accessToken}` },
-    });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
 
-    if (!response.ok) {
-      const error = await response.text();
-      console.error("[auth] Failed to fetch user data:", error);
-      throw new InternalServerErrorException({
-        code: AuthErrorCode.USER_DATA_FETCH_FAILED,
-        message: "Failed to fetch user data from 42 API",
+    try {
+      const response = await fetch(authConfig.ft.userInfoUrl, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        signal: controller.signal,
       });
-    }
 
-    return response.json() as Promise<FtApiUserResponse>;
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const error = await response.text();
+        this.logger.error(`Failed to fetch user data: ${error}`);
+        throw new InternalServerErrorException({
+          code: AuthErrorCode.USER_DATA_FETCH_FAILED,
+          message: "Failed to fetch user data from 42 API",
+        });
+      }
+
+      return response.json() as Promise<FtApiUserResponse>;
+    } catch (error: any) {
+      clearTimeout(timeout);
+      if (error instanceof InternalServerErrorException) throw error;
+      this.logger.error(`42 API fetch error: ${error.message}`);
+      throw new InternalServerErrorException(
+        "42 API is unavailable for user data fetch",
+      );
+    }
   }
 
   /**
    * Obtiene la coalición del usuario desde /v2/users/:id/coalitions
    * (endpoint separado — no viene en /v2/me)
    */
-  async fetchUserCoalition(ftUserId: number, accessToken: string): Promise<string | null> {
+  async fetchUserCoalition(ftUserId: number, accessToken: string): Promise<{ name: string; color: string } | null> {
     const url = `https://api.intra.42.fr/v2/users/${ftUserId}/coalitions`;
-    console.log(`[auth] Fetching coalition from: ${url}`);
+    this.logger.log(`Fetching coalition from: ${url}`);
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 10000);
@@ -134,22 +167,22 @@ export class AuthService {
 
       if (!response.ok) {
         const errorBody = await response.text();
-        console.error(`[auth] Coalition fetch failed (${response.status}):`, errorBody);
+        this.logger.error(`Coalition fetch failed (${response.status}): ${errorBody}`);
         return null;
       }
 
       const data = await response.json() as Array<{ id: number; name: string; slug: string; color: string }>;
-      console.log(`[auth] Coalition raw response:`, JSON.stringify(data));
+      this.logger.debug(`Coalition raw response: ${JSON.stringify(data)}`);
 
       if (Array.isArray(data) && data.length > 0) {
-        console.log(`[auth] Coalition found: ${data[0].name}`);
-        return data[0].name;
+        this.logger.log(`Coalition found: ${data[0].name} (${data[0].color})`);
+        return { name: data[0].name, color: data[0].color };
       }
 
-      console.warn(`[auth] No coalitions returned for user ${ftUserId}`);
+      this.logger.warn(`No coalitions returned for user ${ftUserId}`);
       return null;
     } catch (error: any) {
-      console.error("[auth] Coalition fetch error:", error.name, error.message);
+      this.logger.error(`Coalition fetch error: ${error.name} ${error.message}`);
       return null;
     }
   }
@@ -179,6 +212,7 @@ export class AuthService {
         name: p.project.name,
         slug: p.project.slug,
         finalMark: p.final_mark,
+        markedAt: p.marked_at ?? null,
       }));
 
     // Mapa de scores por proyecto
@@ -205,6 +239,7 @@ export class AuthService {
         cursusLevel,
         isStaff: raw["staff?"],
         coalition: null, // se rellena después con fetchUserCoalition
+        coalitionColor: null, // se rellena después con fetchUserCoalition
         approvedProjects,
         projectScores,
       },
@@ -227,8 +262,9 @@ export class AuthService {
 
     // Enriquecer con coalición (endpoint separado de 42 API)
     if (ftAccessToken) {
-      accountPayload.profileData.coalition =
-        await this.fetchUserCoalition(ftRaw.id, ftAccessToken);
+      const coalitionData = await this.fetchUserCoalition(ftRaw.id, ftAccessToken);
+      accountPayload.profileData.coalition = coalitionData?.name ?? null;
+      accountPayload.profileData.coalitionColor = coalitionData?.color ?? null;
     }
 
     // ── Paso 1: Accounts Service ──
@@ -249,8 +285,8 @@ export class AuthService {
     // muestre el formulario de "Set Password".
     const registrationComplete = account.registrationComplete ?? false;
 
-    console.log(
-      `[auth] ${isNew ? "New" : "Returning"} user: ${account.login} (${account.id}) | Registration: ${registrationComplete ? "complete" : "PENDING"}`,
+    this.logger.log(
+      `${isNew ? "New" : "Returning"} user: ${account.login} (${account.id}) | Registration: ${registrationComplete ? "complete" : "PENDING"}`,
     );
 
     return {
@@ -324,7 +360,7 @@ export class AuthService {
       };
     } catch (error: any) {
       if (error?.status) throw error;
-      console.error("[auth] Login-local error:", error.message);
+      this.logger.error(`Login-local error: ${error.message}`);
       throw new InternalServerErrorException(
         "Accounts Service is unavailable",
       );
@@ -360,7 +396,7 @@ export class AuthService {
 
       if (!response.ok) {
         const errorBody = await response.text();
-        console.error(`[auth] Accounts Service error (${response.status}):`, errorBody);
+        this.logger.error(`Accounts Service error (${response.status}): ${errorBody}`);
         throw new InternalServerErrorException({
           code: AuthErrorCode.USER_DATA_FETCH_FAILED,
           message: "Failed to persist account via Accounts Service",
@@ -370,7 +406,7 @@ export class AuthService {
       return (await response.json()) as AccountResult;
     } catch (error: any) {
       if (error?.status) throw error;
-      console.error("[auth] Accounts Service unreachable:", error.message);
+      this.logger.error(`Accounts Service unreachable: ${error.message}`);
       throw new InternalServerErrorException({
         code: AuthErrorCode.USER_DATA_FETCH_FAILED,
         message: "Accounts Service is unavailable",
@@ -405,20 +441,19 @@ export class AuthService {
         const errorBody = await response.text();
         // No lanzar excepción crítica — el account ya se creó.
         // El character se puede crear después manualmente.
-        console.error(
-          `[auth] Player Service error (${response.status}):`,
-          errorBody,
+        this.logger.error(
+          `Player Service error (${response.status}): ${errorBody}`,
         );
         return;
       }
 
       const character = await response.json();
-      console.log(
-        `[auth] Character created: ${character.name} (${character.className}) for user ${payload.userId}`,
+      this.logger.log(
+        `Character created: ${character.name} (${character.className}) for user ${payload.userId}`,
       );
     } catch (error: any) {
       // Player Service no disponible — no es fatal, se puede reintentar.
-      console.error("[auth] Player Service unreachable:", error.message);
+      this.logger.error(`Player Service unreachable: ${error.message}`);
     }
   }
 
@@ -430,27 +465,68 @@ export class AuthService {
     const payload: JwtPayload = {
       sub: user.accountId,
       login: user.login,
-      role: user.isStaff ? "ADMIN" : "PLAYER",
+      role: user.isStaff ? UserRole.ADMIN : UserRole.PLAYER,
       registrationComplete: user.registrationComplete,
     };
     return this.jwtService.sign(payload);
   }
 
-  verifyJwt(token: string): JwtPayload {
+  /**
+   * W2: Genera un refresh token de larga duración.
+   * Contiene solo sub + tipo — no datos del perfil.
+   */
+  generateRefreshJwt(user: AuthenticatedUser): string {
+    return this.jwtService.sign(
+      { sub: user.accountId, type: "refresh" },
+      { expiresIn: authConfig.jwt.refreshExpiresIn },
+    );
+  }
+
+  /**
+   * Verifica un refresh token. Lanza si es inválido/expirado o no es un refresh.
+   */
+  verifyRefreshJwt(token: string): { sub: string } {
     try {
-      return this.jwtService.verify<JwtPayload>(token);
-    } catch (error) {
+      const payload = this.jwtService.verify<{ sub: string; type?: string }>(token);
+      if (payload.type !== "refresh") {
+        throw new Error("Not a refresh token");
+      }
+      return payload;
+    } catch {
       throw new UnauthorizedException({
         code: AuthErrorCode.INVALID_TOKEN,
-        message: "Invalid or expired token",
+        message: "Invalid or expired refresh token",
       });
     }
   }
 
-  extractTokenFromHeader(authHeader: string | undefined): string | null {
-    if (!authHeader) return null;
-    const [type, token] = authHeader.split(" ");
-    return type === "Bearer" ? token : null;
+  /**
+   * Fetches a user account by ID from the Accounts Service.
+   * Used during refresh to get fresh user data.
+   */
+  async fetchAccountById(userId: string): Promise<any> {
+    const url = `${authConfig.accountsServiceUrl}/${userId}`;
+    const headers: Record<string, string> = {};
+    if (authConfig.serviceAuth.secret) {
+      headers[authConfig.serviceAuth.headerName] = authConfig.serviceAuth.secret;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+
+    try {
+      const response = await fetch(url, { headers, signal: controller.signal });
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        throw new UnauthorizedException("User not found or inactive");
+      }
+      return response.json();
+    } catch (error: any) {
+      clearTimeout(timeout);
+      if (error instanceof UnauthorizedException) throw error;
+      throw new UnauthorizedException("Unable to verify user account");
+    }
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -512,7 +588,7 @@ export class AuthService {
       return await response.json();
     } catch (error: any) {
       if (error?.status) throw error;
-      console.error("[auth] Change-password error:", error.message);
+      this.logger.error(`Change-password error: ${error.message}`);
       throw new InternalServerErrorException(
         "Accounts Service is unavailable",
       );

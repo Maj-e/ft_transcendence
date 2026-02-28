@@ -1,6 +1,6 @@
 COMPOSE_FILE=docker-compose.yml
 
-.PHONY: all fclean clean install-local
+.PHONY: all fclean clean install-local seed-test-users
 
 all:
 	docker compose -f $(COMPOSE_FILE) up --build -d
@@ -57,4 +57,7 @@ fclean:
 
 clean:
 	docker compose -f $(COMPOSE_FILE) down
+
+seed-test-users:
+	@bash scripts/seed-test-users.sh
 

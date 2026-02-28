@@ -11,18 +11,24 @@ import {
   Param,
   Body,
   ParseUUIDPipe,
+  ParseEnumPipe,
   HttpCode,
   HttpStatus,
+  UseGuards,
+  Logger,
 } from "@nestjs/common";
 import { PlayerService } from "./player.service";
 import { CreateCharacterDto } from "./dto/create-character.dto";
 import { UpdateCharacterDto } from "./dto/update-character.dto";
 import { ClassName } from "./entities/character.entity";
+import { ServiceAuthGuard } from "./guards/service-auth.guard";
 
 @Controller()
 export class PlayerController {
+  private readonly logger = new Logger(PlayerController.name);
+
   constructor(private readonly playerService: PlayerService) {
-    console.log("[player] Controller initialized");
+    this.logger.log("Controller initialized");
   }
 
   // ── Health ────────────────────────────────────────────────────────────────
@@ -49,6 +55,7 @@ export class PlayerController {
    */
   @Post("characters")
   @HttpCode(HttpStatus.CREATED)
+  @UseGuards(ServiceAuthGuard)
   async createCharacter(@Body() dto: CreateCharacterDto) {
     return this.playerService.createCharacter(dto);
   }
@@ -58,11 +65,13 @@ export class PlayerController {
   // ══════════════════════════════════════════════════════════════════════════
 
   @Get("characters")
+  @UseGuards(ServiceAuthGuard)
   async findAll() {
     return this.playerService.findAll();
   }
 
   @Get("characters/:id")
+  @UseGuards(ServiceAuthGuard)
   async findOne(@Param("id", ParseUUIDPipe) id: string) {
     return this.playerService.findById(id);
   }
@@ -73,6 +82,7 @@ export class PlayerController {
    * Retorna un array (sin límite de cantidad).
    */
   @Get("characters/by-user/:userId")
+  @UseGuards(ServiceAuthGuard)
   async findByUserId(@Param("userId", ParseUUIDPipe) userId: string) {
     return this.playerService.findByUserId(userId);
   }
@@ -83,14 +93,16 @@ export class PlayerController {
    * Retorna un array.
    */
   @Get("characters/by-user/:userId/class/:className")
+  @UseGuards(ServiceAuthGuard)
   async findByUserIdAndClass(
     @Param("userId", ParseUUIDPipe) userId: string,
-    @Param("className") className: ClassName,
+    @Param("className", new ParseEnumPipe(ClassName)) className: ClassName,
   ) {
     return this.playerService.findByUserIdAndClass(userId, className);
   }
 
   @Patch("characters/:id")
+  @UseGuards(ServiceAuthGuard)
   async update(
     @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: UpdateCharacterDto,
@@ -100,7 +112,26 @@ export class PlayerController {
 
   @Delete("characters/:id")
   @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(ServiceAuthGuard)
   async remove(@Param("id", ParseUUIDPipe) id: string) {
     await this.playerService.remove(id);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // INTER-SERVICE: Cascade Delete
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * DELETE /by-user/:userId
+   * Elimina TODOS los characters de un usuario.
+   * Protegido por service-to-service authentication.
+   * Llamado por el Users service al eliminar una cuenta.
+   */
+  @Delete("by-user/:userId")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(ServiceAuthGuard)
+  async removeByUserId(@Param("userId", ParseUUIDPipe) userId: string) {
+    const count = await this.playerService.removeByUserId(userId);
+    return { deleted: count, userId };
   }
 }

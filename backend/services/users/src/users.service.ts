@@ -11,26 +11,48 @@ import {
   ForbiddenException,
   UnauthorizedException,
   InternalServerErrorException,
+  Logger,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import * as bcrypt from "bcrypt";
 import { UserAccountEntity } from "./entities/user-account.entity";
+import type { PrivacySettingsJson } from "./entities/user-account.entity";
 import { CreateAccountDto } from "./dto/create-account.dto";
 import { UpdateAccountDto } from "./dto/update-account.dto";
+import { UpdateProfileDto } from "./dto/update-profile.dto";
 import { CompleteRegistrationDto } from "./dto/complete-registration.dto";
 import { LoginLocalDto } from "./dto/login-local.dto";
+import { PublicProfileResponseDto } from "./dto/public-profile-response.dto";
+import { UpdatePrivacySettingsDto } from "./dto/update-privacy-settings.dto";
 import { calculateCustomizationPoints } from "@game/logic";
+import { CascadeCleanupService } from "./services/cascade-cleanup.service";
 
-const BCRYPT_SALT_ROUNDS = 12;
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
+/** Umbral para considerar a un usuario "online" (5 minutos). */
+const ONLINE_THRESHOLD_MS = 5 * 60 * 1000;
+
+// ── Configurables via env (W1 + W4) ────────────────────────────────────────
+const BCRYPT_SALT_ROUNDS = Math.max(
+  10,
+  Math.min(14, Number(process.env.BCRYPT_SALT_ROUNDS) || 12),
+);
+const MAX_FAILED_ATTEMPTS = Math.max(
+  3,
+  Number(process.env.LOCKOUT_MAX_ATTEMPTS) || 5,
+);
+const LOCKOUT_DURATION_MS = Math.max(
+  60_000,
+  Number(process.env.LOCKOUT_DURATION_MS) || 15 * 60 * 1000,
+);
 
 @Injectable()
 export class AccountsService {
+  private readonly logger = new Logger(AccountsService.name);
+
   constructor(
     @InjectRepository(UserAccountEntity)
     private readonly accountRepo: Repository<UserAccountEntity>,
+    private readonly cascadeCleanup: CascadeCleanupService,
   ) {}
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -85,13 +107,149 @@ export class AccountsService {
 
   async update(id: string, dto: UpdateAccountDto): Promise<UserAccountEntity> {
     const account = await this.findById(id);
-    Object.assign(account, dto);
+
+    // Defense-in-depth: strip server-controlled fields from profileData
+    // even if they somehow bypass DTO validation.
+    if (dto.profileData) {
+      const serverOnlyKeys = [
+        "isStaff",
+        "wallet",
+        "correctionPoints",
+        "cursusLevel",
+        "approvedProjects",
+        "projectScores",
+      ];
+      for (const key of serverOnlyKeys) {
+        delete (dto.profileData as any)[key];
+      }
+      // Merge into existing profileData to preserve server-controlled fields
+      account.profileData = { ...account.profileData, ...dto.profileData };
+      const { profileData: _, ...rest } = dto;
+      Object.assign(account, rest);
+    } else {
+      Object.assign(account, dto);
+    }
+
     return this.accountRepo.save(account);
   }
 
   async remove(id: string): Promise<void> {
     const account = await this.findById(id);
+
+    // Cascade: limpiar datos del usuario en otros servicios antes de borrar
+    await this.cascadeCleanup.onUserDeleted(id);
+
     await this.accountRepo.remove(account);
+    this.logger.log(`Deleted account ${id} (${account.login}) with cascade cleanup`);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // USER MANAGEMENT: Profile, Avatar, Online Status
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Actualiza el statusMessage del perfil del usuario.
+   */
+  async updateProfile(
+    id: string,
+    dto: UpdateProfileDto,
+  ): Promise<UserAccountEntity> {
+    const account = await this.findById(id);
+    if (dto.statusMessage !== undefined) {
+      account.statusMessage = dto.statusMessage;
+    }
+    return this.accountRepo.save(account);
+  }
+
+  /**
+   * Sube un avatar personalizado (base64 data URI).
+   * Reemplaza el avatar intra (imageUrl) con uno custom.
+   */
+  async uploadAvatar(id: string, avatarData: string): Promise<UserAccountEntity> {
+    const account = await this.findById(id);
+    account.customAvatar = avatarData;
+    return this.accountRepo.save(account);
+  }
+
+  /**
+   * Elimina el avatar personalizado, revirtiendo al avatar de la intra.
+   */
+  async removeAvatar(id: string): Promise<UserAccountEntity> {
+    const account = await this.findById(id);
+    account.customAvatar = null;
+    return this.accountRepo.save(account);
+  }
+
+  /**
+   * Actualiza el heartbeat del usuario (lastSeenAt) para tracking de estado online.
+   */
+  async heartbeat(id: string): Promise<{ online: true; lastSeenAt: Date }> {
+    const account = await this.findById(id);
+    account.lastSeenAt = new Date();
+    await this.accountRepo.save(account);
+    return { online: true, lastSeenAt: account.lastSeenAt };
+  }
+
+  /**
+   * Verifica si un usuario está online basándose en lastSeenAt.
+   */
+  isOnline(account: UserAccountEntity): boolean {
+    if (!account.lastSeenAt) return false;
+    return Date.now() - account.lastSeenAt.getTime() < ONLINE_THRESHOLD_MS;
+  }
+
+  /**
+   * Retorna un perfil público con estado online y avatar resuelto.
+   */
+  async getPublicProfile(id: string): Promise<PublicProfileResponseDto> {
+    const account = await this.findById(id);
+    return PublicProfileResponseDto.fromEntity(account, this.isOnline(account));
+  }
+
+  /**
+   * Actualiza las preferencias de privacidad del usuario.
+   * Solo merge parcial: los campos no enviados se mantienen.
+   */
+  async updatePrivacySettings(
+    id: string,
+    dto: UpdatePrivacySettingsDto,
+  ): Promise<{ privacySettings: PrivacySettingsJson }> {
+    const account = await this.findById(id);
+    account.privacySettings = {
+      ...account.privacySettings,
+      ...dto,
+    };
+    await this.accountRepo.save(account);
+    this.logger.log(`Privacy settings updated for: ${account.login} (${account.id})`);
+    return { privacySettings: account.privacySettings };
+  }
+
+  /**
+   * Retorna el estado online de múltiples usuarios por sus IDs.
+   */
+  async getOnlineStatus(
+    userIds: string[],
+  ): Promise<Array<{ userId: string; online: boolean; lastSeenAt: Date | null }>> {
+    if (!userIds.length) return [];
+    const accounts = await this.accountRepo
+      .createQueryBuilder("a")
+      .select(["a.id", "a.lastSeenAt"])
+      .where("a.id IN (:...ids)", { ids: userIds })
+      .getMany();
+
+    const map = new Map<string, UserAccountEntity>(
+      accounts.map((a: UserAccountEntity) => [a.id, a] as [string, UserAccountEntity]),
+    );
+    return userIds.map((uid) => {
+      const a = map.get(uid);
+      return {
+        userId: uid,
+        online: a?.lastSeenAt
+          ? Date.now() - a.lastSeenAt.getTime() < ONLINE_THRESHOLD_MS
+          : false,
+        lastSeenAt: a?.lastSeenAt ?? null,
+      };
+    });
   }
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -131,7 +289,7 @@ export class AccountsService {
     account.registrationComplete = true;
 
     const saved = await this.accountRepo.save(account);
-    console.log(`[accounts] Registration completed for: ${saved.login} (${saved.id})`);
+    this.logger.log(`Registration completed for: ${saved.login} (${saved.id})`);
 
     // Remove password from returned object
     const { password: _, ...safeAccount } = saved as any;
@@ -150,10 +308,12 @@ export class AccountsService {
   async validateLocalLogin(
     dto: LoginLocalDto,
   ): Promise<UserAccountEntity> {
-    // Buscar por email incluyendo el campo password y lockout fields
+    // Buscar por email incluyendo password + lockout fields (select: false)
     const account = await this.accountRepo
       .createQueryBuilder("account")
       .addSelect("account.password")
+      .addSelect("account.failedLoginAttempts")
+      .addSelect("account.lockedUntil")
       .where("account.email = :email", { email: dto.email })
       .getOne();
 
@@ -191,8 +351,8 @@ export class AccountsService {
       if (account.failedLoginAttempts >= MAX_FAILED_ATTEMPTS) {
         account.lockedUntil = new Date(Date.now() + LOCKOUT_DURATION_MS);
         await this.accountRepo.save(account);
-        console.warn(
-          `[accounts] Account locked for ${account.login} after ${MAX_FAILED_ATTEMPTS} failed attempts`,
+        this.logger.warn(
+          `Account locked for ${account.login} after ${MAX_FAILED_ATTEMPTS} failed attempts`,
         );
         throw new ForbiddenException(
           `Account locked after ${MAX_FAILED_ATTEMPTS} failed attempts. Try again in 15 minutes.`,
@@ -209,9 +369,14 @@ export class AccountsService {
     account.lastLoginAt = new Date();
     await this.accountRepo.save(account);
 
-    // Retornar sin password en el objeto
-    const { password: _, ...safeAccount } = account as any;
-    console.log(`[accounts] Local login successful: ${account.login} (${account.id})`);
+    // Retornar sin campos sensibles
+    const {
+      password: _pw,
+      failedLoginAttempts: _fla,
+      lockedUntil: _lu,
+      ...safeAccount
+    } = account as any;
+    this.logger.log(`Local login successful: ${account.login} (${account.id})`);
     return safeAccount as UserAccountEntity;
   }
 
@@ -286,7 +451,7 @@ export class AccountsService {
     account.password = await bcrypt.hash(newPassword, BCRYPT_SALT_ROUNDS);
     await this.accountRepo.save(account);
 
-    console.log(`[accounts] Password changed for: ${account.login} (${account.id})`);
+    this.logger.log(`Password changed for: ${account.login} (${account.id})`);
     return { message: "Password changed successfully." };
   }
 
@@ -305,10 +470,13 @@ export class AccountsService {
         imageUrl: dto.imageUrl ?? null,
         profileData: dto.profileData,
         lastLoginAt: new Date(),
+        customizationPoints: calculateCustomizationPoints(
+          dto.profileData?.approvedProjects ?? [],
+        ),
       });
 
       const saved = await this.accountRepo.save(account);
-      console.log(`[accounts] Created account: ${saved.login} (${saved.id})`);
+      this.logger.log(`Created account: ${saved.login} (${saved.id})`);
       return saved;
     } catch (error: any) {
       if (error.code === "23505") {
@@ -316,7 +484,7 @@ export class AccountsService {
           `Account with ftId ${dto.ftId} or login ${dto.login} already exists`,
         );
       }
-      console.error("[accounts] Failed to create account:", error);
+      this.logger.error("Failed to create account:", error.stack);
       throw new InternalServerErrorException("Failed to create account");
     }
   }
@@ -338,7 +506,7 @@ export class AccountsService {
     account.customizationPoints = calculateCustomizationPoints(approvedProjects);
     
     const saved = await this.accountRepo.save(account);
-    console.log(`[accounts] Updated login for: ${saved.login} (${saved.id})`);
+    this.logger.log(`Updated login for: ${saved.login} (${saved.id})`);
     return saved;
   }
 }

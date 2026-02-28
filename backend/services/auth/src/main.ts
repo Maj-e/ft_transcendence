@@ -1,6 +1,6 @@
 import "reflect-metadata";
-import { NestFactory } from "@nestjs/core";
-import { ValidationPipe } from "@nestjs/common";
+import { NestFactory, Reflector } from "@nestjs/core";
+import { ClassSerializerInterceptor, Logger, ValidationPipe } from "@nestjs/common";
 import cookieParser from "cookie-parser";
 import { AuthModule } from "./auth.module";
 
@@ -19,10 +19,13 @@ async function bootstrap() {
     })
   );
 
+  // Serialización automática: respeta @Exclude() en entities/DTOs
+  app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)));
+
   const port = process.env.PORT ?? 3000;
   await app.listen(port);
   
-  console.log(`[auth] listening on :${port}`);
+  new Logger('Auth').log(`Listening on :${port}`);
 }
 
 bootstrap();

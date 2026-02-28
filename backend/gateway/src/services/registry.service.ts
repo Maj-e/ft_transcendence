@@ -54,6 +54,16 @@ export class RegistryService {
         basePath: '/api/monitor',
         target: env.MONITOR_SERVICE_URL ?? 'http://monitor:3000',
       },
+      {
+        key: 'friends',
+        basePath: '/api/friends',
+        target: env.FRIENDS_SERVICE_URL ?? 'http://friends:3000',
+      },
+      {
+        key: 'chat',
+        basePath: '/api/chat',
+        target: env.CHAT_SERVICE_URL ?? 'http://chat:3000',
+      },
     ];
   }
 

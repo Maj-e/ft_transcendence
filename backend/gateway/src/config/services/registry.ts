@@ -54,11 +54,16 @@ export const services: ServiceConfig[] = [
 		basePath: "/api/prueba",
 		target: env.PRUEBA_SERVICE_URL ?? "http://prueba:3000",
 	},
-
-];
-
-export function matchService(pathname: string): ServiceConfig | undefined {
-	return services.find(
+	{
+		key: "friends",
+		basePath: "/api/friends",
+		target: env.FRIENDS_SERVICE_URL ?? "http://friends:3000",
+	},
+        {
+                key: "chat",
+                basePath: "/api/chat",
+                target: env.CHAT_SERVICE_URL ?? "http://chat:3000",
+        },
 		(service) =>
 			pathname === service.basePath || pathname.startsWith(`${service.basePath}/`),
 	);

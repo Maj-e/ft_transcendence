@@ -51,6 +51,8 @@ export interface FtApiUserResponse {
     final_mark: number | null;
     status: string;
     "validated?": boolean | null;
+    marked_at: string | null;
+    updated_at: string;
     project: {
       id: number;
       name: string;
