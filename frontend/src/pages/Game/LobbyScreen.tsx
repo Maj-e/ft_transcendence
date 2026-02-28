@@ -41,10 +41,10 @@ interface LobbyScreenProps {
   status: string;
   error: string | null;
   isHost: boolean;
-  hostPlayerId: number | null;
+  hostPlayerId: string | number | null;
   serverGameMode: 'ffa' | 'teams' | null;
   isSpectator: boolean;
-  spectators: Array<{ id: number; name: string; classType: string }>;
+  spectators: Array<{ id: string | number; name: string; classType: string }>;
   onCreateRoom: (mode: GameModeType) => void;
   onJoinRoom: () => void;
   onStartGame: (mode: GameModeType, teams: Record<number, string> | null) => void;
@@ -112,19 +112,21 @@ export default function LobbyScreen({
   useEffect(() => {
     const checkStatus = async () => {
       try {
-        const res = await fetch(buildUrl('/api/game/state'));
+        const res = await fetch(buildUrl('/api/game'));
         if (!res.ok) {
           setServerStatus('no-room');
           return;
         }
-        const data = await res.json();
-        if (data.started) {
-          setServerStatus('in-progress');
-        } else if (data.players && data.players.length > 0) {
-          setServerStatus('waiting');
-        } else {
+        const games = await res.json();
+        if (!Array.isArray(games) || games.length === 0) {
           setServerStatus('no-room');
+          return;
         }
+        const waiting = games.some((g: any) => !g?.started && g?.status !== 'finished');
+        const inProgress = games.some((g: any) => g?.started || g?.status === 'in-game');
+        if (waiting) setServerStatus('waiting');
+        else if (inProgress) setServerStatus('in-progress');
+        else setServerStatus('no-room');
       } catch {
         setServerStatus('no-room');
       }
@@ -410,7 +412,7 @@ export default function LobbyScreen({
           {lobbyPlayers.map((p, i) => {
             const cls = CLASS_DEFS[p.classType as CharacterClass];
             const teamColor = p.team === 'red' ? THEME.teamColors.red : p.team === 'blue' ? THEME.teamColors.blue : undefined;
-            const isPlayerHost = hostPlayerId != null && Number(p.id) === hostPlayerId;
+            const isPlayerHost = hostPlayerId != null && String(p.id) === String(hostPlayerId);
             return (
               <div key={String(p.id ?? i)} style={{
                 display: 'flex',

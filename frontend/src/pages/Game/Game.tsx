@@ -163,6 +163,31 @@ export default function Game() {
 
   const isPlayerTurn = Boolean(currentPlayer && humanPlayer && currentPlayer.id === humanPlayer.id);
   const isGameOver   = gameState?.phase === 'gameOver';
+  const hostPlayerId = mpState.serverState?.hostId ?? mpState.serverState?.hostPlayerId ?? null;
+  const localPlayerId = mpState.playerId;
+  const localLobbyPlayer = mpState.lobbyPlayers.find((p) => p.name === playerName);
+  const isHost = hostPlayerId != null && (
+    (localPlayerId != null && String(hostPlayerId) === String(localPlayerId)) ||
+    (localLobbyPlayer != null && String(hostPlayerId) === String(localLobbyPlayer.id))
+  );
+  const resolveGameId = useCallback(async (forSpectate: boolean): Promise<string | null> => {
+    try {
+      const res = await fetch(buildUrl('/api/game'));
+      if (!res.ok) return null;
+      const games = await res.json();
+      if (!Array.isArray(games) || games.length === 0) return null;
+
+      const waiting = games.find((g: any) => !g?.started && g?.status !== 'finished');
+      const inProgress = games.find((g: any) => g?.started || g?.status === 'in-game');
+
+      if (forSpectate) {
+        return inProgress?.gameId ?? waiting?.gameId ?? null;
+      }
+      return waiting?.gameId ?? null;
+    } catch {
+      return null;
+    }
+  }, []);
 
   const { doAnimatedMove, doAnimatedAttack, doLocalEndTurn, handleEndTurn, handleChangeWeapon } =
     useGameActions({
@@ -569,12 +594,20 @@ export default function Game() {
       setPhase('lobby');
       if (onlineJoinType === 'create') {
         /* Room was already created in joinType phase with a placeholder class.
-           Now update to the real class the player picked. */
+          Now update to the real class the player picked. */
         mpActions.updatePlayerClass(classType);
       } else if (onlineJoinType === 'join') {
-        mpActions.joinGame('default', playerName, classType);
+        void (async () => {
+          const gameId = await resolveGameId(false);
+          if (!gameId) return;
+          await mpActions.joinGame(gameId, playerName, classType);
+        })();
       } else if (onlineJoinType === 'spectate') {
-        mpActions.joinSpectator(playerName, classType);
+        void (async () => {
+          const gameId = await resolveGameId(true);
+          if (!gameId) return;
+          await mpActions.joinSpectator(gameId, playerName, classType);
+        })();
       }
       return;
     }
@@ -601,7 +634,7 @@ export default function Game() {
     } else {
       setPhase('playing');
     }
-  }, [playerName, gameMode, initAnims, onlineJoinType, mpActions]);
+  }, [playerName, gameMode, initAnims, onlineJoinType, mpActions, resolveGameId]);
 
   /* ──────────────────────────────────────────
    * Click-vs-drag detection
@@ -1197,18 +1230,24 @@ export default function Game() {
         gameId={mpState.gameId}
         status={mpState.status}
         error={mpState.error}
-        isHost={mpState.serverState?.hostPlayerId === mpState.playerId}
-        hostPlayerId={mpState.serverState?.hostPlayerId ?? null}
+        isHost={isHost}
+        hostPlayerId={hostPlayerId}
         serverGameMode={mpState.serverState?.gameMode ?? null}
         isSpectator={isSpectator}
         spectators={mpState.serverState?.spectators ?? []}
         onCreateRoom={(mode) => mpActions.createGame(playerName, selectedClass, mode)}
         onSetGameMode={(mode) => mpActions.setGameMode(mode)}
-        onJoinRoom={() => mpActions.joinGame('default', playerName, selectedClass)}
+        onJoinRoom={() => {
+          void (async () => {
+            const gameId = await resolveGameId(false);
+            if (!gameId) return;
+            await mpActions.joinGame(gameId, playerName, selectedClass);
+          })();
+        }}
         onStartGame={async (_mode, _teams) => {
           const data = await mpActions.startGame();
           if (!data) return;
-          const gs = data.gameState;
+          const gs = data.gameState ?? data.state;
           if (!gs) return;
           const sp = gs.players ?? [];
           const fakePlayers: GamePlayer[] = sp.map((p: any) => ({
@@ -1240,8 +1279,12 @@ export default function Game() {
           }
         }}
         onSpectate={() => {
-          mpActions.joinSpectator(playerName, selectedClass);
-          setGameMode('online');
+          void (async () => {
+            const gameId = await resolveGameId(true);
+            if (!gameId) return;
+            await mpActions.joinSpectator(gameId, playerName, selectedClass);
+            setGameMode('online');
+          })();
         }}
         onBack={() => setPhase('classSelect')}
         chatMessages={chat.messages}

@@ -168,11 +168,17 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
 
     const checkStatus = async () => {
       try {
-        const res = await fetch(buildUrl('/api/game/state'), { signal: controller.signal });
+        const res = await fetch(buildUrl('/api/game'), { signal: controller.signal });
         if (!res.ok) { setServerStatus('no-room'); return; }
-        const data = await res.json();
-        if (data.started) setServerStatus('in-progress');
-        else if (data.players && data.players.length > 0) setServerStatus('waiting');
+        const games = await res.json();
+        if (!Array.isArray(games) || games.length === 0) {
+          setServerStatus('no-room');
+          return;
+        }
+        const waiting = games.some((g: any) => !g?.started && g?.status !== 'finished');
+        const inProgress = games.some((g: any) => g?.started || g?.status === 'in-game');
+        if (waiting) setServerStatus('waiting');
+        else if (inProgress) setServerStatus('in-progress');
         else setServerStatus('no-room');
       } catch (err) {
         if ((err as Error).name === 'AbortError') return;
