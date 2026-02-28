@@ -5,18 +5,8 @@ import { castSpell } from './castSpell.js';
 import { getSpell } from './spellSystem.js';
 import { tickBuffs } from './tickBuffs.js';
 
-/*
-
-Add this to turn manager
-for (const id in player.class.cooldowns) {
-    if player.class.cooldowns[id] > 0)
-        player.class.cooldowns[id]--;
-}
-
-*/
-
 class   TurnManager {
-    constructor(players = [], map) {
+    constructor(players = [], map, gameMode) {
         this.players = players; // BaseClass objects array
         this.currentIndex = 0;  // Active player index
         this.turnNumber = 1;    // Turn counter
@@ -25,6 +15,7 @@ class   TurnManager {
         this.gameOver = false;
         this.actionLog = []; // Accumulated action log for all clients
         this._logIdCounter = 0;
+        this.gameMode = null;
     }
 
     /** Push an entry to the shared action log (visible to all clients). */
@@ -285,12 +276,14 @@ class   TurnManager {
             return { victory: true, message: 'Game already ended' };
         }
         
-        const victoryResult = checkTeamVictory(this.players);
-        if (victoryResult.victory) {
-            this.gameOver = true;
-            return victoryResult;
+        if (this.gameMode === 'teams') {
+            const victoryResult = checkTeamVictory(this.players);
+            if (victoryResult.victory) {
+                this.gameOver = true;
+                return victoryResult;
+            }
         }
-        
+            
         // If all players are dead, game over
         if (attempts >= maxAttempts && this.activePlayer.isDead) {
             this.gameOver = true;
