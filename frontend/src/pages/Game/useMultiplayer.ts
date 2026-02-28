@@ -33,7 +33,7 @@ export interface MultiplayerState {
   /** Error message if any */
   error: string | null;
   /** List of players currently in the lobby */
-  lobbyPlayers: Array<{ id: number; name: string; classType: string }>;
+  lobbyPlayers: Array<{ id: number; name: string; classType: string; team?: string }>;
 }
 
 export interface MultiplayerActions {
@@ -112,6 +112,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
               id: p.id,
               name: p.name,
               classType: p.classType ?? p.class ?? 'fighter',
+              team: p.teamId || undefined,
             })) ?? s.lobbyPlayers,
           }));
         })
@@ -202,6 +203,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
           id: p.id,
           name: p.name,
           classType: p.classType ?? p.class ?? 'fighter',
+          team: p.teamId || undefined,
         })) ?? [],
       }));
 
@@ -275,6 +277,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
           id: p.id,
           name: p.name,
           classType: p.classType ?? p.class ?? 'fighter',
+          team: p.teamId || undefined,
         })) ?? s.lobbyPlayers,
       }));
       return data;
@@ -315,6 +318,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
           id: p.id,
           name: p.name,
           classType: p.classType ?? p.class ?? 'fighter',
+          team: p.teamId || undefined,
         })) ?? s.lobbyPlayers,
       }));
       doStartPolling();

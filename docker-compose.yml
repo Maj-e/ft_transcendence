@@ -187,13 +187,13 @@ services:
     networks:
       - service-net
 
-  chat:
+  game_chat:
     build:
-      context: ./backend/services/chat
+      context: ./backend/services/game_chat
       dockerfile: Dockerfile.dev
-    container_name: chat
+    container_name: game_chat
     volumes:
-      - ./backend/services/chat:/app
+      - ./backend/services/game_chat:/app
       - /app/node_modules
     networks:
       - service-net

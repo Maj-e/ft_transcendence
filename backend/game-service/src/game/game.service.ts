@@ -17,6 +17,7 @@ export class GameService {
   private resetScheduled = false;
   private gameOverAt: number | null = null;
   private gameMode: 'ffa' | 'teams' | null = null;
+  private winningTeam: string | null = null;
   private games = new Map<string, GameInstance>();
   private spectators: Array<{ id: number; name: string; classType: string }> = [];
   private nextSpectatorId = 10000;
@@ -160,10 +161,30 @@ export class GameService {
     return { success: true, gameState: this.getState() };
   }
 
-  /** Set the game mode (ffa or teams) — called by host before starting */
+  /** Set the game mode (ffa or teams) — called by host before starting.
+   *  When switching to teams, assigns teamIds to all existing players. */
   setGameMode(mode: 'ffa' | 'teams') {
     this.gameMode = mode;
-    return { success: true, gameMode: this.gameMode };
+
+    if (mode === 'teams') {
+      /* Assign teamIds to all existing players that don't have one yet */
+      for (const player of this.turnManager.players) {
+        if (!player.teamId) {
+          const teamCounts = TEAMS.map((team: string) =>
+            this.turnManager.players.filter((p: any) => p.teamId === team).length,
+          );
+          const minCount = Math.min(...teamCounts);
+          player.teamId = TEAMS[teamCounts.indexOf(minCount)];
+        }
+      }
+    } else {
+      /* Clear teamIds when switching to FFA */
+      for (const player of this.turnManager.players) {
+        player.teamId = null;
+      }
+    }
+
+    return { success: true, gameMode: this.gameMode, gameState: this.getState() };
   }
 
   /** Update a player's class BEFORE the game starts (e.g. after room reservation). */
@@ -197,7 +218,7 @@ export class GameService {
     if (!player) return { success: false, message: 'Player not found' };
     player.currentHP = 0;
     player.isDead = true;
-    player.leftGame = true; // Frontend uses this to remove the mesh entirely
+    player.leftGame = true; // Frontend keeps the corpse on the board
     // If it was this player's turn, advance to next
     if (this.turnManager.activePlayer?.id === playerId) {
       this.turnManager.nextTurn();
@@ -209,8 +230,26 @@ export class GameService {
       this.hostPlayerId = alive.length > 0 ? alive[0].id : null;
     }
 
-    /* If only 1 alive player remains, mark game as over and schedule reset */
+    /* Check team victory first (if in teams mode) */
     const alive = this.turnManager.players.filter((p: any) => !p.isDead);
+    if (this.gameMode === 'teams') {
+      const aliveWithTeams = alive.filter((p: any) => p.teamId != null);
+      if (aliveWithTeams.length > 0) {
+        const aliveTeams = new Set(aliveWithTeams.map((p: any) => p.teamId));
+        if (aliveTeams.size === 1) {
+          this.winningTeam = Array.from(aliveTeams)[0] as string;
+          this.turnManager.gameOver = true;
+          if (!this.resetScheduled) {
+            this.resetScheduled = true;
+            this.gameOverAt = Date.now();
+            setTimeout(() => this.resetRoom(), 20_000);
+          }
+          return { success: true, gameState: this.getState() };
+        }
+      }
+    }
+
+    /* FFA fallback: if only 1 alive player remains, game over */
     if (alive.length <= 1 && this.turnManager.players.length > 1) {
       this.turnManager.gameOver = true;
       if (!this.resetScheduled) {
@@ -245,6 +284,7 @@ export class GameService {
       started: this.started,
       hostPlayerId: this.hostPlayerId,
       gameMode: this.gameMode,
+      winningTeam: this.winningTeam,
       gameOverAt: this.gameOverAt,
       spectators: this.spectators,
       initiativeRolls: (this.turnManager._lastInitiativeRolls ?? []).map((r: any) => ({
@@ -335,6 +375,12 @@ export class GameService {
     if (this.turnManager.gameOver && !this.resetScheduled) {
       this.resetScheduled = true;
       this.gameOverAt = Date.now();
+      /* Detect winning team from alive players */
+      if (this.gameMode === 'teams' && !this.winningTeam) {
+        const alivePlayers = this.turnManager.players.filter((p: any) => !p.isDead && p.teamId);
+        const aliveTeams = new Set(alivePlayers.map((p: any) => p.teamId));
+        if (aliveTeams.size === 1) this.winningTeam = Array.from(aliveTeams)[0] as string;
+      }
       setTimeout(() => this.resetRoom(), 20_000); // 20s grace period
     }
 
@@ -402,14 +448,15 @@ export class GameService {
     this.started = false;
     this.hostPlayerId = null;
     this.gameMode = null;
+    this.winningTeam = null;
     this.resetScheduled = false;
     this.gameOverAt = null;
     this.spectators = [];
     this.nextSpectatorId = 10000;
     this.gameId = this.generateId();
 
-    /* Clear chat microservice */
-    fetch('http://chat:3000/messages', { method: 'DELETE' }).catch(() => {});
+    /* Clear game_chat microservice */
+    fetch('http://game_chat:3000/messages', { method: 'DELETE' }).catch(() => {});
 
     return { success: true, message: 'Room has been reset' };
   }

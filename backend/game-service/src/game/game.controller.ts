@@ -28,7 +28,8 @@ export class GameController {
   create(@Body() body: { mapSize?: number; gameMode?: 'ffa' | 'teams' }) {
     const mapSize = body?.mapSize ?? 20;
     const result = this.game.createGame(mapSize);
-    if (body?.gameMode) this.game.setGameMode(body.gameMode);
+    /* Only set mode on a freshly created room (not when one already exists) */
+    if (!result.error && body?.gameMode) this.game.setGameMode(body.gameMode);
     return result;
   }
 

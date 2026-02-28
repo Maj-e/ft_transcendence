@@ -69,14 +69,14 @@ import ActionPanel from './ActionPanel';
 import CombatLog from './CombatLog';
 import { TurnBanner, ActionBar, TurnOrder } from './HUD';
 import Collapsible from './Collapsible';
-import ChatPanel from './ChatPanel';
+import GameChatPanel from './GameChatPanel';
 import MedievalBg from './MedievalBg';
 import WeaponsPanel from './WeaponsPanel';
 import LobbyScreen from './LobbyScreen';
 import InitiativeRoll from './InitiativeRoll';
 import type { InitiativeRollData } from './InitiativeRoll';
 import { useMultiplayer } from './useMultiplayer';
-import { useChat } from './useChat';
+import { useGameChat } from './useGameChat';
 import {
   playSoundSpell, playSoundHeal, playSoundDeath, playSoundTurnStart,
   playSoundSelect, playSoundInitiative, playSoundArea,
@@ -116,9 +116,9 @@ export default function Game() {
   /* ── Multiplayer hook ── */
   const [mpState, mpActions] = useMultiplayer();
 
-  /* ── Chat hook — active during lobby + playing phases in online mode ── */
+  /* ── Game Chat hook — active during lobby + playing phases in online mode ── */
   const chatActive = gameMode === 'online' && (phase === 'lobby' || phase === 'playing' || phase === 'initiative');
-  const chat = useChat(chatActive, playerName);
+  const chat = useGameChat(chatActive, playerName);
 
   /* ── Derived: is this client a spectator? ── */
   const isSpectator = mpState.spectatorId != null && mpState.playerId == null;
@@ -217,16 +217,19 @@ export default function Game() {
     const map: Record<number, PlayerAnim> = {};
     for (const p of players) {
       const w = gridToWorld(p.position);
-      map[p.id] = { animState: 'idle', worldPos: w, facingAngle: 0 };
+      /* If player is already dead (spectator joining mid-game), start in death pose */
+      map[p.id] = { animState: p.alive ? 'idle' : 'death', worldPos: w, facingAngle: 0 };
       /* Seed prevPositionsRef so the first sync doesn't animate phantom moves */
       prevPositionsRef.current[p.id] = { ...p.position };
     }
     setPlayerAnims(map);
     /* Seed alive tracking */
     prevAliveRef.current = new Set(players.filter((p) => p.alive).map((p) => p.id));
+    /* Seed leftGame tracking */
+    prevLeftGameRef.current = new Set(players.filter((p) => (p as any).leftGame).map((p) => p.id));
   }, []);
 
-  /* ── Detect newly-dead players → keep them visible for death animation ── */
+  /* ── Detect newly-dead players → trigger death animation, corpse stays visible ── */
   useEffect(() => {
     if (!gameState) return;
     const currentAlive = new Set(gameState.players.filter((p) => p.alive).map((p) => p.id));
@@ -256,12 +259,17 @@ export default function Game() {
     /* Play death sound for players who just left the game */
     if (newlyLeft.length > 0) playSoundDeath();
 
-    /* Add to dying set and set death animation */
-    setDyingIds((prev) => {
-      const next = new Set(prev);
-      for (const id of newlyDead) next.add(id);
-      return next;
-    });
+    /* Add players who LEFT to dying set (they'll disappear after animation).
+     * Players who died in combat stay visible as corpses — no dyingIds needed. */
+    if (newlyLeft.length > 0) {
+      setDyingIds((prev) => {
+        const next = new Set(prev);
+        for (const id of newlyLeft) next.add(id);
+        return next;
+      });
+    }
+
+    /* Set death animation for all newly dead */
     setPlayerAnims((prev) => {
       const next = { ...prev };
       for (const id of newlyDead) {
@@ -270,8 +278,8 @@ export default function Game() {
       return next;
     });
 
-    /* Remove from dying set after 2 seconds (death anim plays in that time) */
-    const timers = newlyDead.map((id) =>
+    /* Only remove from dying set (and thus hide) players who LEFT the game */
+    const leftTimers = newlyLeft.map((id) =>
       setTimeout(() => {
         setDyingIds((prev) => {
           const next = new Set(prev);
@@ -280,7 +288,7 @@ export default function Game() {
         });
       }, 2000),
     );
-    return () => timers.forEach(clearTimeout);
+    return () => leftTimers.forEach(clearTimeout);
   }, [gameState]);
 
   /* ──────────────────────────────────────────
@@ -317,6 +325,7 @@ export default function Game() {
       buffs: sp.buffs ?? [], hasMoved: sp.hasMoved ?? false,
       hasCommitted: sp.hasCommitted ?? false, moveCount: sp.moveCount ?? 0,
       alive: sp.alive ?? !sp.isDead,
+      teamId: sp.teamId ?? null,
       magicPoints: sp.magicPoints ?? 0, maxMagicPoints: sp.maxMagicPoints ?? 0,
       spells: sp.spells ?? [], cooldowns: sp.cooldowns ?? {},
       leftGame: sp.leftGame ?? false,
@@ -491,6 +500,7 @@ export default function Game() {
       talents: p.talents ?? [], buffs: p.buffs ?? [],
       hasMoved: p.hasMoved ?? false, hasCommitted: p.hasCommitted ?? false,
       alive: p.alive ?? (p.isDead === true ? false : true),
+      teamId: p.teamId ?? null,
       magicPoints: p.magicPoints ?? 0, maxMagicPoints: p.maxMagicPoints ?? 0,
       spells: p.spells ?? [], cooldowns: p.cooldowns ?? {},
       leftGame: p.leftGame ?? false,
@@ -663,7 +673,12 @@ export default function Game() {
       const clicked = gameState.players.find(
         (p) => p.alive && p.position.x === cell.x && p.position.y === cell.y,
       );
-      if (clicked && clicked.id !== humanPlayer.id) { setActionTarget(clicked); return; }
+      if (clicked && clicked.id !== humanPlayer.id) {
+        /* In teams mode, clicking an ally opens target panel (for heals/buffs)
+           Clicking an enemy opens attack panel — both handled by ActionPanel */
+        setActionTarget(clicked);
+        return;
+      }
       doAnimatedMove(humanPlayer.id, cell);
       setActionTarget(null);
       return;
@@ -806,14 +821,20 @@ export default function Game() {
   }, [gameMode, mpActions]);
 
   /* ── Post-game countdown synced with server (online only) ── */
+  const localGameOverRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!isGameOver || gameMode !== 'online') { setCountdown(null); return; }
+    if (!isGameOver || gameMode !== 'online') {
+      setCountdown(null);
+      localGameOverRef.current = null;
+      return;
+    }
     const ss = mpState.serverState;
     const serverOverAt = ss?.gameOverAt;
-    if (!serverOverAt) { setCountdown(20); return; }
+    /* Use server timestamp if available, otherwise fall back to local timestamp */
+    const baseTime = serverOverAt ?? (localGameOverRef.current ??= Date.now());
 
     const calcRemaining = () => {
-      const elapsed = Math.floor((Date.now() - serverOverAt) / 1000);
+      const elapsed = Math.floor((Date.now() - baseTime) / 1000);
       return Math.max(0, 20 - elapsed);
     };
     setCountdown(calcRemaining());
@@ -893,6 +914,10 @@ export default function Game() {
   const attackOptions = useMemo(() => {
     if (!humanPlayer || !actionTarget || !isPlayerTurn || animBusy || selectedPlayerId !== humanPlayer.id) return [];
 
+    /* Determine if target is ally or enemy (team mode) */
+    const isAlly = humanPlayer.teamId != null && actionTarget.teamId === humanPlayer.teamId;
+    const isEnemy = !isAlly;
+
     let canHit = false;
     if (gameMode === 'online') {
       const range = humanPlayer.weapon?.range ?? 1;
@@ -900,24 +925,26 @@ export default function Game() {
     } else if (engineRef.current) {
       canHit = engineRef.current.getValidTargets(humanPlayer.id).some((t) => t.id === actionTarget.id);
     }
-    if (!canHit) return [];
 
     const weapon = humanPlayer.weapon;
     const options: { label: string; skill: 'melee' | 'ranged' | 'magic'; bonus: number; description: string; spellId?: string }[] = [];
 
-    if (weapon) {
-      if (weapon.attack_skill === 'melee') {
-        options.push({ label: `${weapon.name} Strike`, skill: 'melee', bonus: getMeleeAttack(humanPlayer), description: `Melee attack (d20+${getMeleeAttack(humanPlayer)} vs AC, d6+STR mod damage)` });
-      }
-      if (weapon.attack_skill === 'ranged') {
-        options.push({ label: `${weapon.name} Shot`, skill: 'ranged', bonus: getRangedAttack(humanPlayer), description: `Ranged attack (d20+${getRangedAttack(humanPlayer)} vs AC, d6+DEX mod damage)` });
-      }
-      if (weapon.attack_skill === 'magic') {
-        options.push({ label: `${weapon.name} Blast`, skill: 'magic', bonus: getMagicAttack(humanPlayer), description: `Magic attack (d20+${getMagicAttack(humanPlayer)} vs AC, d6+INT mod damage)` });
+    /* Weapon attacks — only against enemies */
+    if (canHit && isEnemy) {
+      if (weapon) {
+        if (weapon.attack_skill === 'melee') {
+          options.push({ label: `${weapon.name} Strike`, skill: 'melee', bonus: getMeleeAttack(humanPlayer), description: `Melee attack (d20+${getMeleeAttack(humanPlayer)} vs AC, d6+STR mod damage)` });
+        }
+        if (weapon.attack_skill === 'ranged') {
+          options.push({ label: `${weapon.name} Shot`, skill: 'ranged', bonus: getRangedAttack(humanPlayer), description: `Ranged attack (d20+${getRangedAttack(humanPlayer)} vs AC, d6+DEX mod damage)` });
+        }
+        if (weapon.attack_skill === 'magic') {
+          options.push({ label: `${weapon.name} Blast`, skill: 'magic', bonus: getMagicAttack(humanPlayer), description: `Magic attack (d20+${getMagicAttack(humanPlayer)} vs AC, d6+INT mod damage)` });
+        }
       }
     }
 
-    /* Spell attack options for mages — works in both local and online mode */
+    /* Spell options — enemy spells vs enemies, ally spells vs allies */
     if (humanPlayer.spells && humanPlayer.spells.length > 0) {
       const cooldowns = (humanPlayer as any).cooldowns ?? {};
       const mp = humanPlayer.magicPoints ?? 0;
@@ -937,7 +964,8 @@ export default function Game() {
       for (const spellId of availableSpellIds) {
         const spell = catalog[spellId];
         if (!spell) continue;
-        if (spell.target === 'enemy' && (spell.type === 'damage' || spell.type === 'debuff')) {
+        /* Enemy targeted spells (damage, debuff) — only against enemies */
+        if (isEnemy && spell.target === 'enemy' && (spell.type === 'damage' || spell.type === 'debuff')) {
           const inRange = chebyshev(humanPlayer.position, actionTarget.position) <= (spell.range ?? 1);
           if (!inRange) continue;
           const desc = spell.type === 'debuff'
@@ -945,6 +973,19 @@ export default function Game() {
             : `${spell.description} (${spell.mpCost} MP, ${spell.damage ?? '?'} dmg, range ${spell.range})`;
           options.push({
             label: `🔮 ${spell.name}`, skill: 'magic', bonus: getMagicAttack(humanPlayer),
+            description: desc,
+            spellId,
+          });
+        }
+        /* Ally targeted spells (heal, buff) — only against allies */
+        if (isAlly && spell.target === 'ally' && (spell.type === 'heal' || spell.type === 'buff')) {
+          const inRange = chebyshev(humanPlayer.position, actionTarget.position) <= (spell.range ?? 1);
+          if (!inRange) continue;
+          const desc = spell.type === 'heal'
+            ? `${spell.description} (${spell.mpCost} MP, heals ${spell.healing ?? '?'}, range ${spell.range})`
+            : `${spell.description} (${spell.mpCost} MP, range ${spell.range})`;
+          options.push({
+            label: `✨ ${spell.name}`, skill: 'magic', bonus: getMagicAttack(humanPlayer),
             description: desc,
             spellId,
           });
@@ -1101,6 +1142,19 @@ export default function Game() {
     if (phase === 'initiative') playSoundInitiative();
   }, [phase]);
 
+  /* Map of "x,y" → team color for cells occupied by alive team players.
+   * Declared here (before early returns) to satisfy Rules of Hooks. */
+  const occupiedTeamCells = useMemo(() => {
+    const map: Record<string, string> = {};
+    const ps = gameState?.players ?? [];
+    for (const p of ps) {
+      if (p.alive && p.teamId && THEME.teamColors[p.teamId]) {
+        map[`${p.position.x},${p.position.y}`] = THEME.teamColors[p.teamId];
+      }
+    }
+    return map;
+  }, [gameState?.players]);
+
   /* ══════════════════════════════════════════
    * RENDER
    * ══════════════════════════════════════════ */
@@ -1136,7 +1190,7 @@ export default function Game() {
             /* Reserve the room immediately so nobody else can create one
                while we're picking a character. Use 'fighter' as placeholder;
                the real class is applied via updatePlayerClass after ClassSelect. */
-            fetch(buildUrl('/api/chat/messages'), { method: 'DELETE' }).catch(() => {});
+            fetch(buildUrl('/api/game_chat/messages'), { method: 'DELETE' }).catch(() => {});
             mpActions.createGame(playerName, 'fighter', 'ffa');
           }
           setPhase('classSelect');
@@ -1196,7 +1250,8 @@ export default function Game() {
             str: 5, dex: 5, con: 5, int: 5, melee: 0, ranged: 0, magic: 0,
             maxHP: 20, currentHP: 20, movement: 6, weapon: null, inventory: [],
             talents: [], buffs: [], hasMoved: false, hasCommitted: false,
-            alive: true, magicPoints: 0, maxMagicPoints: 0, spells: [], cooldowns: {},
+            alive: true, teamId: p.teamId ?? null,
+            magicPoints: 0, maxMagicPoints: 0, spells: [], cooldowns: {},
           }));
           setGameState({ players: fakePlayers, currentTurnIndex: 0, turnNumber: 1, phase: 'playing', log: [], winner: null } as any);
           initAnims(fakePlayers);
@@ -1218,7 +1273,7 @@ export default function Game() {
           mpActions.joinSpectator(playerName, selectedClass);
           setGameMode('online');
         }}
-        onBack={() => { mpActions.disconnect(); setPhase('joinType'); }}
+        onBack={() => setPhase('classSelect')}
         chatMessages={chat.messages}
         onSendChatMessage={chat.sendMessage}
         initialMode={onlineJoinType ?? undefined}
@@ -1228,11 +1283,11 @@ export default function Game() {
 
   /* ── Derived scene data ── */
   const players       = gameState?.players ?? [];
-  /* Visible = alive + still playing death animation.
-   * Players who left the game (leftGame flag) are excluded UNLESS they
-   * are currently in the dyingIds set (playing their death animation). */
+  /* Visible = alive + dead (as corpses) + playing death animation.
+   * Dead players always stay on the board as corpses regardless of leftGame.
+   * This ensures late-joining spectators see all corpses on the battlefield. */
   const visiblePlayers = players.filter((p) =>
-    dyingIds.has(p.id) || (!(p as any).leftGame && p.alive),
+    dyingIds.has(p.id) || !(p as any).leftGame || !(p as any).alive,
   );
   const selectedCell  = selectedPlayerId === humanPlayer?.id ? humanPlayer?.position ?? null : null;
   const showInitiative = phase === 'initiative' || initiativeFading;
@@ -1385,6 +1440,7 @@ export default function Game() {
             gridSize={GRID_SIZE} cellSize={CELL_SIZE}
             selectedCell={selectedCell} moveCells={moveCells} attackCells={attackCells}
             areaTargetCells={areaTargetCells}
+            occupiedTeamCells={occupiedTeamCells}
             onCellClick={handleCellClick}
           />
 
@@ -1437,8 +1493,8 @@ export default function Game() {
           </Collapsible>
 
           {gameMode === 'online' && (
-            <Collapsible title="💬 Chat" defaultOpen={false}>
-              <ChatPanel
+            <Collapsible title="💬 Game Chat" defaultOpen={false}>
+              <GameChatPanel
                 playerName={playerName}
                 messages={chat.messages}
                 onSendMessage={chat.sendMessage}
@@ -1474,6 +1530,8 @@ export default function Game() {
         winner={gameState?.winner ?? null}
         humanPlayerId={gameMode === 'online' ? mpState.playerId : null}
         isSpectator={isSpectator}
+        winningTeam={mpState.serverState?.winningTeam ?? null}
+        myTeamId={humanPlayer?.teamId ?? null}
       />
 
       {/* Post-game countdown overlay (online only) */}
@@ -1543,6 +1601,7 @@ export default function Game() {
           screenPos={null}
           attackOptions={attackOptions}
           onAttackWithSkill={handleAttack}
+          humanPlayer={humanPlayer}
         />
       )}
 

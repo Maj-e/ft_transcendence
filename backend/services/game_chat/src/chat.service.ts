@@ -8,7 +8,7 @@ export interface ChatMessage {
 }
 
 @Injectable()
-export class ChatService {
+export class GameChatService {
   private messages: ChatMessage[] = [];
   private nextId = 1;
 

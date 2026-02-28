@@ -21,14 +21,31 @@ interface TurnBannerProps {
   winner: GamePlayer | null;
   humanPlayerId?: number | null;
   isSpectator?: boolean;
+  /** Winning team name (teams mode) */
+  winningTeam?: string | null;
+  /** Local player's teamId (teams mode) */
+  myTeamId?: string | null;
 }
 
-export function TurnBanner({ currentPlayer, turnNumber, isPlayerTurn, isGameOver, winner, humanPlayerId, isSpectator }: TurnBannerProps) {
+export function TurnBanner({ currentPlayer, turnNumber, isPlayerTurn, isGameOver, winner, humanPlayerId, isSpectator, winningTeam, myTeamId }: TurnBannerProps) {
   let text = '';
   let color: string = THEME.textPrimary;
 
   if (isGameOver) {
-    if (isSpectator) {
+    /* Team victory */
+    if (winningTeam) {
+      const teamColor = THEME.teamColors[winningTeam] ?? THEME.gold;
+      if (isSpectator) {
+        text = `🏁 Team ${winningTeam.toUpperCase()} wins!`;
+        color = teamColor;
+      } else if (myTeamId === winningTeam) {
+        text = `🏆 Victory! — Team ${winningTeam.toUpperCase()} wins!`;
+        color = teamColor;
+      } else {
+        text = `💀 Defeat — Team ${winningTeam.toUpperCase()} wins!`;
+        color = THEME.hpRed;
+      }
+    } else if (isSpectator) {
       text = winner ? `🏁 ${winner.name} wins!` : '🏁 Game Over';
       color = THEME.textSecondary;
     } else {
@@ -251,62 +268,70 @@ interface TurnOrderProps {
 export function TurnOrder({ players, currentPlayerId }: TurnOrderProps) {
   const alive = players.filter((p) => p.alive);
 
+  /* Always show a flat list in actual turn order.
+   * If teams mode, dots use team color instead of class color. */
   return (
     <div style={{
       fontFamily: "'Segoe UI', sans-serif",
     }}>
-      {alive.map((p) => {
-        const isCurrent = p.id === currentPlayerId;
-        const def = CLASS_DEFS[p.classType];
-        const hpPct = p.currentHP / p.maxHP;
-        return (
-          <div
-            key={p.id}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '4px 6px',
-              borderRadius: 6,
-              background: isCurrent ? 'rgba(196,163,90,0.12)' : 'transparent',
-              border: isCurrent ? `1px solid ${THEME.gold}44` : '1px solid transparent',
-              marginBottom: 2,
-            }}
-          >
-            {/* Class icon dot */}
-            <div style={{
-              width: 8,
-              height: 8,
-              borderRadius: '50%',
-              background: def.color,
-              flexShrink: 0,
-            }} />
+      {alive.map((p) => (
+        <TurnOrderRow key={p.id} player={p} isCurrent={p.id === currentPlayerId} />
+      ))}
+    </div>
+  );
+}
 
-            {/* Name */}
-            <span style={{
-              flex: 1,
-              fontSize: 11,
-              color: p.isAI ? '#cc8888' : THEME.textPrimary,
-              fontWeight: isCurrent ? 700 : 400,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}>
-              {p.name}
-            </span>
+function TurnOrderRow({ player: p, isCurrent }: { player: GamePlayer; isCurrent: boolean }) {
+  const def = CLASS_DEFS[p.classType];
+  const hpPct = p.currentHP / p.maxHP;
+  const teamColor = p.teamId ? THEME.teamColors[p.teamId] ?? undefined : undefined;
+  /* Dot color: team color in teams mode, class color otherwise */
+  const dotColor = teamColor ?? def.color;
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        padding: '4px 6px',
+        borderRadius: 6,
+        background: isCurrent ? 'rgba(196,163,90,0.12)' : 'transparent',
+        border: isCurrent ? `1px solid ${THEME.gold}44` : '1px solid transparent',
+        borderLeft: teamColor ? `3px solid ${teamColor}` : undefined,
+        marginBottom: 2,
+      }}
+    >
+      {/* Team/Class dot */}
+      <div style={{
+        width: 8,
+        height: 8,
+        borderRadius: '50%',
+        background: dotColor,
+        flexShrink: 0,
+      }} />
 
-            {/* Mini HP */}
-            <div style={{ width: 30, height: 4, background: 'rgba(255,255,255,0.08)', borderRadius: 2, overflow: 'hidden' }}>
-              <div style={{
-                width: `${hpPct * 100}%`,
-                height: '100%',
-                background: hpPct > 0.5 ? THEME.hpGreen : hpPct > 0.25 ? THEME.hpYellow : THEME.hpRed,
-                borderRadius: 2,
-              }} />
-            </div>
-          </div>
-        );
-      })}
+      {/* Name */}
+      <span style={{
+        flex: 1,
+        fontSize: 11,
+        color: p.isAI ? '#cc8888' : THEME.textPrimary,
+        fontWeight: isCurrent ? 700 : 400,
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        whiteSpace: 'nowrap',
+      }}>
+        {p.name}
+      </span>
+
+      {/* Mini HP */}
+      <div style={{ width: 30, height: 4, background: 'rgba(255,255,255,0.08)', borderRadius: 2, overflow: 'hidden' }}>
+        <div style={{
+          width: `${hpPct * 100}%`,
+          height: '100%',
+          background: hpPct > 0.5 ? THEME.hpGreen : hpPct > 0.25 ? THEME.hpYellow : THEME.hpRed,
+          borderRadius: 2,
+        }} />
+      </div>
     </div>
   );
 }

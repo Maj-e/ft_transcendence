@@ -6,7 +6,7 @@
  *   • ModeSelectScreen — Choose between Local (vs AI) and Online (multiplayer).
  */
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { THEME } from './types';
 import type { GameMode } from './types';
 import { buildUrl } from '../../lib/api';
@@ -160,23 +160,34 @@ type ServerStatus = 'loading' | 'no-room' | 'waiting' | 'in-progress';
  */
 export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTypeProps) {
   const [serverStatus, setServerStatus] = useState<ServerStatus>('loading');
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  /* Poll server to determine current game state */
+  /* Poll server to determine current game state (self-scheduling setTimeout) */
   useEffect(() => {
+    const controller = new AbortController();
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+
     const checkStatus = async () => {
       try {
-        const res = await fetch(buildUrl('/api/game/state'));
+        const res = await fetch(buildUrl('/api/game/state'), { signal: controller.signal });
         if (!res.ok) { setServerStatus('no-room'); return; }
         const data = await res.json();
         if (data.started) setServerStatus('in-progress');
         else if (data.players && data.players.length > 0) setServerStatus('waiting');
         else setServerStatus('no-room');
-      } catch { setServerStatus('no-room'); }
+      } catch (err) {
+        if ((err as Error).name === 'AbortError') return;
+        setServerStatus('no-room');
+      }
+      /* Schedule next poll only after current one finishes */
+      if (!controller.signal.aborted) {
+        timerId = setTimeout(checkStatus, 2000);
+      }
     };
     checkStatus();
-    pollRef.current = setInterval(checkStatus, 2000);
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+    return () => {
+      controller.abort();
+      if (timerId) clearTimeout(timerId);
+    };
   }, []);
 
   return (

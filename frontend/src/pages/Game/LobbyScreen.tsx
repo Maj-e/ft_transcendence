@@ -14,8 +14,8 @@ import { THEME } from './types';
 import type { CharacterClass } from './types';
 import { CLASS_DEFS } from './gameData';
 import { buildUrl } from '../../lib/api';
-import ChatPanel from './ChatPanel';
-import type { ChatMessage } from './useChat';
+import GameChatPanel from './GameChatPanel';
+import type { GameChatMessage } from './useGameChat';
 
 /* ──────────────────────────────────────────────
  * Types
@@ -50,7 +50,7 @@ interface LobbyScreenProps {
   onSetGameMode: (mode: GameModeType) => void;
   onSpectate: () => void;
   onBack: () => void;
-  chatMessages: ChatMessage[];
+  chatMessages: GameChatMessage[];
   onSendChatMessage: (text: string) => void;
   /** If set, skip the create/join/spectate chooser and go straight to this mode. */
   initialMode?: 'create' | 'join' | 'spectate';
@@ -206,7 +206,7 @@ export default function LobbyScreen({
           background: 'rgba(200,50,50,0.2)',
           border: '1px solid #cc3333',
           borderRadius: 8,
-          color: '#ff6666',
+          color: THEME.teamColors.red,
           fontSize: 12,
           marginBottom: 16,
           maxWidth: 400,
@@ -408,7 +408,7 @@ export default function LobbyScreen({
           </div>
           {lobbyPlayers.map((p, i) => {
             const cls = CLASS_DEFS[p.classType as CharacterClass];
-            const teamColor = p.team === 'red' ? '#ff6666' : p.team === 'blue' ? '#6688ff' : undefined;
+            const teamColor = p.team === 'red' ? THEME.teamColors.red : p.team === 'blue' ? THEME.teamColors.blue : undefined;
             const isPlayerHost = hostPlayerId != null && Number(p.id) === hostPlayerId;
             return (
               <div key={String(p.id ?? i)} style={{
@@ -541,9 +541,9 @@ export default function LobbyScreen({
             padding: '8px 12px 4px',
             borderBottom: `1px solid ${THEME.panelBorder}`,
           }}>
-            💬 Lobby Chat
+            💬 Lobby Game Chat
           </div>
-          <ChatPanel
+          <GameChatPanel
             playerName={playerName}
             messages={chatMessages}
             onSendMessage={onSendChatMessage}
