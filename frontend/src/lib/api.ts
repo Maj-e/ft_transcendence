@@ -1,6 +1,6 @@
 /*Configuración de la URL base de la API*/
 // Tomamos la URL de la API desde las variables de entorno.
-// Si no existe, usamos una cadena vacía como valor por defecto.
+// If it does not exist, we use an empty string as the default value.
 
 const API_BASE = ((import.meta as any).env?.VITE_API_URL as string) ?? "";
 
@@ -84,7 +84,7 @@ export async function apiFetch(
 }
 
 /*Definir el tipo de respuesta de la API*/
-// Esto solo dice qué información esperamos recibir de la API
+// This only describes what information we expect to receive from the API
 export type HealthResponse = { 
 	status: string;           // "ok", "unreachable", etc.
 	timestamp: string | number; // fecha y hora

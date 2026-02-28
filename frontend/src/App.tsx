@@ -1,5 +1,4 @@
-export default App;
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, useLocation } from "react-router-dom";
 import Landing from "./pages/Landing/Landing";
 import Home from "./pages/home/Home";
 import AuthSuccess from "./pages/auth/AuthSuccess";
@@ -15,6 +14,13 @@ import HeroDetails from "./pages/Heroes/HeroDetails";
 import MusicController from "./components/MusicController";
 import MuteButton from "./components/MuteButton";
 import SfxMuteButton from "./components/SfxMuteButton";
+import FirefliesBackground from "./FirefliesBackground";
+
+function FirefliesWrapper() {
+	const location = useLocation();
+	const showFireflies = location.pathname !== "/";
+	return showFireflies ? <FirefliesBackground /> : null;
+}
 
 function App() {
 	return (
@@ -22,6 +28,7 @@ function App() {
 			<MusicController />
 			<MuteButton />
 			<SfxMuteButton />
+			<FirefliesWrapper />
 			<Routes>
 				<Route path="/" element={<Landing />} />
 				<Route path="/home" element={<Home />} />
@@ -35,8 +42,9 @@ function App() {
 				<Route path="/monitor" element={<Monitor />} />
 				<Route path="/web" element={<Web />} />
 				<Route path="/game" element={<Game />} />
-			</Routes>	
-		</Router>		
+			</Routes>
+		</Router>
 	);
-}	
+}
 
+export default App;

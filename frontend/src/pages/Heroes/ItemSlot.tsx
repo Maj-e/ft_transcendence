@@ -1,5 +1,5 @@
 
-import "./ItemSlot.css";
+// Tailwind conversion: removed CSS import
 
 export type Item = {
   id: string;
@@ -10,23 +10,24 @@ export type Item = {
 };
 
 export function ItemSlot({ item }: { item: Item }) {
-  if (!item) return <div className="item-slot empty" />;
+  if (!item) {
+    return (
+      <div className="cursor-pointer w-24 h-24 bg-gray-800 rounded-xl shadow-lg p-2 flex flex-col items-center justify-center transition hover:scale-105 hover:bg-gray-800/90" />
+    );
+  }
   return (
-    <div className="item-slot">{item.name}</div>
+    <div className="cursor-pointer w-24 h-24 bg-gray-800 rounded-xl shadow-lg p-2 flex flex-col items-center justify-center transition hover:scale-105 hover:bg-gray-800/90 text-white text-center text-ellipsis">
+      {item.name}
+    </div>
   );
 }
 
 export function ItemSlotRow({ items, onItemClick }: { items: Item[], onItemClick?: (item: Item) => void }) {
   if (!items || items.length === 0) return null;
   return (
-    <div className="item-slots-row">
+    <div className="flex flex-wrap gap-4">
       {items.map(item => (
-        <div
-          className="item-slot"
-          key={item.id}
-          onClick={() => onItemClick && onItemClick(item)}
-          style={{ cursor: onItemClick ? 'pointer' : undefined }}
-        >
+        <div key={item.id} onClick={() => onItemClick && onItemClick(item)}>
           <ItemSlot item={item} />
         </div>
       ))}
