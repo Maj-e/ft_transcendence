@@ -112,6 +112,7 @@ function createPlayer(
     maxMagicPoints: classType === 'mage' ? 10 : 0,
     spells: classType === 'mage' ? [...MAGE_SPELLS] : [],
     cooldowns: {},
+    teamId: null,
   };
 
   /* Apply passive talents to stats. */
@@ -392,8 +393,8 @@ export class GameEngine {
     if (attacker.hasCommitted || attacker.alreadyAttacked) return null;
     if (!attacker.weapon) return null;
 
-    /* Range check (Manhattan). */
-    const dist = manhattan(attacker.position, target.position);
+    /* Range check (Chebyshev — consistent with getValidTargets / getAttackRange). */
+    const dist = chebyshev(attacker.position, target.position);
     if (dist > attacker.weapon.range) return null;
 
     /* Resolve attack skill modifier. */

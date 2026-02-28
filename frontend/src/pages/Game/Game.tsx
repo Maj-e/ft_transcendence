@@ -4,50 +4,23 @@
  * Phase flow:  nameEntry → modeSelect → [online: joinType →] classSelect → lobby → initiative → playing → gameOver
  *
  * This file wires together all sub-modules:
- *   • gameHelpers   – constants, grid↔world, camera math
- *   • useAnimations – walk / attack / remote-move animation hooks
- *   • useGameActions – move, attack, end-turn, weapon-change handlers
- *   • useAI         – AI turn loop (local mode only)
- *   • PhaseScreens  – name entry & mode-select UI
- *   • SimpleZoom    – scroll-wheel zoom component
+ *   • gameHelpers      – constants, grid↔world, camera math
+ *   • useAnimations    – walk / attack / remote-move animation hooks
+ *   • useGameActions   – move, attack, end-turn, weapon-change handlers
+ *   • useAI            – AI turn loop (local mode only)
+ *   • PhaseScreens     – name entry, mode-select, join-type UI
+ *   • SimpleZoom       – scroll-wheel zoom component
+ *   • CanvasErrorBoundary – 3-D crash recovery
+ *   • LeftSidebar      – player stats, weapons, spells, turn order
+ *   • RightSidebar     – combat log, game chat
+ *   • GameScene        – Three.js Canvas (board, lights, player meshes, controls)
+ *   • GameOverlays     – initiative, countdown, abandon, action panel, hints
  *
- * The render section is intentionally kept flat (no nested ternaries) so
- * each game phase maps to a clear early-return block.
+ * The render section delegates to extracted sub-components so each concern
+ * lives in its own file, making diffs and merges cleaner.
  */
 
-import { Canvas } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
-import * as THREE from 'three';
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-
-/* ── Error Boundary — catches 3-D / runtime rendering errors ── */
-class CanvasErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  { hasError: boolean; error: string }
-> {
-  constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false, error: '' };
-  }
-  static getDerivedStateFromError(err: Error) {
-    return { hasError: true, error: err.message || String(err) };
-  }
-  componentDidCatch(err: Error, info: React.ErrorInfo) {
-    console.error('[CanvasErrorBoundary]', err, info);
-  }
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ff6666', flexDirection: 'column', gap: 12, padding: 24, textAlign: 'center' }}>
-          <h2 style={{ color: '#c4a35a', margin: 0 }}>⚠ Render Error</h2>
-          <p style={{ maxWidth: 500, fontSize: 13, lineHeight: 1.5, opacity: 0.8 }}>{this.state.error}</p>
-          <button onClick={() => this.setState({ hasError: false, error: '' })} style={{ padding: '8px 20px', background: '#c4a35a', border: 'none', borderRadius: 6, color: '#1a1a2e', fontWeight: 600, cursor: 'pointer' }}>Retry</button>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 
 /* ── Type imports ── */
 import type {
@@ -61,19 +34,9 @@ import { chebyshev, manhattan } from './Actions';
 
 /* ── Sub-modules ── */
 import { GameEngine } from './GameEngine';
-import { Board } from './Boards';
-import { PlayerMesh } from './PlayerMesh';
 import ClassSelect from './ClassSelect';
-import PanelPlayer from './PanelPlayer';
-import ActionPanel from './ActionPanel';
-import CombatLog from './CombatLog';
-import { TurnBanner, ActionBar, TurnOrder } from './HUD';
-import Collapsible from './Collapsible';
-import GameChatPanel from './GameChatPanel';
-import MedievalBg from './MedievalBg';
-import WeaponsPanel from './WeaponsPanel';
+import { TurnBanner, ActionBar } from './HUD';
 import LobbyScreen from './LobbyScreen';
-import InitiativeRoll from './InitiativeRoll';
 import type { InitiativeRollData } from './InitiativeRoll';
 import { useMultiplayer } from './useMultiplayer';
 import { useGameChat } from './useGameChat';
@@ -94,8 +57,14 @@ import { useGameActions } from './useGameActions';
 import { useAI } from './useAI';
 import { PlayerNameForm, ModeSelectScreen, JoinTypeScreen } from './PhaseScreens';
 import type { OnlineJoinType } from './PhaseScreens';
-import SimpleZoom from './SimpleZoom';
 import { buildUrl } from '../../lib/api';
+
+/* ── Extracted render sub-components ── */
+import CanvasErrorBoundary from './CanvasErrorBoundary';
+import LeftSidebar from './LeftSidebar';
+import RightSidebar from './RightSidebar';
+import GameScene from './GameScene';
+import GameOverlays from './GameOverlays';
 
 /* ══════════════════════════════════════════════
  * MAIN COMPONENT
@@ -796,7 +765,8 @@ export default function Game() {
     setAnimBusy(false);
     setDyingIds(new Set());
     prevAliveRef.current = new Set();
-    setPhase('classSelect');
+    /* Online → go back to create/join/spectate; Local → class select */
+    setPhase(gameMode === 'online' ? 'joinType' : 'classSelect');
   }, [gameMode, mpActions]);
 
   /** Return to mode select and clean up. */
@@ -1303,224 +1273,81 @@ export default function Game() {
       }}
       onPointerDown={handlePointerDown}
     >
-      {/* Initiative roll overlay */}
-      {showInitiative && (
-        <div style={{
-          position: 'absolute', inset: 0, zIndex: 100,
-          background: 'rgba(5,4,3,0.75)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          opacity: initiativeFading ? 0 : 1,
-          transition: 'opacity 0.5s ease',
-          pointerEvents: initiativeFading ? 'none' : 'auto',
-        }}>
-          <InitiativeRoll rolls={initiativeRolls} onComplete={onInitiativeComplete} />
-        </div>
-      )}
+      {/* Overlays: initiative, countdown, abandon, camera, action panel, AI, select hint */}
+      <GameOverlays
+        showInitiative={showInitiative}
+        initiativeFading={initiativeFading}
+        initiativeRolls={initiativeRolls}
+        onInitiativeComplete={onInitiativeComplete}
+        isGameOver={isGameOver}
+        countdown={countdown}
+        gameMode={gameMode}
+        onBackToMenu={handleBackToMenu}
+        onRecenterCamera={handleRecenterCamera}
+        aiTurnActive={aiTurnActive}
+        isPlayerTurn={isPlayerTurn}
+        selectedPlayerId={selectedPlayerId}
+        animBusy={animBusy}
+        actionTarget={actionTarget}
+        attackOptions={attackOptions}
+        onAttack={handleAttack}
+        onCloseActionPanel={() => setActionTarget(null)}
+        humanPlayer={humanPlayer}
+      />
 
-      {/* Left sidebar */}
+      {/* Left sidebar: stats, weapons, spells, turn order */}
       {!showInitiative && (
-        <div style={{
-          position: 'absolute', top: 52, left: 12, zIndex: 20,
-          display: 'flex', flexDirection: 'column', gap: 8,
-          width: 'clamp(170px, 16vw, 230px)',
-          maxHeight: 'calc(100vh - 120px)', overflowY: 'auto',
-          scrollbarWidth: 'thin', scrollbarColor: `${THEME.panelBorder} transparent`,
-        }}>
-          {/* Hide player-specific panels for spectators (no humanPlayer) */}
-          {!isSpectator && humanPlayer && (
-            <>
-              <Collapsible title="Player Stats" defaultOpen>
-                <PanelPlayer player={humanPlayer} />
-              </Collapsible>
-
-              <Collapsible title="Weapons" defaultOpen>
-                <WeaponsPanel
-                  player={humanPlayer}
-                  isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
-                  onChangeWeapon={handleChangeWeapon}
-                />
-              </Collapsible>
-            </>
-          )}
-
-          {!isSpectator && (
-          <>
-          <div style={{ display: selfSpells.length > 0 ? 'block' : 'none' }}>
-            <Collapsible title="Spells" defaultOpen>
-              <div style={{ padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
-                {selfSpells.map((s) => (
-                  <button
-                    key={s.id}
-                    onClick={() => handleSelfSpell(s.id)}
-                    title={`${s.description} (${s.mpCost} MP)`}
-                    style={{
-                      padding: '5px 8px', background: 'rgba(100,70,200,0.2)',
-                      border: '1px solid rgba(100,70,200,0.4)', borderRadius: 6,
-                      color: '#a888ff', fontSize: 11, cursor: 'pointer', textAlign: 'left',
-                      display: 'flex', justifyContent: 'space-between', transition: 'background 0.15s',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(100,70,200,0.35)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(100,70,200,0.2)')}
-                  >
-                    <span>🔮 {s.name}</span>
-                    <span style={{ fontSize: 9, opacity: 0.7 }}>{s.mpCost} MP</span>
-                  </button>
-                ))}
-              </div>
-            </Collapsible>
-          </div>
-
-          <div style={{ display: areaSpells.length > 0 ? 'block' : 'none' }}>
-            <Collapsible title="Area Spells" defaultOpen>
-              <div style={{ padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
-                {areaSpellPending && (
-                  <div style={{ fontSize: 9, color: '#d4a0ff', padding: '2px 4px', textAlign: 'center', opacity: 0.8 }}>
-                    Click a purple cell to cast
-                  </div>
-                )}
-                {areaSpells.map((s) => (
-                  <button
-                    key={s.id}
-                    onClick={() => handleAreaSpellSelect(s.id)}
-                    title={`${s.description} (${s.mpCost} MP, range ${s.range})`}
-                    style={{
-                      padding: '5px 8px',
-                      background: areaSpellPending === s.id ? 'rgba(153,51,255,0.45)' : 'rgba(153,51,255,0.2)',
-                      border: `1px solid ${areaSpellPending === s.id ? 'rgba(153,51,255,0.8)' : 'rgba(153,51,255,0.4)'}`,
-                      borderRadius: 6,
-                      color: '#d4a0ff', fontSize: 11, cursor: 'pointer', textAlign: 'left',
-                      display: 'flex', justifyContent: 'space-between', transition: 'background 0.15s',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = areaSpellPending === s.id ? 'rgba(153,51,255,0.55)' : 'rgba(153,51,255,0.35)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = areaSpellPending === s.id ? 'rgba(153,51,255,0.45)' : 'rgba(153,51,255,0.2)')}
-                  >
-                    <span>💥 {s.name}</span>
-                    <span style={{ fontSize: 9, opacity: 0.7 }}>{s.mpCost} MP</span>
-                  </button>
-                ))}
-              </div>
-            </Collapsible>
-          </div>
-          </>
-          )}
-
-          <Collapsible title="Turn Order" defaultOpen>
-            <div style={{ padding: 6 }}>
-              <TurnOrder players={players} currentPlayerId={currentPlayer?.id ?? null} />
-            </div>
-          </Collapsible>
-        </div>
+        <LeftSidebar
+          isSpectator={isSpectator}
+          humanPlayer={humanPlayer}
+          isPlayerTurn={isPlayerTurn}
+          aiTurnActive={aiTurnActive}
+          animBusy={animBusy}
+          players={players}
+          currentPlayerId={currentPlayer?.id ?? null}
+          onChangeWeapon={handleChangeWeapon}
+          selfSpells={selfSpells}
+          onSelfSpell={handleSelfSpell}
+          areaSpells={areaSpells}
+          areaSpellPending={areaSpellPending}
+          onAreaSpellSelect={handleAreaSpellSelect}
+        />
       )}
 
       {/* 3-D Canvas */}
       <CanvasErrorBoundary>
-        <Canvas
-          camera={{ position: cameraPos, fov: FOV }}
-          shadows
-          style={{ background: '#0d0a06', flex: 1 }}
-          onCreated={({ gl }) => {
-            /* Suppress noisy "Context Lost" errors from Three.js on unmount / tab switch */
-            const canvas = gl.domElement;
-            canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); });
-          }}
-        >
-          <ambientLight intensity={0.4} />
-          <directionalLight
-            position={[10, 25, 10]} intensity={1.2} castShadow
-            shadow-mapSize-width={2048} shadow-mapSize-height={2048}
-            shadow-camera-far={80}
-            shadow-camera-left={-22} shadow-camera-right={22}
-            shadow-camera-top={22}  shadow-camera-bottom={-22}
-          />
-          <hemisphereLight args={['#c0a060', '#2d2d1a', 0.5]} />
-
-          <MedievalBg boardSize={GRID_SIZE * CELL_SIZE} spectators={gameMode === 'online' ? (mpState.serverState?.spectators ?? []) : []} />
-
-          <Board
-            gridSize={GRID_SIZE} cellSize={CELL_SIZE}
-            selectedCell={selectedCell} moveCells={moveCells} attackCells={attackCells}
-            areaTargetCells={areaTargetCells}
-            occupiedTeamCells={occupiedTeamCells}
-            onCellClick={handleCellClick}
-          />
-
-          {/* Only render player meshes after initiative overlay completes */}\n          {!showInitiative && visiblePlayers.map((p) => {
-            const anim = playerAnims[p.id];
-            const isDying = dyingIds.has(p.id);
-            return (
-              <PlayerMesh
-                key={p.id} player={p}
-                gridSize={GRID_SIZE} cellSize={CELL_SIZE}
-                isSelected={!isDying && p.id === selectedPlayerId}
-                isCurrentTurn={!isDying && p.id === currentPlayer?.id}
-                animatedPos={anim?.worldPos}
-                facingAngle={anim?.facingAngle ?? 0}
-                animState={isDying ? 'death' : (anim?.animState ?? 'idle')}
-                onClick={() => !isDying && handlePlayerMeshClick(p)}
-              />
-            );
-          })}
-
-          <SimpleZoom controlsRef={orbitControlsRef} />
-          <OrbitControls
-            ref={orbitControlsRef}
-            target={[0, 0, 0]}
-            maxPolarAngle={Math.PI / 2.2}
-            minDistance={3}
-            maxDistance={Math.max(40, GRID_SIZE * CELL_SIZE * 2.5)}
-            enablePan enableZoom={false}
-            mouseButtons={{
-              LEFT: THREE.MOUSE.PAN,
-              MIDDLE: THREE.MOUSE.DOLLY,
-              RIGHT: THREE.MOUSE.ROTATE,
-            }}
-            panSpeed={1.2}
-          />
-        </Canvas>
+        <GameScene
+          cameraPos={cameraPos}
+          fov={FOV}
+          gridSize={GRID_SIZE}
+          cellSize={CELL_SIZE}
+          selectedCell={selectedCell}
+          moveCells={moveCells}
+          attackCells={attackCells}
+          areaTargetCells={areaTargetCells}
+          occupiedTeamCells={occupiedTeamCells}
+          onCellClick={handleCellClick}
+          showPlayers={!showInitiative}
+          visiblePlayers={visiblePlayers}
+          playerAnims={playerAnims}
+          dyingIds={dyingIds}
+          humanPlayer={humanPlayer}
+          currentPlayer={currentPlayer}
+          onPlayerMeshClick={handlePlayerMeshClick}
+          orbitControlsRef={orbitControlsRef}
+          spectators={gameMode === 'online' ? (mpState.serverState?.spectators ?? []) : []}
+        />
       </CanvasErrorBoundary>
 
-      {/* Right sidebar */}
+      {/* Right sidebar: combat log, chat */}
       {!showInitiative && (
-        <div style={{
-          position: 'absolute', top: 52, right: 12, zIndex: 20,
-          width: 'clamp(170px, 16vw, 230px)',
-          display: 'flex', flexDirection: 'column', gap: 8,
-          maxHeight: 'calc(100vh - 120px)', overflowY: 'auto',
-          scrollbarWidth: 'thin', scrollbarColor: `${THEME.panelBorder} transparent`,
-        }}>
-          <Collapsible title="Combat Log" defaultOpen>
-            <CombatLog entries={gameMode === 'online' ? mpCombatLog : (gameState?.log ?? [])} />
-          </Collapsible>
-
-          {gameMode === 'online' && (
-            <Collapsible title="💬 Game Chat" defaultOpen={false}>
-              <GameChatPanel
-                playerName={playerName}
-                messages={chat.messages}
-                onSendMessage={chat.sendMessage}
-              />
-            </Collapsible>
-          )}
-        </div>
-      )}
-
-      {/* Abandon button */}
-      {!showInitiative && (
-        <button
-          onClick={() => { playSoundClick(); handleBackToMenu(); }}
-          title="Abandon battle"
-          style={{
-            position: 'absolute', top: 12, left: 12, zIndex: 30,
-            background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(180,60,60,0.4)',
-            borderRadius: 8, color: '#e0b0b0', fontSize: 13, fontWeight: 600,
-            cursor: 'pointer', padding: '6px 14px',
-            display: 'flex', alignItems: 'center', gap: 6, transition: 'background 0.15s',
-          }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(180,60,60,0.35)'; e.currentTarget.style.color = '#ffcccc'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(0,0,0,0.5)'; e.currentTarget.style.color = '#e0b0b0'; }}
-        >
-          ← Abandon
-        </button>
+        <RightSidebar
+          gameMode={gameMode}
+          combatLog={gameMode === 'online' ? mpCombatLog : (gameState?.log ?? [])}
+          playerName={playerName}
+          chatMessages={chat.messages}
+          onSendChatMessage={chat.sendMessage}
+        />
       )}
 
       {/* HUD: Turn banner */}
@@ -1534,35 +1361,6 @@ export default function Game() {
         myTeamId={humanPlayer?.teamId ?? null}
       />
 
-      {/* Post-game countdown overlay (online only) */}
-      {isGameOver && countdown !== null && gameMode === 'online' && (
-        <div style={{
-          position: 'absolute',
-          top: 60,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 25,
-          background: 'rgba(0,0,0,0.75)',
-          border: `1px solid ${THEME.panelBorder}`,
-          borderRadius: 12,
-          padding: '12px 28px',
-          textAlign: 'center',
-          fontFamily: "'Segoe UI', sans-serif",
-        }}>
-          <div style={{ color: THEME.textSecondary, fontSize: 11, marginBottom: 4 }}>
-            Returning to menu in
-          </div>
-          <div style={{
-            color: countdown <= 5 ? THEME.hpRed : THEME.gold,
-            fontSize: 28,
-            fontWeight: 700,
-            letterSpacing: 2,
-          }}>
-            {countdown}
-          </div>
-        </div>
-      )}
-
       {/* HUD: Action bar */}
       <ActionBar
         isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
@@ -1573,61 +1371,6 @@ export default function Game() {
         selectedPlayerId={selectedPlayerId}
         humanPlayer={humanPlayer}
       />
-
-      {/* Camera recenter */}
-      <button
-        onClick={() => { playSoundClick(); handleRecenterCamera(); }} title="Recenter camera"
-        style={{
-          position: 'absolute', bottom: 14, right: 14, zIndex: 30,
-          width: 40, height: 40, borderRadius: '50%',
-          border: `1px solid ${THEME.panelBorder}`, background: THEME.panelBg,
-          color: THEME.gold, fontSize: 20, cursor: 'pointer',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.5)', transition: 'background 0.15s, transform 0.15s',
-        }}
-        onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(196,163,90,0.2)'; e.currentTarget.style.transform = 'scale(1.1)'; }}
-        onMouseLeave={(e) => { e.currentTarget.style.background = THEME.panelBg; e.currentTarget.style.transform = 'scale(1)'; }}
-      >
-        ⌖
-      </button>
-
-      {/* Action panel with attack options */}
-      {actionTarget && (
-        <ActionPanel
-          target={actionTarget}
-          canAttack={attackOptions.length > 0}
-          onAttack={() => { if (attackOptions.length > 0) handleAttack(attackOptions[0].skill); }}
-          onClose={() => setActionTarget(null)}
-          screenPos={null}
-          attackOptions={attackOptions}
-          onAttackWithSkill={handleAttack}
-          humanPlayer={humanPlayer}
-        />
-      )}
-
-      {/* AI turn overlay */}
-      {aiTurnActive && (
-        <div style={{
-          position: 'absolute', bottom: 60, left: '50%', transform: 'translateX(-50%)',
-          background: 'rgba(30,20,10,0.85)', border: `1px solid ${THEME.panelBorder}`,
-          borderRadius: 8, padding: '8px 20px', color: '#ff8888', fontSize: 13,
-          fontWeight: 600, zIndex: 25, letterSpacing: 0.5,
-        }}>
-          Enemy is thinking...
-        </div>
-      )}
-
-      {/* Select hint */}
-      {isPlayerTurn && !selectedPlayerId && !aiTurnActive && !animBusy && (
-        <div style={{
-          position: 'absolute', bottom: 80, left: '50%', transform: 'translateX(-50%)',
-          background: 'rgba(30,20,10,0.85)', border: `1px solid ${THEME.panelBorder}`,
-          borderRadius: 8, padding: '8px 20px', color: THEME.gold, fontSize: 13,
-          fontWeight: 600, zIndex: 25, letterSpacing: 0.5, animation: 'pulse 2s infinite',
-        }}>
-          Click your character to select — Move first, then attack
-        </div>
-      )}
     </div>
   );
 }

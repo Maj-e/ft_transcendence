@@ -296,8 +296,10 @@ function TurnOrderRow({ player: p, isCurrent }: { player: GamePlayer; isCurrent:
         padding: '4px 6px',
         borderRadius: 6,
         background: isCurrent ? 'rgba(196,163,90,0.12)' : 'transparent',
-        border: isCurrent ? `1px solid ${THEME.gold}44` : '1px solid transparent',
-        borderLeft: teamColor ? `3px solid ${teamColor}` : undefined,
+        borderTop: isCurrent ? `1px solid ${THEME.gold}44` : '1px solid transparent',
+        borderRight: isCurrent ? `1px solid ${THEME.gold}44` : '1px solid transparent',
+        borderBottom: isCurrent ? `1px solid ${THEME.gold}44` : '1px solid transparent',
+        borderLeft: teamColor ? `3px solid ${teamColor}` : (isCurrent ? `1px solid ${THEME.gold}44` : '1px solid transparent'),
         marginBottom: 2,
       }}
     >
