@@ -130,7 +130,7 @@ export function Board({
           emissiveIntensity = 0.5;
           opacity = 0.92;
         } else if (isAttack) {
-          emissive = '#cc3333';
+          emissive = teamOccupied ?? '#cc3333';
           emissiveIntensity = 0.5;
           opacity = 0.92;
         } else if (isMove) {

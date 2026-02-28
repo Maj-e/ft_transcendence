@@ -107,7 +107,8 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
           setState((s) => ({
             ...s,
             serverState: data,
-            status: s.status === 'joined' || s.status === 'playing' ? s.status : s.status,
+            /* Promote to 'playing' once the server reports the game has started */
+            status: data.started && s.status === 'joined' ? 'playing' : s.status,
             lobbyPlayers: data.players?.map((p: any) => ({
               id: p.id,
               name: p.name,
