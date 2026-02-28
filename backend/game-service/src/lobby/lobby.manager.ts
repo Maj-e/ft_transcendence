@@ -104,14 +104,14 @@ export class LobbyManager implements OnModuleInit {
 
         const players = [...lobby.players.values()];
 
-        const gameId = randomUUID();
-        const game = new GameInstance(gameId, players);
+        const { gameId } = this.gameService.createGameFromLobby(players);
 
-        // Register the game in GameService
-        this.gameService.registerGame(gameId, game);
         lobby.status = "in-game";
 
-        return { gameId, players: players.map(p => ({ id: p.id, name: p.name })) };
+        return {
+            gameId,
+            players: players.map(p => ({ id: p.id, name: p.name }))
+        };
     }
 
     getGame(gameId: string) {
