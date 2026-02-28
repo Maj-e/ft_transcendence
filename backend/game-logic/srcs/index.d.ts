@@ -7,6 +7,7 @@ export class TurnManager {
     map: any;
     gameOver: boolean;
     _lastInitiativeRolls: any[];
+    gameMode: any;
     
     addPlayer(player: any): void;
     isPlayerTurn(playerId: number | string): boolean;

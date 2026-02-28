@@ -3,6 +3,8 @@ import { TurnManager, CharacterFactory, getSpell } from '@game/logic';
 import { map } from '@game/logic';
 import { GameInstance } from './game.instance';
 
+//  Temporary TEAMS
+const TEAMS = ['red', 'blue'];
 
 @Injectable()
 export class GameService {
@@ -52,7 +54,7 @@ export class GameService {
     };
   }
 
-  joinGame(userId: string, name: string, classType: string, teamId?: string) {
+  joinGame(userId: string, name: string, classType: string) {
     if (!this.turnManager.isValidName(name)) {
       return {
         error: 'Name already taken',
@@ -65,7 +67,15 @@ export class GameService {
     const id = this.nextPlayerId++;
     player.id = id;
     player.position = this.turnManager.generateRandomPosition();
-    if (teamId) player.teamId = teamId;
+
+    if (this.gameMode === 'teams') {
+      const teamCounts = TEAMS.map(team =>
+          Array.from(this.turnManager.players.values()).filter(p => p.teamId === team).length); 
+      const minCount = Math.min(...teamCounts);
+      const teamId = TEAMS[teamCounts.indexOf(minCount)];
+      player.teamId = teamId;
+    }
+    
     this.playerClasses[id] = classType;
     this.turnManager.addPlayer(player);
 
@@ -101,6 +111,7 @@ export class GameService {
     ) as unknown as { players: any[]; rolls: any[] };
     this.turnManager.players = initResult.players;
     this.turnManager.currentIndex = 0;
+    this.turnManager.gameMode = this.gameMode;
     this.started = true;
     return {
       success: true,

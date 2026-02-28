@@ -43,7 +43,7 @@ export class GameController {
     // TODO(auth): Replace getTempUserId with extractUserId when login is integrated
     const userId = this.getTempUserId(headers);
     const { name, classType, teamId } = body;
-    return this.game.joinGame(userId, name, classType, teamId);
+    return this.game.joinGame(userId, name, classType);
   }
 
   @Post('start')
