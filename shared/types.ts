@@ -149,6 +149,16 @@ export interface Friendship {
   updatedAt: string;
 }
 
+// ── Privacy Settings ────────────────────────────────────────────────────────
+
+export interface PrivacySettings {
+  showLevel: boolean;
+  showProjects: boolean;
+  showStats: boolean;
+  showFriends: boolean;
+  showStatus: boolean;
+}
+
 // ── User Management: Public Profile ─────────────────────────────────────────
 
 export interface PublicProfile {
@@ -164,4 +174,5 @@ export interface PublicProfile {
   profileData: ProfileData;
   customizationPoints: number;
   createdAt: string;
+  privacySettings: PrivacySettings;
 }

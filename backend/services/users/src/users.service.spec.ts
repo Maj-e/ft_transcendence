@@ -5,7 +5,7 @@
 
 import { NotFoundException, BadRequestException, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 import { AccountsService } from './users.service';
-import { UserAccountEntity, ProfileDataJson } from './entities/user-account.entity';
+import { UserAccountEntity, ProfileDataJson, DEFAULT_PRIVACY_SETTINGS } from './entities/user-account.entity';
 
 // ── Mock repository ─────────────────────────────────────────────────────────
 
@@ -55,6 +55,7 @@ function mockAccount(overrides: Partial<UserAccountEntity> = {}): UserAccountEnt
     statusMessage: 'Hello!',
     customAvatar: null,
     lastSeenAt: null,
+    privacySettings: { ...DEFAULT_PRIVACY_SETTINGS },
     createdAt: new Date('2024-01-01'),
     updatedAt: new Date('2024-06-01'),
     lastLoginAt: new Date('2024-06-01'),
@@ -271,6 +272,145 @@ describe('AccountsService', () => {
 
       const result = await service.removeAvatar(account.id);
       expect(result.customAvatar).toBeNull();
+    });
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // updatePrivacySettings
+  // ════════════════════════════════════════════════════════════════════════
+
+  describe('updatePrivacySettings', () => {
+    it('should set a single privacy field (partial merge)', async () => {
+      const account = mockAccount({
+        privacySettings: {
+          showLevel: true,
+          showProjects: true,
+          showStats: true,
+          showFriends: true,
+          showStatus: true,
+        },
+      });
+      mockRepo.findOne.mockResolvedValue(account);
+      mockRepo.save.mockImplementation((a: any) => Promise.resolve(a));
+
+      const result = await service.updatePrivacySettings(account.id, { showProjects: false });
+      expect(result.privacySettings).toEqual({
+        showLevel: true,
+        showProjects: false,
+        showStats: true,
+        showFriends: true,
+        showStatus: true,
+      });
+    });
+
+    it('should update multiple privacy fields at once', async () => {
+      const account = mockAccount({
+        privacySettings: {
+          showLevel: true,
+          showProjects: true,
+          showStats: true,
+          showFriends: true,
+          showStatus: true,
+        },
+      });
+      mockRepo.findOne.mockResolvedValue(account);
+      mockRepo.save.mockImplementation((a: any) => Promise.resolve(a));
+
+      const result = await service.updatePrivacySettings(account.id, {
+        showLevel: false,
+        showFriends: false,
+        showStatus: false,
+      });
+      expect(result.privacySettings).toEqual({
+        showLevel: false,
+        showProjects: true,
+        showStats: true,
+        showFriends: false,
+        showStatus: false,
+      });
+    });
+
+    it('should throw NotFoundException for unknown user', async () => {
+      mockRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.updatePrivacySettings('nonexistent-id', { showLevel: false }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('should persist via repo.save', async () => {
+      const account = mockAccount({
+        privacySettings: {
+          showLevel: true,
+          showProjects: true,
+          showStats: true,
+          showFriends: true,
+          showStatus: true,
+        },
+      });
+      mockRepo.findOne.mockResolvedValue(account);
+      mockRepo.save.mockImplementation((a: any) => Promise.resolve(a));
+
+      await service.updatePrivacySettings(account.id, { showStats: false });
+      expect(mockRepo.save).toHaveBeenCalledTimes(1);
+      expect(mockRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          privacySettings: expect.objectContaining({ showStats: false }),
+        }),
+      );
+    });
+
+    it('should not alter other entity fields', async () => {
+      const account = mockAccount({
+        statusMessage: 'Keep me!',
+        privacySettings: {
+          showLevel: true,
+          showProjects: true,
+          showStats: true,
+          showFriends: true,
+          showStatus: true,
+        },
+      });
+      mockRepo.findOne.mockResolvedValue(account);
+      mockRepo.save.mockImplementation((a: any) => Promise.resolve(a));
+
+      await service.updatePrivacySettings(account.id, { showProjects: false });
+      expect(account.statusMessage).toBe('Keep me!');
+      expect(account.login).toBe('testuser');
+    });
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // getPublicProfile — privacySettings in response
+  // ════════════════════════════════════════════════════════════════════════
+
+  describe('getPublicProfile privacySettings', () => {
+    it('should include privacySettings in public profile response', async () => {
+      const privacy = {
+        showLevel: false,
+        showProjects: true,
+        showStats: false,
+        showFriends: true,
+        showStatus: true,
+      };
+      const account = mockAccount({ privacySettings: privacy });
+      mockRepo.findOne.mockResolvedValue(account);
+
+      const result = await service.getPublicProfile(account.id);
+      expect(result.privacySettings).toEqual(privacy);
+    });
+
+    it('should use defaults when privacySettings is null/undefined', async () => {
+      const account = mockAccount({ privacySettings: undefined as any });
+      mockRepo.findOne.mockResolvedValue(account);
+
+      const result = await service.getPublicProfile(account.id);
+      expect(result.privacySettings).toEqual({
+        showLevel: true,
+        showProjects: true,
+        showStats: true,
+        showFriends: true,
+        showStatus: true,
+      });
     });
   });
 });

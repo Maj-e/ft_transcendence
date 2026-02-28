@@ -2,8 +2,13 @@
 //
 // Response DTO for the public profile endpoint.
 // Explicitly defines the shape of public-facing user data.
+// Includes privacySettings so the frontend can filter display for non-friends.
 
-import type { ProfileDataJson } from "../entities/user-account.entity";
+import type {
+  ProfileDataJson,
+  PrivacySettingsJson,
+} from "../entities/user-account.entity";
+import { DEFAULT_PRIVACY_SETTINGS } from "../entities/user-account.entity";
 
 export class PublicProfileResponseDto {
   id!: string;
@@ -18,6 +23,7 @@ export class PublicProfileResponseDto {
   profileData!: ProfileDataJson;
   customizationPoints!: number;
   createdAt!: Date;
+  privacySettings!: PrivacySettingsJson;
 
   static fromEntity(
     account: {
@@ -30,6 +36,7 @@ export class PublicProfileResponseDto {
       profileData: ProfileDataJson;
       customizationPoints: number;
       createdAt: Date;
+      privacySettings?: PrivacySettingsJson;
     },
     online: boolean,
   ): PublicProfileResponseDto {
@@ -46,6 +53,7 @@ export class PublicProfileResponseDto {
     dto.profileData = account.profileData;
     dto.customizationPoints = account.customizationPoints;
     dto.createdAt = account.createdAt;
+    dto.privacySettings = account.privacySettings ?? DEFAULT_PRIVACY_SETTINGS;
     return dto;
   }
 }

@@ -2,16 +2,22 @@
 //
 // "Info" tab — 42 Intra data with approved projects sorted by date.
 // Uses CSS variable --accent (set by Profile.tsx) for coalition-colored accents.
+// Respects privacy settings: owner & friends see everything,
+// non-friends only see sections the user has made public.
 
 import { useState } from "react";
 import type { ProfileData } from "../types";
 
 interface Props {
   profile: ProfileData;
+  isOwn: boolean;
+  isFriend: boolean;
 }
 
-export default function ProfileInfo({ profile }: Props) {
+export default function ProfileInfo({ profile, isOwn, isFriend }: Props) {
   const pd = profile.profileData;
+  const privacy = profile.privacySettings;
+  const canSeeAll = isOwn || isFriend;
   const [showAllProjects, setShowAllProjects] = useState(false);
 
   const projects = pd.approvedProjects ?? [];
@@ -29,11 +35,32 @@ export default function ProfileInfo({ profile }: Props) {
     ? sortedProjects
     : sortedProjects.slice(0, 5);
 
+  const showLevel = canSeeAll || privacy?.showLevel;
+  const showProjects = canSeeAll || privacy?.showProjects;
+
+  // If nothing is visible, show a minimal message
+  if (!showLevel && !showProjects) {
+    return (
+      <div className="rounded-xl border border-gray-700/50 bg-gray-800/80 p-6 text-center backdrop-blur">
+        <svg className="mx-auto mb-2 h-8 w-8 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <p className="text-sm text-gray-500">
+          This information is private
+        </p>
+        <p className="mt-1 text-xs text-gray-600">
+          Only friends can see the full profile
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      {/* Cursus progress */}
-      <Card title="Cursus Progress">
-        <div className="space-y-3 p-4">
+      {/* Cursus progress — gated by showLevel */}
+      {showLevel && (
+        <Card title="Cursus Progress">
+          <div className="space-y-3 p-4">
           {/* Level bar — uses coalition accent */}
           <div>
             <div className="mb-1.5 flex items-center justify-between">
@@ -78,9 +105,10 @@ export default function ProfileInfo({ profile }: Props) {
           </div>
         </div>
       </Card>
+      )}
 
-      {/* Approved projects */}
-      {projects.length > 0 && (
+      {/* Approved projects — gated by showProjects */}
+      {showProjects && projects.length > 0 && (
         <Card title={`Approved Projects (${projects.length})`}>
           <div className="divide-y divide-gray-700/50">
             {visibleProjects.map((p) => (

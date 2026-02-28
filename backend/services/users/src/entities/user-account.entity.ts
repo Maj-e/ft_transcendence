@@ -38,6 +38,26 @@ export interface ApprovedProject {
   markedAt: string | null;
 }
 
+// ─── Privacy Settings ──────────────────────────────────────────────────────
+// Controls what non-friend users can see on the public profile.
+// All default to true (public). User can restrict to friends-only.
+
+export interface PrivacySettingsJson {
+  showLevel: boolean;      // Cursus level & progress
+  showProjects: boolean;   // Approved projects list
+  showStats: boolean;      // Wallet & evaluation points
+  showFriends: boolean;    // Friends list
+  showStatus: boolean;     // Status message
+}
+
+export const DEFAULT_PRIVACY_SETTINGS: PrivacySettingsJson = {
+  showLevel: true,
+  showProjects: true,
+  showStats: true,
+  showFriends: true,
+  showStatus: true,
+};
+
 // ─── Entidad UserAccount ───────────────────────────────────────────────────
 
 @Entity("user_accounts")
@@ -97,6 +117,13 @@ export class UserAccountEntity {
 
   @Column({ type: "text", nullable: true })
   customAvatar!: string | null;
+
+  @Column({
+    type: "jsonb",
+    default: () =>
+      `'${JSON.stringify({ showLevel: true, showProjects: true, showStats: true, showFriends: true, showStatus: true })}'`,
+  })
+  privacySettings!: PrivacySettingsJson;
 
   @Index()
   @Column({ type: "timestamptz", nullable: true })

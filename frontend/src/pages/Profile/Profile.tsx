@@ -1,8 +1,9 @@
 // frontend/src/pages/Profile/Profile.tsx
 //
 // Profile page — sidebar + tabbed main area layout.
-// Sets CSS custom properties --accent / --accent-light from coalition color.
-// Includes FirefliesBackground (fixed, stays in place on scroll).
+// Own profile: no Characters tab (use Heroes in navbar), shows privacy settings.
+// Friend profile: shows Characters tab + full data.
+// Non-friend profile: respects target user's privacy settings.
 
 import { useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -15,8 +16,9 @@ import ProfileCharacters from "./components/ProfileCharacters";
 import FriendsList from "./components/FriendsList";
 import FriendRequests from "./components/FriendRequests";
 import FriendSearch from "./components/FriendSearch";
+import PrivacySettingsPanel from "./components/PrivacySettingsPanel";
 
-type Tab = "info" | "characters";
+type Tab = "info" | "characters" | "privacy";
 
 /** Lighten a hex color by mixing with white */
 function lightenHex(hex: string, amount = 0.35): string {
@@ -49,6 +51,7 @@ export default function Profile() {
     error,
     success,
     isOwn,
+    isFriend,
     targetUserId,
     friendIds,
     pendingSentIds,
@@ -60,6 +63,7 @@ export default function Profile() {
     acceptRequest,
     rejectRequest,
     removeFriend,
+    updatePrivacySettings,
   } = useProfile(userId);
 
   // Derive accent colors from coalition
@@ -69,6 +73,12 @@ export default function Profile() {
     "--accent": accent,
     "--accent-light": accentLight,
   } as React.CSSProperties;
+
+  // Determine what content is visible based on privacy
+  const privacy = profile?.privacySettings;
+  const canSeeAll = isOwn || isFriend; // Owner & friends see everything
+  // Characters: only friends can see them (never on own profile page)
+  const showCharactersTab = !isOwn && isFriend && characters.length > 0;
 
   // ── Loading ─────────────────────────────────────────────────────────────
 
@@ -151,6 +161,7 @@ export default function Profile() {
             <ProfileSidebar
               profile={profile}
               isOwn={isOwn}
+              isFriend={isFriend}
               friendCount={friends.length}
               onUpdateStatus={updateStatus}
               onUploadAvatar={uploadAvatar}
@@ -168,24 +179,46 @@ export default function Profile() {
                 label="Info"
                 accent={accent}
               />
-              <TabButton
-                active={tab === "characters"}
-                onClick={() => setTab("characters")}
-                label={`Characters (${characters.length})`}
-                accent={accent}
-              />
+              {showCharactersTab && (
+                <TabButton
+                  active={tab === "characters"}
+                  onClick={() => setTab("characters")}
+                  label={`Characters (${characters.length})`}
+                  accent={accent}
+                />
+              )}
+              {isOwn && (
+                <TabButton
+                  active={tab === "privacy"}
+                  onClick={() => setTab("privacy")}
+                  label="Privacy"
+                  accent={accent}
+                  icon={
+                    <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                  }
+                />
+              )}
             </div>
 
             {/* Tab content */}
             {tab === "info" && (
               <div className="space-y-4">
-                <ProfileInfo profile={profile} />
-
-                <FriendsList
-                  friends={friends}
+                <ProfileInfo
+                  profile={profile}
                   isOwn={isOwn}
-                  onRemoveFriend={removeFriend}
+                  isFriend={isFriend}
                 />
+
+                {/* Friends list — visible to owner, friends, or if privacy allows */}
+                {(canSeeAll || privacy?.showFriends) && (
+                  <FriendsList
+                    friends={friends}
+                    isOwn={isOwn}
+                    onRemoveFriend={removeFriend}
+                  />
+                )}
 
                 {isOwn && (
                   <>
@@ -213,10 +246,25 @@ export default function Profile() {
                 {/* Other profile: friend action */}
                 {!isOwn && currentUserId && targetUserId && (
                   <div className="rounded-xl border border-gray-700/50 bg-gray-800/80 p-4 backdrop-blur">
-                    {friendIds.has(currentUserId) ? (
-                      <span className="text-sm text-green-400">
-                        ✓ You are friends
-                      </span>
+                    {isFriend ? (
+                      <div className="flex items-center gap-3">
+                        <span className="text-sm text-green-400">
+                          ✓ You are friends
+                        </span>
+                        <button
+                          onClick={() => {
+                            window.dispatchEvent(
+                              new CustomEvent("chat:open", {
+                                detail: { userId: targetUserId },
+                              }),
+                            );
+                          }}
+                          className="rounded-lg px-4 py-2 text-sm font-medium text-white transition hover:opacity-80"
+                          style={{ backgroundColor: accent }}
+                        >
+                          💬 Message
+                        </button>
+                      </div>
                     ) : pendingSentIds.has(targetUserId) ? (
                       <span className="text-sm text-yellow-400">
                         ⏳ Friend request sent
@@ -239,8 +287,15 @@ export default function Profile() {
               </div>
             )}
 
-            {tab === "characters" && (
+            {tab === "characters" && showCharactersTab && (
               <ProfileCharacters characters={characters} />
+            )}
+
+            {tab === "privacy" && isOwn && privacy && (
+              <PrivacySettingsPanel
+                settings={privacy}
+                onUpdate={updatePrivacySettings}
+              />
             )}
           </main>
         </div>
@@ -256,16 +311,18 @@ function TabButton({
   onClick,
   label,
   accent,
+  icon,
 }: {
   active: boolean;
   onClick: () => void;
   label: string;
   accent: string;
+  icon?: React.ReactNode;
 }) {
   return (
     <button
       onClick={onClick}
-      className={`flex-1 rounded-lg px-4 py-2 text-sm font-medium transition ${
+      className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition ${
         active
           ? "text-white shadow"
           : "text-gray-400 hover:bg-gray-700/50 hover:text-gray-300"
@@ -276,6 +333,7 @@ function TabButton({
           : undefined
       }
     >
+      {icon}
       {label}
     </button>
   );

@@ -27,6 +27,7 @@ import { CompleteRegistrationDto } from "./dto/complete-registration.dto";
 import { LoginLocalDto } from "./dto/login-local.dto";
 import { ChangePasswordDto } from "./dto/change-password.dto";
 import { OnlineStatusDto } from "./dto/online-status.dto";
+import { UpdatePrivacySettingsDto } from "./dto/update-privacy-settings.dto";
 import { ServiceAuthGuard } from "./guards/service-auth.guard";
 
 @Controller()
@@ -195,6 +196,19 @@ export class AccountsController {
     @Body() dto: UpdateProfileDto,
   ) {
     return this.accountsService.updateProfile(id, dto);
+  }
+
+  /**
+   * PATCH /:id/privacy-settings
+   * Actualiza las preferencias de privacidad del perfil.
+   */
+  @Patch(":id/privacy-settings")
+  @UseGuards(ServiceAuthGuard)
+  async updatePrivacySettings(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UpdatePrivacySettingsDto,
+  ) {
+    return this.accountsService.updatePrivacySettings(id, dto);
   }
 
   /**

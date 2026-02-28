@@ -13,6 +13,7 @@ import type {
   FriendshipData,
   FriendDisplay,
   BasicUser,
+  PrivacySettings,
 } from "../types";
 
 // ── Internal helpers ────────────────────────────────────────────────────────
@@ -310,11 +311,32 @@ export function useProfile(userId?: string) {
     }
   };
 
+  const updatePrivacySettings = async (settings: Partial<PrivacySettings>) => {
+    if (!currentUserId) return;
+    clearMessages();
+    try {
+      const res = await apiFetch(`/api/users/${currentUserId}/privacy-settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settings),
+      });
+      if (!res.ok) throw new Error("Failed to update privacy settings");
+      setSuccess("Privacy settings updated");
+      await fetchProfile(currentUserId);
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
   // ── Derived data ────────────────────────────────────────────────────────
 
   const friendIds = new Set(friends.map((f) => f.friendUserId));
   const pendingSentIds = new Set(pendingSent.map((p) => p.addresseeId));
   const pendingReceivedIds = new Set(pendingReceived.map((p) => p.requesterId));
+
+  // When viewing another profile, determine if we are friends with them
+  // friendIds is the set of the *target user's* friends
+  const isFriend = !isOwn && currentUserId ? friendIds.has(currentUserId) : false;
 
   return {
     // State
@@ -335,6 +357,7 @@ export function useProfile(userId?: string) {
     friendIds,
     pendingSentIds,
     pendingReceivedIds,
+    isFriend,
 
     // Actions
     updateStatus,
@@ -344,5 +367,6 @@ export function useProfile(userId?: string) {
     acceptRequest,
     rejectRequest,
     removeFriend,
+    updatePrivacySettings,
   };
 }

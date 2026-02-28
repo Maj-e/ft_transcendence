@@ -4,6 +4,7 @@
 // Avatar (clickable to upload on own profile), name, online badge,
 // status (inline editable on own profile), coalition, level, quick stats.
 // Uses CSS variable --accent (set by Profile.tsx) for coalition-colored accents.
+// Respects privacy settings for non-friend visitors.
 
 import { useState, useRef } from "react";
 import type { ProfileData } from "../types";
@@ -11,6 +12,7 @@ import type { ProfileData } from "../types";
 interface Props {
   profile: ProfileData;
   isOwn: boolean;
+  isFriend: boolean;
   friendCount: number;
   onUpdateStatus: (msg: string | null) => Promise<void>;
   onUploadAvatar: (base64: string) => Promise<void>;
@@ -20,6 +22,7 @@ interface Props {
 export default function ProfileSidebar({
   profile,
   isOwn,
+  isFriend,
   friendCount,
   onUpdateStatus,
   onUploadAvatar,
@@ -28,6 +31,9 @@ export default function ProfileSidebar({
   const [editingStatus, setEditingStatus] = useState(false);
   const [statusDraft, setStatusDraft] = useState(profile.statusMessage ?? "");
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const privacy = profile.privacySettings;
+  const canSeeAll = isOwn || isFriend;
 
   const handleAvatarClick = () => {
     if (isOwn) fileRef.current?.click();
@@ -151,57 +157,67 @@ export default function ProfileSidebar({
         )}
       </div>
 
-      {/* Status */}
-      {editingStatus ? (
-        <div className="flex w-full gap-1">
-          <input
-            type="text"
-            value={statusDraft}
-            onChange={(e) => setStatusDraft(e.target.value)}
-            maxLength={280}
-            onKeyDown={(e) => e.key === "Enter" && saveStatus()}
-            autoFocus
-            className="flex-1 rounded-lg border border-gray-600 bg-gray-900 px-2 py-1 text-xs text-white outline-none"
-            style={{ borderColor: "var(--accent)" }}
-          />
-          <button
-            onClick={saveStatus}
-            className="rounded-lg px-2 py-1 text-xs text-white"
-            style={{ backgroundColor: "var(--accent)" }}
+      {/* Status — visible to owner (editable), friends, or if privacy allows */}
+      {(canSeeAll || privacy?.showStatus) ? (
+        editingStatus ? (
+          <div className="flex w-full gap-1">
+            <input
+              type="text"
+              value={statusDraft}
+              onChange={(e) => setStatusDraft(e.target.value)}
+              maxLength={280}
+              onKeyDown={(e) => e.key === "Enter" && saveStatus()}
+              autoFocus
+              className="flex-1 rounded-lg border border-gray-600 bg-gray-900 px-2 py-1 text-xs text-white outline-none"
+              style={{ borderColor: "var(--accent)" }}
+            />
+            <button
+              onClick={saveStatus}
+              className="rounded-lg px-2 py-1 text-xs text-white"
+              style={{ backgroundColor: "var(--accent)" }}
+            >
+              ✓
+            </button>
+            <button
+              onClick={() => setEditingStatus(false)}
+              className="rounded-lg bg-gray-700 px-2 py-1 text-xs text-gray-300 hover:bg-gray-600"
+            >
+              ✕
+            </button>
+          </div>
+        ) : (
+          <p
+            onClick={() => isOwn && setEditingStatus(true)}
+            className={`max-w-full text-center text-sm italic text-gray-400 ${
+              isOwn ? "cursor-pointer rounded px-2 py-0.5 transition hover:bg-gray-700/50 hover:text-gray-300" : ""
+            }`}
+            title={isOwn ? "Click to edit" : undefined}
           >
-            ✓
-          </button>
-          <button
-            onClick={() => setEditingStatus(false)}
-            className="rounded-lg bg-gray-700 px-2 py-1 text-xs text-gray-300 hover:bg-gray-600"
-          >
-            ✕
-          </button>
-        </div>
-      ) : (
-        <p
-          onClick={() => isOwn && setEditingStatus(true)}
-          className={`max-w-full text-center text-sm italic text-gray-400 ${
-            isOwn ? "cursor-pointer rounded px-2 py-0.5 transition hover:bg-gray-700/50 hover:text-gray-300" : ""
-          }`}
-          title={isOwn ? "Click to edit" : undefined}
-        >
-          {profile.statusMessage || (isOwn ? "Click to set status…" : "No status")}
-        </p>
-      )}
+            {profile.statusMessage || (isOwn ? "Click to set status…" : "No status")}
+          </p>
+        )
+      ) : null}
 
       {/* Divider */}
       <div className="w-full border-t border-gray-700" />
 
-      {/* Quick stats */}
+      {/* Quick stats — some gated by privacy */}
       <div className="grid w-full grid-cols-2 gap-3 text-center">
-        <QuickStat label="Level" value={pd.cursusLevel?.toFixed(2) ?? "—"} />
-        <QuickStat label="Friends" value={String(friendCount)} />
-        <QuickStat label="Wallet" value={String(pd.wallet ?? 0)} />
-        <QuickStat
-          label="Corrections"
-          value={String(pd.correctionPoints ?? 0)}
-        />
+        {(canSeeAll || privacy?.showLevel) && (
+          <QuickStat label="Level" value={pd.cursusLevel?.toFixed(2) ?? "—"} />
+        )}
+        {(canSeeAll || privacy?.showFriends) && (
+          <QuickStat label="Friends" value={String(friendCount)} />
+        )}
+        {(canSeeAll || privacy?.showStats) && (
+          <>
+            <QuickStat label="Wallet" value={String(pd.wallet ?? 0)} />
+            <QuickStat
+              label="Eval. Points"
+              value={String(pd.correctionPoints ?? 0)}
+            />
+          </>
+        )}
       </div>
 
       {/* Coalition */}

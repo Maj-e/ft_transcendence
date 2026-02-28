@@ -16,6 +16,15 @@ export interface ProfileData {
   profileData: IntraData;
   customizationPoints: number;
   createdAt: string;
+  privacySettings: PrivacySettings;
+}
+
+export interface PrivacySettings {
+  showLevel: boolean;
+  showProjects: boolean;
+  showStats: boolean;
+  showFriends: boolean;
+  showStatus: boolean;
 }
 
 export interface IntraData {

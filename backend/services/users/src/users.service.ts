@@ -17,12 +17,14 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
 import * as bcrypt from "bcrypt";
 import { UserAccountEntity } from "./entities/user-account.entity";
+import type { PrivacySettingsJson } from "./entities/user-account.entity";
 import { CreateAccountDto } from "./dto/create-account.dto";
 import { UpdateAccountDto } from "./dto/update-account.dto";
 import { UpdateProfileDto } from "./dto/update-profile.dto";
 import { CompleteRegistrationDto } from "./dto/complete-registration.dto";
 import { LoginLocalDto } from "./dto/login-local.dto";
 import { PublicProfileResponseDto } from "./dto/public-profile-response.dto";
+import { UpdatePrivacySettingsDto } from "./dto/update-privacy-settings.dto";
 import { calculateCustomizationPoints } from "@game/logic";
 import { CascadeCleanupService } from "./services/cascade-cleanup.service";
 
@@ -202,6 +204,24 @@ export class AccountsService {
   async getPublicProfile(id: string): Promise<PublicProfileResponseDto> {
     const account = await this.findById(id);
     return PublicProfileResponseDto.fromEntity(account, this.isOnline(account));
+  }
+
+  /**
+   * Actualiza las preferencias de privacidad del usuario.
+   * Solo merge parcial: los campos no enviados se mantienen.
+   */
+  async updatePrivacySettings(
+    id: string,
+    dto: UpdatePrivacySettingsDto,
+  ): Promise<{ privacySettings: PrivacySettingsJson }> {
+    const account = await this.findById(id);
+    account.privacySettings = {
+      ...account.privacySettings,
+      ...dto,
+    };
+    await this.accountRepo.save(account);
+    this.logger.log(`Privacy settings updated for: ${account.login} (${account.id})`);
+    return { privacySettings: account.privacySettings };
   }
 
   /**
