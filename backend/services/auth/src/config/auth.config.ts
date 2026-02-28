@@ -1,3 +1,5 @@
+import { Logger } from "@nestjs/common";
+
 export const authConfig = {
   // 42 OAuth2
   ft: {
@@ -10,9 +12,13 @@ export const authConfig = {
   },
   
   // JWT interno
+  // W2: access token de corta duración + refresh token de larga duración
+  // W9: No fallback — validateConfig() enforceé que JWT_SECRET exista.
+  //     Si falta, la app crashea en arranque (fail-fast).
   jwt: {
-    secret: process.env.JWT_SECRET ?? "CHANGE_ME_IN_PRODUCTION",
-    expiresIn: process.env.JWT_EXPIRATION ?? "7d",
+    secret: process.env.JWT_SECRET ?? "",
+    expiresIn: process.env.JWT_EXPIRATION ?? "1h",
+    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRATION ?? "7d",
   },
 
   // Cookie configuration
@@ -21,13 +27,23 @@ export const authConfig = {
     httpOnly: true,
     secure: (process.env.COOKIE_SECURE ?? "true") === "true",
     sameSite: (process.env.COOKIE_SAMESITE ?? "strict") as "strict" | "lax" | "none",
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days in ms
+    maxAge: Number(process.env.COOKIE_MAX_AGE_MS) || 60 * 60 * 1000, // 1 hour default
     path: "/",
+  },
+
+  // Refresh token cookie (longer-lived, path-restricted to /api/auth/refresh)
+  refreshCookie: {
+    name: "refresh_token",
+    httpOnly: true,
+    secure: (process.env.COOKIE_SECURE ?? "true") === "true",
+    sameSite: (process.env.COOKIE_SAMESITE ?? "strict") as "strict" | "lax" | "none",
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+    path: "/api/auth", // restrict to auth endpoints only
   },
 
   // CSRF protection
   csrf: {
-    secret: process.env.CSRF_SECRET ?? process.env.JWT_SECRET ?? "CHANGE_ME_IN_PRODUCTION",
+    secret: process.env.CSRF_SECRET ?? process.env.JWT_SECRET ?? "",
     tokenLength: 32,
     headerName: "x-csrf-token",
     cookieName: "csrf_token",
@@ -61,6 +77,10 @@ export function validateConfig(): void {
   }
 
   if (!process.env.INTERNAL_SERVICE_SECRET) {
-    console.warn("[auth] WARNING: INTERNAL_SERVICE_SECRET not set. Inter-service calls will be unauthenticated.");
+    Logger.warn('INTERNAL_SERVICE_SECRET not set. Inter-service calls will be unauthenticated.', 'AuthConfig');
+  }
+
+  if (!process.env.CSRF_SECRET) {
+    Logger.warn('CSRF_SECRET not set. Falling back to JWT_SECRET for CSRF — use a separate secret in production.', 'AuthConfig');
   }
 }

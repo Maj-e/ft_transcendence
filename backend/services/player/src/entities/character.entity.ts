@@ -48,11 +48,13 @@ export class CharacterEntity {
   @Column({ type: "uuid" })
   userId!: string;
 
+  @Index()
   @Column({ type: "varchar", length: 50 })
   name!: string;
 
   // ── Clase ──
 
+  @Index()
   @Column({ type: "enum", enum: ClassName, default: ClassName.FIGHTER })
   className!: ClassName;
 

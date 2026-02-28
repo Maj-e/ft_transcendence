@@ -6,6 +6,7 @@ import {
   Injectable,
   NotFoundException,
   InternalServerErrorException,
+  Logger,
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { Repository } from "typeorm";
@@ -19,6 +20,8 @@ import { UpdateCharacterDto } from "./dto/update-character.dto";
 
 @Injectable()
 export class PlayerService {
+  private readonly logger = new Logger(PlayerService.name);
+
   constructor(
     @InjectRepository(CharacterEntity)
     private readonly charRepo: Repository<CharacterEntity>,
@@ -69,12 +72,12 @@ export class PlayerService {
       });
 
       const saved = await this.charRepo.save(character);
-      console.log(
-        `[player] Created character: ${saved.name} (${saved.className}) for user ${saved.userId}`,
+      this.logger.log(
+        `Created character: ${saved.name} (${saved.className}) for user ${saved.userId}`,
       );
       return saved;
     } catch (error: any) {
-      console.error("[player] Failed to create character:", error);
+      this.logger.error("Failed to create character:", error.stack);
       throw new InternalServerErrorException("Failed to create character");
     }
   }
@@ -114,11 +117,19 @@ export class PlayerService {
 
   async update(id: string, dto: UpdateCharacterDto): Promise<CharacterEntity> {
     const character = await this.findById(id);
-    Object.assign(character, dto);
+
+    // Excluir maxHP del dto — es un stat derivado, se recalcula desde con
+    const { maxHP: _ignored, ...safeDto } = dto as any;
+    Object.assign(character, safeDto);
 
     // Recalcular maxHP si con cambió
     if (dto.con !== undefined) {
       character.maxHP = 15 + character.con * 2;
+    }
+
+    // Invariante: currentHP no puede exceder maxHP
+    if (character.currentHP > character.maxHP) {
+      character.currentHP = character.maxHP;
     }
 
     return this.charRepo.save(character);
@@ -127,5 +138,17 @@ export class PlayerService {
   async remove(id: string): Promise<void> {
     const character = await this.findById(id);
     await this.charRepo.remove(character);
+  }
+
+  /**
+   * Elimina TODOS los characters de un usuario.
+   * Llamado en cascada cuando se elimina una cuenta de usuario.
+   * Retorna el número de registros eliminados.
+   */
+  async removeByUserId(userId: string): Promise<number> {
+    const result = await this.charRepo.delete({ userId });
+    const count = result.affected ?? 0;
+    this.logger.log(`Cascade delete: removed ${count} characters for user ${userId}`);
+    return count;
   }
 }

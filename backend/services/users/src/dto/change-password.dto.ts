@@ -12,6 +12,7 @@ export class ChangePasswordDto {
 
   @IsString()
   @MinLength(1, { message: "Current password is required" })
+  @MaxLength(72, { message: "Current password must not exceed 72 characters" })
   currentPassword!: string;
 
   @IsString()

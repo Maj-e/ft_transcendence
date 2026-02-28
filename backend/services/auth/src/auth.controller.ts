@@ -1,6 +1,7 @@
 import { 
   Controller, 
   Get, 
+  Logger,
   Post,
   Patch,
   Query,
@@ -10,24 +11,28 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  UnauthorizedException,
 } from "@nestjs/common";
-import { ThrottlerGuard, Throttle, SkipThrottle } from "@nestjs/throttler";
+import { ThrottlerGuard, Throttle } from "@nestjs/throttler";
 import { Response, Request } from "express";
 import { AuthService } from "./auth.service";
 import { AuthCallbackDto } from "./dto/auth-callback.dto";
 import { LoginLocalDto } from "./dto/login-local.dto";
+import { ChangePasswordDto } from "./dto/change-password.dto";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard";
 import { RegistrationCompleteGuard } from "./guards/registration-complete.guard";
 import { CsrfGuard } from "./guards/csrf.guard";
 import { authConfig } from "./config/auth.config";
 import { generateCsrfToken } from "./utils/csrf";
+import { randomBytes } from "crypto";
 import type { AuthResponse, SessionStatus } from "../shared/types";
 
 @Controller()
-@UseGuards(ThrottlerGuard)
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(private readonly authService: AuthService) {
-    console.log("[auth] Controller initialized, authService:", !!this.authService);
+    this.logger.log(`Controller initialized, authService: ${!!this.authService}`);
   }
 
   // ── Helper: set JWT as HttpOnly cookie ──
@@ -42,12 +47,28 @@ export class AuthController {
     });
   }
 
+  private setRefreshCookie(res: Response, token: string): void {
+    res.cookie(authConfig.refreshCookie.name, token, {
+      httpOnly: authConfig.refreshCookie.httpOnly,
+      secure: authConfig.refreshCookie.secure,
+      sameSite: authConfig.refreshCookie.sameSite,
+      maxAge: authConfig.refreshCookie.maxAge,
+      path: authConfig.refreshCookie.path,
+    });
+  }
+
   private clearAuthCookie(res: Response): void {
     res.clearCookie(authConfig.cookie.name, {
       httpOnly: authConfig.cookie.httpOnly,
       secure: authConfig.cookie.secure,
       sameSite: authConfig.cookie.sameSite,
       path: authConfig.cookie.path,
+    });
+    res.clearCookie(authConfig.refreshCookie.name, {
+      httpOnly: authConfig.refreshCookie.httpOnly,
+      secure: authConfig.refreshCookie.secure,
+      sameSite: authConfig.refreshCookie.sameSite,
+      path: authConfig.refreshCookie.path,
     });
   }
 
@@ -67,7 +88,6 @@ export class AuthController {
   // ══════════════════════════════════════════════════════════════════════════
 
   @Get("health")
-  @SkipThrottle()
   getHealth() {
     return {
       status: "ok",
@@ -87,7 +107,19 @@ export class AuthController {
    * El frontend debe redirigir aquí cuando el usuario hace clic en "Login with 42"
    */
   @Get("login")
-  login(@Res() res: Response, @Query("state") state?: string) {
+  login(@Res() res: Response) {
+    // Generate cryptographic state for OAuth CSRF protection
+    const state = randomBytes(32).toString('hex');
+
+    // Store state in short-lived HttpOnly cookie (5 min TTL)
+    res.cookie('oauth_state', state, {
+      httpOnly: true,
+      secure: authConfig.cookie.secure,
+      sameSite: 'lax',          // lax needed: 42 redirects back via GET
+      maxAge: 5 * 60 * 1000,    // 5 minutes
+      path: '/api/auth',
+    });
+
     const authUrl = this.authService.getAuthorizationUrl(state);
     res.redirect(authUrl);
   }
@@ -108,9 +140,22 @@ export class AuthController {
   @Get("callback")
   async callback(
     @Query() query: AuthCallbackDto,
+    @Req() req: Request,
     @Res() res: Response,
   ) {
     try {
+      // 0. Validate OAuth state to prevent CSRF
+      const storedState = (req as any).cookies?.oauth_state;
+      if (!storedState || !query.state || storedState !== query.state) {
+        this.logger.warn('OAuth state mismatch — possible CSRF attempt');
+        res.clearCookie('oauth_state', { path: '/api/auth' });
+        const errorUrl = new URL('/auth/error', authConfig.frontendUrl);
+        errorUrl.searchParams.set('error', 'state_mismatch');
+        return res.redirect(errorUrl.toString());
+      }
+      // Clear the one-time state cookie
+      res.clearCookie('oauth_state', { path: '/api/auth' });
+
       // 1. Intercambiar código por token de 42
       const tokenData = await this.authService.exchangeCodeForToken(query.code);
 
@@ -123,14 +168,16 @@ export class AuthController {
       // 4. Generar JWT interno
       const accessToken = this.authService.generateJwt(user);
 
-      // 5. Set HttpOnly cookie + CSRF token (no tokens in URL)
+      // 5. Set HttpOnly cookies (access + refresh) + CSRF token
       this.setAuthCookie(res, accessToken);
+      const refreshToken = this.authService.generateRefreshJwt(user);
+      this.setRefreshCookie(res, refreshToken);
       const csrfToken = generateCsrfToken();
       this.setCsrfCookie(res, csrfToken);
 
       // 6. Redirigir según estado de registro
       if (!user.registrationComplete) {
-        console.log(`[auth] Incomplete registration, redirecting to set-password for: ${user.login}`);
+        this.logger.log(`Incomplete registration, redirecting to set-password for: ${user.login}`);
         const redirectUrl = new URL("/auth/set-password", authConfig.frontendUrl);
         res.redirect(redirectUrl.toString());
       } else {
@@ -140,7 +187,7 @@ export class AuthController {
       }
 
     } catch (error) {
-      console.error("[auth] Callback error:", error);
+      this.logger.error(`Callback error: ${error}`);
       
       // Redirigir al frontend con error
       const errorUrl = new URL("/auth/error", authConfig.frontendUrl);
@@ -162,6 +209,7 @@ export class AuthController {
    */
   @Post("login-local")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(ThrottlerGuard)
   @Throttle({ login: { ttl: 60_000, limit: 5 } })
   async loginLocal(
     @Body() dto: LoginLocalDto,
@@ -173,9 +221,11 @@ export class AuthController {
     );
 
     const accessToken = this.authService.generateJwt(user);
+    const refreshToken = this.authService.generateRefreshJwt(user);
 
-    // Set HttpOnly cookie + CSRF
+    // Set HttpOnly cookies (access + refresh) + CSRF
     this.setAuthCookie(res, accessToken);
+    this.setRefreshCookie(res, refreshToken);
     const csrfToken = generateCsrfToken();
     this.setCsrfCookie(res, csrfToken);
 
@@ -227,7 +277,6 @@ export class AuthController {
    */
   @Get("session")
   @UseGuards(JwtAuthGuard)
-  @SkipThrottle()
   getSession(@Req() req: Request): SessionStatus {
     const user = (req as any).user;
     if (!user) {
@@ -251,6 +300,7 @@ export class AuthController {
    */
   @Post("logout")
   @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard)
   logout(@Res({ passthrough: true }) res: Response) {
     this.clearAuthCookie(res);
     res.clearCookie(authConfig.csrf.cookieName, { path: "/" });
@@ -264,8 +314,56 @@ export class AuthController {
    * Útil para extender la sesión sin re-autenticar
    */
   @Post("refresh")
-  @UseGuards(JwtAuthGuard, RegistrationCompleteGuard)
+  @UseGuards(CsrfGuard)
   async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    // W2: Validate refresh token (not access token) for token rotation
+    const refreshToken = req.cookies?.[authConfig.refreshCookie.name];
+    if (!refreshToken) {
+      throw new UnauthorizedException("Refresh token missing");
+    }
+
+    const payload = this.authService.verifyRefreshJwt(refreshToken);
+
+    // Fetch fresh user data from Accounts Service
+    const user = await this.authService.fetchAccountById(payload.sub);
+    const authUser = {
+      accountId: user.id,
+      login: user.login,
+      email: user.email ?? null,
+      imageUrl: user.imageUrl ?? null,
+      isStaff: user.profileData?.isStaff ?? false,
+      isNew: false,
+      registrationComplete: user.registrationComplete ?? false,
+    };
+
+    // Rotate: issue new access + refresh tokens
+    const newAccessToken = this.authService.generateJwt(authUser);
+    const newRefreshToken = this.authService.generateRefreshJwt(authUser);
+
+    this.setAuthCookie(res, newAccessToken);
+    this.setRefreshCookie(res, newRefreshToken);
+    const csrfToken = generateCsrfToken();
+    this.setCsrfCookie(res, csrfToken);
+
+    return {
+      accessToken: newAccessToken,
+      user: this.authService.toPublicUser(authUser),
+    };
+  }
+
+  /**
+   * POST /api/auth/refresh-registration
+   * 
+   * Like refresh but only requires JwtAuthGuard (no RegistrationCompleteGuard).
+   * Used right after completing registration so the frontend gets a fresh JWT
+   * with registrationComplete=true.
+   */
+  @Post("refresh-registration")
+  @UseGuards(JwtAuthGuard, CsrfGuard)
+  async refreshRegistration(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponse> {
@@ -279,49 +377,16 @@ export class AuthController {
       isNew: false,
       registrationComplete: user.registrationComplete ?? false,
     };
-    const newToken = this.authService.generateJwt(authUser);
+    const newAccessToken = this.authService.generateJwt(authUser);
+    const newRefreshToken = this.authService.generateRefreshJwt(authUser);
 
-    this.setAuthCookie(res, newToken);
+    this.setAuthCookie(res, newAccessToken);
+    this.setRefreshCookie(res, newRefreshToken);
     const csrfToken = generateCsrfToken();
     this.setCsrfCookie(res, csrfToken);
 
     return {
-      accessToken: newToken,
-      user: this.authService.toPublicUser(authUser),
-    };
-  }
-
-  /**
-   * POST /api/auth/refresh-registration
-   * 
-   * Like refresh but only requires JwtAuthGuard (no RegistrationCompleteGuard).
-   * Used right after completing registration so the frontend gets a fresh JWT
-   * with registrationComplete=true.
-   */
-  @Post("refresh-registration")
-  @UseGuards(JwtAuthGuard)
-  async refreshRegistration(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<AuthResponse> {
-    const user = (req as any).user;
-    const authUser = {
-      accountId: user.id,
-      login: user.login,
-      email: user.email ?? null,
-      imageUrl: user.imageUrl ?? null,
-      isStaff: user.profileData?.isStaff ?? false,
-      isNew: false,
-      registrationComplete: user.registrationComplete ?? true,
-    };
-    const newToken = this.authService.generateJwt(authUser);
-
-    this.setAuthCookie(res, newToken);
-    const csrfToken = generateCsrfToken();
-    this.setCsrfCookie(res, csrfToken);
-
-    return {
-      accessToken: newToken,
+      accessToken: newAccessToken,
       user: this.authService.toPublicUser(authUser),
     };
   }
@@ -337,12 +402,12 @@ export class AuthController {
    * Requires CSRF protection and rate limiting.
    */
   @Patch("change-password")
-  @UseGuards(JwtAuthGuard, RegistrationCompleteGuard, CsrfGuard)
+  @UseGuards(ThrottlerGuard, JwtAuthGuard, RegistrationCompleteGuard, CsrfGuard)
   @Throttle({ login: { ttl: 60_000, limit: 3 } })
   @HttpCode(HttpStatus.OK)
   async changePassword(
     @Req() req: Request,
-    @Body() dto: { currentPassword: string; newPassword: string },
+    @Body() dto: ChangePasswordDto,
   ) {
     const user = (req as any).user;
     const result = await this.authService.changePasswordViaAccountsService(
@@ -365,7 +430,6 @@ export class AuthController {
    */
   @Get("csrf-token")
   @UseGuards(JwtAuthGuard)
-  @SkipThrottle()
   getCsrfToken(@Res({ passthrough: true }) res: Response) {
     const csrfToken = generateCsrfToken();
     this.setCsrfCookie(res, csrfToken);
@@ -386,7 +450,7 @@ export class AuthController {
       payload: {
         sub: user.id,
         login: user.login,
-        role: user.role,
+        isStaff: user.profileData?.isStaff ?? false,
       },
     };
   }
