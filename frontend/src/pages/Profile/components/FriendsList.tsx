@@ -60,15 +60,33 @@ export default function FriendsList({ friends, isOwn, onRemoveFriend }: Props) {
                 </button>
 
                 {isOwn && (
-                  <button
-                    onClick={() => onRemoveFriend(f.friendship.id)}
-                    className="ml-1 flex-shrink-0 rounded p-1 text-gray-600 transition hover:bg-red-900/30 hover:text-red-400"
-                    title="Remove friend"
-                  >
-                    <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
+                  <div className="ml-1 flex flex-shrink-0 items-center gap-0.5">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        window.dispatchEvent(
+                          new CustomEvent("chat:open", {
+                            detail: { userId: f.friendUserId },
+                          }),
+                        );
+                      }}
+                      className="rounded p-1 text-gray-600 transition hover:bg-indigo-900/30 hover:text-indigo-400"
+                      title="Send message"
+                    >
+                      <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                      </svg>
+                    </button>
+                    <button
+                      onClick={() => onRemoveFriend(f.friendship.id)}
+                      className="rounded p-1 text-gray-600 transition hover:bg-red-900/30 hover:text-red-400"
+                      title="Remove friend"
+                    >
+                      <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
                 )}
               </div>
             ))}

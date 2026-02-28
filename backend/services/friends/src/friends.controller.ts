@@ -104,6 +104,20 @@ export class FriendsController {
   // ══════════════════════════════════════════════════════════════════════════
 
   /**
+   * GET /status/:userId/:otherUserId
+   * Returns the friendship status between two users.
+   * Used by Chat service to validate messaging permissions.
+   */
+  @Get("status/:userId/:otherUserId")
+  @UseGuards(ServiceAuthGuard)
+  async getStatus(
+    @Param("userId", ParseUUIDPipe) userId: string,
+    @Param("otherUserId", ParseUUIDPipe) otherUserId: string,
+  ) {
+    return this.friendsService.getRelationStatus(userId, otherUserId);
+  }
+
+  /**
    * GET /user/:userId
    * Lista todos los amigos aceptados de un usuario.
    */

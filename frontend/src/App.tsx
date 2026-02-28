@@ -15,6 +15,8 @@ import Game from "./pages/Game/Game";
 import Heroes from "./pages/Heroes/Heroes";
 import HeroDetails from "./pages/Heroes/HeroDetails";
 import Profile from "./pages/Profile/Profile";
+import ChatWidget from "./components/Chat/ChatWidget";
+import { getCurrentUser } from "./lib/auth";
 import { audioManager } from "./lib/audioManager";
 import backgroundMusic from "./assets/audio/background.mp3";
 import gameMusic from "./assets/audio/game.mp3";
@@ -128,6 +130,22 @@ function MuteButton() {
 	);
 }
 
+// Pages where chat should NOT appear
+const NO_CHAT_ROUTES = ["/", "/auth/success", "/auth/error", "/auth/set-password", "/auth/login-local"];
+
+function GlobalChat() {
+	const location = useLocation();
+	const [userId, setUserId] = useState<string | null>(null);
+
+	useEffect(() => {
+		getCurrentUser().then((u) => setUserId(u?.id ?? null));
+	}, [location.pathname]);
+
+	if (!userId || NO_CHAT_ROUTES.includes(location.pathname)) return null;
+
+	return <ChatWidget currentUserId={userId} />;
+}
+
 export default function App() {
 	console.log("Rendering App component");
 
@@ -135,6 +153,7 @@ export default function App() {
 		<Router>
 			<MusicController />
 			<MuteButton />
+			<GlobalChat />
 
 			<Routes>
 				<Route path="/" element={<Landing />} />

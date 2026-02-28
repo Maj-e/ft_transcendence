@@ -209,7 +209,7 @@ export class AuthController {
    */
   @Post("login-local")
   @HttpCode(HttpStatus.OK)
-  @UseGuards(ThrottlerGuard, CsrfGuard)
+  @UseGuards(ThrottlerGuard)
   @Throttle({ login: { ttl: 60_000, limit: 5 } })
   async loginLocal(
     @Body() dto: LoginLocalDto,

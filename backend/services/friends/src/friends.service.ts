@@ -246,6 +246,21 @@ export class FriendsService {
   }
 
   /**
+   * Returns the friendship status between two specific users.
+   * Used by inter-service calls (e.g., Chat → Friends).
+   */
+  async getRelationStatus(
+    userA: string,
+    userB: string,
+  ): Promise<{ status: string; friendshipId: string | null }> {
+    const relation = await this.findExistingRelation(userA, userB);
+    if (!relation) {
+      return { status: "none", friendshipId: null };
+    }
+    return { status: relation.status, friendshipId: relation.id };
+  }
+
+  /**
    * Busca una relación existente entre dos usuarios en cualquier dirección.
    */
   private async findExistingRelation(
