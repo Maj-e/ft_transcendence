@@ -84,7 +84,7 @@ export default function Profile() {
 
   if (loading) {
     return (
-      <>
+      <div className="min-h-screen bg-gray-900 text-white">
         <Navbar />
         <FirefliesBackground />
         <div className="relative z-10 flex min-h-screen items-center justify-center">
@@ -96,13 +96,13 @@ export default function Profile() {
             <span className="text-sm">Loading profile…</span>
           </div>
         </div>
-      </>
+      </div>
     );
   }
 
   if (!profile) {
     return (
-      <>
+      <div className="min-h-screen bg-gray-900 text-white">
         <Navbar />
         <FirefliesBackground />
         <div className="relative z-10 mx-auto mt-24 max-w-md px-4 text-center">
@@ -121,14 +121,14 @@ export default function Profile() {
             ← Back to Home
           </button>
         </div>
-      </>
+      </div>
     );
   }
 
   // ── Main layout ─────────────────────────────────────────────────────────
 
   return (
-    <>
+    <div className="min-h-screen bg-gray-900 text-white">
       <Navbar />
       <FirefliesBackground />
       <div className="relative z-10 mx-auto mt-20 max-w-6xl px-4 pb-12" style={cssVars}>
@@ -300,7 +300,7 @@ export default function Profile() {
           </main>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
