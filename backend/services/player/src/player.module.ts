@@ -6,6 +6,7 @@ import { databaseConfig, validateDatabaseConfig } from "./config/database.config
 import { CharacterEntity } from "./entities/character.entity";
 import { PlayerController } from "./player.controller";
 import { PlayerService } from "./player.service";
+import { CatalogService } from "./catalog/catalog.service";
 
 @Module({
   imports: [
@@ -18,7 +19,7 @@ import { PlayerService } from "./player.service";
     TypeOrmModule.forFeature([CharacterEntity]),
   ],
   controllers: [PlayerController],
-  providers: [PlayerService],
+  providers: [PlayerService, CatalogService],
   exports: [PlayerService],
 })
 export class PlayerModule implements OnModuleInit {

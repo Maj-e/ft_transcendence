@@ -18,6 +18,12 @@ const mockRepo = {
   delete: jest.fn(),
 };
 
+const mockCatalog = {
+  list: jest.fn(),
+  get: jest.fn(),
+  validateCompatibility: jest.fn(() => true),
+};
+
 // ── Helper: build mock character ────────────────────────────────────────────
 
 function mockCharacter(overrides: Partial<CharacterEntity> = {}): CharacterEntity {
@@ -38,9 +44,18 @@ function mockCharacter(overrides: Partial<CharacterEntity> = {}): CharacterEntit
     maxHP,
     currentHP: maxHP,
     magicPoints: 10,
+    level: 1,
+    experience: 0,
+    maxCustomizationPoints: 20,
+    currentCustomizationPoints: 20,
     talents: [],
     inventory: [],
     spells: [],
+    equippedTalents: [],
+    equippedSpells: [],
+    equippedWeapons: [],
+    equippedItems: [],
+    equippedPotion: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -52,7 +67,7 @@ describe('PlayerService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    service = new PlayerService(mockRepo as any);
+    service = new PlayerService(mockRepo as any, mockCatalog as any);
   });
 
   // ════════════════════════════════════════════════════════════════════════
@@ -132,6 +147,11 @@ describe('PlayerService', () => {
           talents: [],
           inventory: [],
           spells: [],
+          equippedTalents: [],
+          equippedSpells: [],
+          equippedWeapons: [],
+          equippedItems: [],
+          equippedPotion: null,
         }),
       );
     });
@@ -251,6 +271,62 @@ describe('PlayerService', () => {
       const count = await service.removeByUserId('user-1');
       expect(count).toBe(3);
       expect(mockRepo.delete).toHaveBeenCalledWith({ userId: 'user-1' });
+    });
+  });
+
+  // ════════════════════════════════════════════════════════════════════════
+  // progression
+  // ════════════════════════════════════════════════════════════════════════
+
+  describe('progression', () => {
+    it('should unlock a compatible talent and consume points', async () => {
+      const char = mockCharacter({ className: ClassName.FIGHTER, currentCustomizationPoints: 10 });
+      mockRepo.findOne.mockResolvedValue(char);
+      mockRepo.save.mockImplementation((c: any) => Promise.resolve(c));
+      mockCatalog.get.mockReturnValue({
+        id: 'fighter_power_strike',
+        type: 'talent',
+        className: ClassName.FIGHTER,
+        cost: 2,
+        name: 'Power Strike',
+        raw: {},
+      });
+      mockCatalog.validateCompatibility.mockReturnValue(true);
+
+      const result = await service.unlockElement(char.id, {
+        type: 'talent' as any,
+        elementId: 'fighter_power_strike',
+      });
+
+      expect(result.owned.talents).toContain('fighter_power_strike');
+      expect(result.customizationPoints.current).toBe(8);
+    });
+
+    it('should equip and unequip a weapon from inventory', async () => {
+      const char = mockCharacter({ inventory: ['war_hammer'] });
+      mockRepo.findOne.mockResolvedValue(char);
+      mockRepo.save.mockImplementation((c: any) => Promise.resolve(c));
+      mockCatalog.get.mockReturnValue({
+        id: 'war_hammer',
+        type: 'weapon',
+        className: ClassName.BARBARIAN,
+        cost: 0,
+        name: 'War hammer',
+        raw: {},
+      });
+      mockCatalog.validateCompatibility.mockReturnValue(true);
+
+      const equipped = await service.equipElement(char.id, {
+        type: 'weapon' as any,
+        elementId: 'war_hammer',
+      });
+      expect(equipped.equipped.weapons).toContain('war_hammer');
+
+      const unequipped = await service.unequipElement(char.id, {
+        type: 'weapon' as any,
+        elementId: 'war_hammer',
+      });
+      expect(unequipped.equipped.weapons).not.toContain('war_hammer');
     });
   });
 });

@@ -79,9 +79,16 @@ export interface Character {
   maxHP: number;
   currentHP: number;
   magicPoints: number;
+  maxCustomizationPoints: number;
+  currentCustomizationPoints: number;
   talents: unknown[];
   inventory: unknown[];
   spells: unknown[];
+  equippedTalents: unknown[];
+  equippedSpells: unknown[];
+  equippedWeapons: unknown[];
+  equippedItems: unknown[];
+  equippedPotion: string | null;
   createdAt: string;
   updatedAt: string;
 }

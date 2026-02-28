@@ -4,13 +4,11 @@ import { CharacterModule } from './character/character.module';
 import { GameModule } from './game/game.module';
 import { LobbyController } from './lobby/lobby.controller';
 import { LobbyManager } from './lobby/lobby.manager';
-import { ShopModule } from './shop/shop.module';
 
 @Module({
   imports: [
     GameModule,
     CharacterModule,
-    ShopModule,
     
     // 🧪 Base de datos de prueba con SQLite (sin servidor)
     TypeOrmModule.forRoot({

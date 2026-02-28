@@ -94,6 +94,20 @@ export class CharacterEntity {
   @Column({ type: "int", default: 10 })
   magicPoints!: number;
 
+  // ── Meta de progresión ──
+
+  @Column({ type: "int", default: 1 })
+  level!: number;
+
+  @Column({ type: "int", default: 0 })
+  experience!: number;
+
+  @Column({ type: "int", default: 20 })
+  maxCustomizationPoints!: number;
+
+  @Column({ type: "int", default: 20 })
+  currentCustomizationPoints!: number;
+
   // ── Progresión (jsonb para flexibilidad) ──
 
   @Column({ type: "jsonb", default: [] })
@@ -104,6 +118,23 @@ export class CharacterEntity {
 
   @Column({ type: "jsonb", default: [] })
   spells!: string[];
+
+  // ── Equipamiento ──
+
+  @Column({ type: "jsonb", default: [] })
+  equippedTalents!: string[];
+
+  @Column({ type: "jsonb", default: [] })
+  equippedSpells!: string[];
+
+  @Column({ type: "jsonb", default: [] })
+  equippedWeapons!: string[];
+
+  @Column({ type: "jsonb", default: [] })
+  equippedItems!: string[];
+
+  @Column({ type: "varchar", nullable: true })
+  equippedPotion!: string | null;
 
   // ── Timestamps ──
 

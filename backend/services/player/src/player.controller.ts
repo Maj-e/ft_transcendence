@@ -16,12 +16,21 @@ import {
   HttpStatus,
   UseGuards,
   Logger,
+  Query,
+  BadRequestException,
+  Headers,
+  ForbiddenException,
 } from "@nestjs/common";
 import { PlayerService } from "./player.service";
 import { CreateCharacterDto } from "./dto/create-character.dto";
 import { UpdateCharacterDto } from "./dto/update-character.dto";
 import { ClassName } from "./entities/character.entity";
 import { ServiceAuthGuard } from "./guards/service-auth.guard";
+import { CatalogType } from "./catalog/catalog.types";
+import { UnlockElementDto } from "./dto/progression/unlock-element.dto";
+import { EquipElementDto } from "./dto/progression/equip-element.dto";
+import { UnequipElementDto } from "./dto/progression/unequip-element.dto";
+import { CreateMyCharacterDto } from "./dto/create-my-character.dto";
 
 @Controller()
 export class PlayerController {
@@ -29,6 +38,41 @@ export class PlayerController {
 
   constructor(private readonly playerService: PlayerService) {
     this.logger.log("Controller initialized");
+  }
+
+  private extractUserId(headers: Record<string, string | string[] | undefined>): string {
+    const rawUserId = headers["x-user-id"];
+    if (typeof rawUserId === "string" && rawUserId.trim().length > 0) {
+      return rawUserId.trim();
+    }
+
+    const authHeader = headers.authorization;
+    if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+      const token = authHeader.slice(7).trim();
+      const parts = token.split(".");
+      if (parts.length === 3) {
+        try {
+          const payloadJson = Buffer.from(parts[1], "base64url").toString("utf8");
+          const payload = JSON.parse(payloadJson) as { sub?: string };
+          if (typeof payload.sub === "string" && payload.sub.length > 0) {
+            return payload.sub;
+          }
+        } catch {
+          // fallback to explicit header error below
+        }
+      }
+    }
+
+    throw new BadRequestException(
+      "User identity is required: send x-user-id or Bearer JWT with sub",
+    );
+  }
+
+  private async ensureOwner(characterId: string, userId: string): Promise<void> {
+    const character = await this.playerService.findById(characterId);
+    if (character.userId !== userId) {
+      throw new ForbiddenException("Cannot access another user's character");
+    }
   }
 
   // ── Health ────────────────────────────────────────────────────────────────
@@ -133,5 +177,131 @@ export class PlayerController {
   async removeByUserId(@Param("userId", ParseUUIDPipe) userId: string) {
     const count = await this.playerService.removeByUserId(userId);
     return { deleted: count, userId };
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // Catalog + progression endpoints
+  // ══════════════════════════════════════════════════════════════════════════
+
+  @Get("catalog")
+  getCatalog(
+    @Query("type") type?: CatalogType,
+    @Query("className") className?: ClassName,
+  ) {
+    if (type && !Object.values(CatalogType).includes(type)) {
+      throw new BadRequestException(`Invalid catalog type: ${type}`);
+    }
+    if (className && !Object.values(ClassName).includes(className)) {
+      throw new BadRequestException(`Invalid className: ${className}`);
+    }
+    return this.playerService.listCatalog(type, className);
+  }
+
+  @Get("catalog/:type/:id")
+  getCatalogElement(
+    @Param("type", new ParseEnumPipe(CatalogType)) type: CatalogType,
+    @Param("id") id: string,
+  ) {
+    return this.playerService.getCatalogElement(type, id);
+  }
+
+  @Get("characters/:id/progression")
+  @UseGuards(ServiceAuthGuard)
+  getProgression(@Param("id", ParseUUIDPipe) id: string) {
+    return this.playerService.getProgressionSnapshot(id);
+  }
+
+  @Post("characters/:id/unlock")
+  @UseGuards(ServiceAuthGuard)
+  unlockElement(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UnlockElementDto,
+  ) {
+    return this.playerService.unlockElement(id, dto);
+  }
+
+  @Post("characters/:id/equip")
+  @UseGuards(ServiceAuthGuard)
+  equipElement(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: EquipElementDto,
+  ) {
+    return this.playerService.equipElement(id, dto);
+  }
+
+  @Post("characters/:id/unequip")
+  @UseGuards(ServiceAuthGuard)
+  unequipElement(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UnequipElementDto,
+  ) {
+    return this.playerService.unequipElement(id, dto);
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // Frontend self-service routes (header auth: x-user-id / Bearer JWT)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  @Post("me/characters")
+  @HttpCode(HttpStatus.CREATED)
+  async createMyCharacter(
+    @Body() dto: CreateMyCharacterDto,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    const userId = this.extractUserId(headers);
+    return this.playerService.createCharacter({
+      userId,
+      name: dto.name,
+      className: dto.className,
+    });
+  }
+
+  @Get("me/characters")
+  async listMyCharacters(@Headers() headers: Record<string, string | string[] | undefined>) {
+    const userId = this.extractUserId(headers);
+    return this.playerService.findByUserId(userId);
+  }
+
+  @Get("me/characters/:id/progression")
+  async getMyProgression(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    const userId = this.extractUserId(headers);
+    await this.ensureOwner(id, userId);
+    return this.playerService.getProgressionSnapshot(id);
+  }
+
+  @Post("me/characters/:id/unlock")
+  async unlockMyElement(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UnlockElementDto,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    const userId = this.extractUserId(headers);
+    await this.ensureOwner(id, userId);
+    return this.playerService.unlockElement(id, dto);
+  }
+
+  @Post("me/characters/:id/equip")
+  async equipMyElement(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: EquipElementDto,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    const userId = this.extractUserId(headers);
+    await this.ensureOwner(id, userId);
+    return this.playerService.equipElement(id, dto);
+  }
+
+  @Post("me/characters/:id/unequip")
+  async unequipMyElement(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UnequipElementDto,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    const userId = this.extractUserId(headers);
+    await this.ensureOwner(id, userId);
+    return this.playerService.unequipElement(id, dto);
   }
 }
