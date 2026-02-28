@@ -44,8 +44,6 @@ function mockCharacter(overrides: Partial<CharacterEntity> = {}): CharacterEntit
     maxHP,
     currentHP: maxHP,
     magicPoints: 10,
-    level: 1,
-    experience: 0,
     maxCustomizationPoints: 20,
     currentCustomizationPoints: 20,
     talents: [],
@@ -327,6 +325,131 @@ describe('PlayerService', () => {
         elementId: 'war_hammer',
       });
       expect(unequipped.equipped.weapons).not.toContain('war_hammer');
+    });
+
+    it('should reject equipping passive talents (always active)', async () => {
+      const char = mockCharacter({
+        className: ClassName.FIGHTER,
+        talents: ['fighter_power_strike'],
+      });
+      mockRepo.findOne.mockResolvedValue(char);
+      mockCatalog.get.mockReturnValue({
+        id: 'fighter_power_strike',
+        type: 'talent',
+        className: ClassName.FIGHTER,
+        cost: 2,
+        name: 'Power Strike',
+        raw: { type: 'passive', effects: { str: 2 } },
+      });
+      mockCatalog.validateCompatibility.mockReturnValue(true);
+
+      await expect(
+        service.equipElement(char.id, {
+          type: 'talent' as any,
+          elementId: 'fighter_power_strike',
+        }),
+      ).rejects.toThrow('always active');
+    });
+
+    it('should reject equipping spells for non-mage classes', async () => {
+      const char = mockCharacter({
+        className: ClassName.FIGHTER,
+        spells: ['mage_fireball'],
+      });
+      mockRepo.findOne.mockResolvedValue(char);
+      mockCatalog.get.mockReturnValue({
+        id: 'mage_fireball',
+        type: 'spell',
+        className: ClassName.MAGE,
+        cost: 20,
+        name: 'Fireball',
+        raw: { type: 'active' },
+      });
+      mockCatalog.validateCompatibility.mockReturnValue(true);
+
+      await expect(
+        service.equipElement(char.id, {
+          type: 'spell' as any,
+          elementId: 'mage_fireball',
+        }),
+      ).rejects.toThrow('cannot equip spells');
+    });
+
+    it('should return base and modifiers from passive talents and equipped items', async () => {
+      const char = mockCharacter({
+        str: 4,
+        con: 5,
+        talents: ['fighter_power_strike'],
+        inventory: ['small_shield'],
+        equippedItems: ['small_shield'],
+      });
+      mockRepo.findOne.mockResolvedValue(char);
+      mockCatalog.get.mockImplementation((type: string, id: string) => {
+        if (type === 'talent' && id === 'fighter_power_strike') {
+          return {
+            id: 'fighter_power_strike',
+            type: 'talent',
+            className: ClassName.FIGHTER,
+            cost: 2,
+            name: 'Power Strike',
+            raw: { type: 'passive', effects: { str: 2, con: 1, hp: 1 } },
+          };
+        }
+        if (type === 'item' && id === 'small_shield') {
+          return {
+            id: 'small_shield',
+            type: 'item',
+            className: 'any',
+            cost: 5,
+            name: 'Small shield',
+            raw: { effect: { str: 1 } },
+          };
+        }
+        throw new Error('not found');
+      });
+
+      const stats = await service.getCharacterStatBreakdown(char.id);
+      expect(stats.stats.str.base).toBe(4);
+      expect(stats.stats.str.mods).toBe(3);
+      expect(stats.stats.str.total).toBe(7);
+      expect(stats.flat.str_base).toBe(4);
+      expect(stats.flat.str_mods).toBe(3);
+      expect(stats.flat.str_total).toBe(7);
+      expect(stats.flat.maxHP_base).toBe(25);
+      expect(stats.flat.maxHP_mods).toBe(3); // con +1 => +2 HP, hp +1 => +1 HP
+      expect(stats.flat.maxHP_total).toBe(28);
+    });
+
+    it('should return a single stat breakdown', async () => {
+      const char = mockCharacter({
+        str: 4,
+        talents: ['fighter_power_strike'],
+      });
+      mockRepo.findOne.mockResolvedValue(char);
+      mockCatalog.get.mockImplementation((type: string, id: string) => {
+        if (type === 'talent' && id === 'fighter_power_strike') {
+          return {
+            id: 'fighter_power_strike',
+            type: 'talent',
+            className: ClassName.FIGHTER,
+            cost: 2,
+            name: 'Power Strike',
+            raw: { type: 'passive', effects: { str: 2 } },
+          };
+        }
+        throw new Error('not found');
+      });
+
+      const strOnly = await service.getCharacterSingleStatBreakdown(char.id, 'str');
+      expect(strOnly.stat).toBe('str');
+      expect(strOnly.base).toBe(4);
+      expect(strOnly.mods).toBe(2);
+      expect(strOnly.total).toBe(6);
+
+      const hpOnly = await service.getCharacterSingleStatBreakdown(char.id, 'maxHP');
+      expect(hpOnly.stat).toBe('maxHP');
+      expect(hpOnly.base).toBe(15 + char.con * 2);
+      expect(hpOnly.mods).toBe(0);
     });
   });
 });

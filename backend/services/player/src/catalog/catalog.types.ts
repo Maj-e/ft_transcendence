@@ -27,8 +27,6 @@ export interface CatalogQuery {
 export interface CharacterProgressionSnapshot {
   characterId: string;
   className: ClassName;
-  level: number;
-  experience: number;
   customizationPoints: {
     current: number;
     max: number;
@@ -44,5 +42,30 @@ export interface CharacterProgressionSnapshot {
     weapons: string[];
     items: string[];
     potion: string | null;
+  };
+}
+
+export interface CharacterStatBreakdown {
+  characterId: string;
+  className: ClassName;
+  stats: Record<string, { base: number; mods: number; total: number }>;
+  flat: Record<string, number>;
+  sources: {
+    passiveTalents: string[];
+    equipped: string[];
+  };
+}
+
+export interface CharacterSingleStatBreakdown {
+  characterId: string;
+  className: ClassName;
+  stat: string;
+  base: number;
+  mods: number;
+  total: number;
+  flat: Record<string, number>;
+  sources: {
+    passiveTalents: string[];
+    equipped: string[];
   };
 }

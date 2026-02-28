@@ -67,8 +67,6 @@ export interface Character {
   userId: string;
   name: string;
   className: CharacterClass;
-  level: number;
-  experience: number;
   str: number;
   dex: number;
   int: number;

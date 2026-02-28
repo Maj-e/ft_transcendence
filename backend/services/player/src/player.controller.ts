@@ -211,6 +211,21 @@ export class PlayerController {
     return this.playerService.getProgressionSnapshot(id);
   }
 
+  @Get("characters/:id/stats")
+  @UseGuards(ServiceAuthGuard)
+  getCharacterStats(@Param("id", ParseUUIDPipe) id: string) {
+    return this.playerService.getCharacterStatBreakdown(id);
+  }
+
+  @Get("characters/:id/stats/:stat")
+  @UseGuards(ServiceAuthGuard)
+  getCharacterSingleStat(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("stat") stat: string,
+  ) {
+    return this.playerService.getCharacterSingleStatBreakdown(id, stat);
+  }
+
   @Post("characters/:id/unlock")
   @UseGuards(ServiceAuthGuard)
   unlockElement(
@@ -270,6 +285,27 @@ export class PlayerController {
     const userId = this.extractUserId(headers);
     await this.ensureOwner(id, userId);
     return this.playerService.getProgressionSnapshot(id);
+  }
+
+  @Get("me/characters/:id/stats")
+  async getMyCharacterStats(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    const userId = this.extractUserId(headers);
+    await this.ensureOwner(id, userId);
+    return this.playerService.getCharacterStatBreakdown(id);
+  }
+
+  @Get("me/characters/:id/stats/:stat")
+  async getMyCharacterSingleStat(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("stat") stat: string,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    const userId = this.extractUserId(headers);
+    await this.ensureOwner(id, userId);
+    return this.playerService.getCharacterSingleStatBreakdown(id, stat);
   }
 
   @Post("me/characters/:id/unlock")

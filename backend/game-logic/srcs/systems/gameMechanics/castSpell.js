@@ -1,5 +1,6 @@
 import { getSpell } from "./spellSystem.js";
 import { rolld20 } from "./mechanics.js";
+import { getDistance, getChebyshevDistance } from "./mechanics.js";
 
 /*
 **  Cast a spell from the caster to target(s)
@@ -30,6 +31,15 @@ export function castSpell(caster, players, action) {
     // MP cost
     if (spell.costMP && caster.currentMagicPoints < spell.costMP){
         return { success: false, message: 'Not enough MP' };
+    }
+
+    // Range validation for area/teleport targeting points.
+    // If no "range" is provided in JSON, casting remains unrestricted.
+    const spellRange = resolveSpellRange(spell);
+    if (action.areaCenter && spellRange !== null) {
+        if (!isAreaCenterWithinRange(caster, action.areaCenter, spellRange)) {
+            return { success: false, message: 'Target point out of spell range' };
+        }
     }
 
     // Resolve targets BEFORE paying costs — don't waste MP if no valid targets
@@ -136,6 +146,8 @@ function applySpellEffects(caster, target, spell) {
 }
 
 function resolveSpellTargets(spell, caster, players, action) {
+    const spellRange = resolveSpellRange(spell);
+
     switch (spell.target) {
         case "self":
             return [caster];
@@ -148,7 +160,8 @@ function resolveSpellTargets(spell, caster, players, action) {
                 p.id === action.targetId &&
                 p.id !== caster.id &&
                 !p.isDead &&
-                p.teamId != null && caster.teamId != null && p.teamId === caster.teamId
+                p.teamId != null && caster.teamId != null && p.teamId === caster.teamId &&
+                isTargetWithinSpellRange(caster, p, spellRange)
             );
         case "enemy":
             if (!action.targetId) return [];
@@ -157,7 +170,8 @@ function resolveSpellTargets(spell, caster, players, action) {
                 p.id === action.targetId &&
                 p.id !== caster.id &&
                 !p.isDead &&
-                (p.teamId == null || caster.teamId == null || p.teamId !== caster.teamId)
+                (p.teamId == null || caster.teamId == null || p.teamId !== caster.teamId) &&
+                isTargetWithinSpellRange(caster, p, spellRange)
             );
         case "area": {
             if (!action.areaCenter) return [];
@@ -196,4 +210,21 @@ function getPlayersInArea(center, radius, players, excludeId) {
         const dy = Math.abs(player.position.y - center.y);
         return (dx + dy <= radius);
     });
+}
+
+function resolveSpellRange(spell) {
+    if (typeof spell?.range !== 'number') return null;
+    if (!Number.isFinite(spell.range) || spell.range < 0) return null;
+    return spell.range;
+}
+
+function isTargetWithinSpellRange(caster, target, range) {
+    if (range === null) return true;
+    const distance = getDistance(caster, target);
+    return distance <= range;
+}
+
+function isAreaCenterWithinRange(caster, center, range) {
+    const distance = getChebyshevDistance(caster.position, center);
+    return distance <= range;
 }

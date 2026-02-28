@@ -10,6 +10,7 @@
     "cooldown": 4,
     "description": "Teleport to any visible tile.",
     "target": "self",
+    "range": 20,
     "effects": { "teleport": true }
   },
   {
@@ -36,6 +37,7 @@
     "cooldown": 2,
     "description": "Deal 6 magic damage.",
     "target": "enemy",
+    "range": 10,
     "effects": { "damage": { "type": "magic", "amount": 6 } }
   },
   {
@@ -49,6 +51,7 @@
     "cooldown": 3,
     "description": "Deal 10 magic damage to target and nearby enemies.",
     "target": "area",
+    "range": 15,
     "effects": { "aoeDamage": { "type": "magic", "amount": 10, "radius": 1 } }
   },
   {
@@ -88,6 +91,7 @@
     "cooldown": 3,
     "description": "Target is blinded for 1 turn.",
     "target": "enemy",
+    "range": 20,
     "effects": { "debuff": { "blind": true, "duration": 1 } }
   },
   {
@@ -101,6 +105,7 @@
     "cooldown": 3,
     "description": "Target is stunned for 1 turn.",
     "target": "enemy",
+    "range": 20,
     "effects": { "debuff": { "stun": true, "duration": 1 } }
   },
   {
@@ -114,6 +119,7 @@
     "cooldown": 2,
     "description": "Deal 4 magic damage and disable abilities next turn.",
     "target": "enemy",
+    "range": 20,
     "effects": { "damage": { "type": "magic", "amount": 4 }, "debuff": { "silence": true, "duration": 1 } }
   },
   {
@@ -127,6 +133,7 @@
     "cooldown": 3,
     "description": "Target cannot use talents or abilities next turn.",
     "target": "enemy",
+    "range": 20,
     "effects": { "debuff": { "disableAbilities": true, "duration": 1 } }
   },
   {
@@ -140,6 +147,7 @@
     "cooldown": 1,
     "description": "Deal 3 magic damage. Always hits.",
     "target": "enemy",
+    "range": 15,
     "effects": { "damage": { "type": "magic", "amount": 3, "alwaysHit": true } }
   },
   {
@@ -153,6 +161,7 @@
     "cooldown": 2,
     "description": "Deal 4 magic damage and reduce movement by 2 for 1 turn.",
     "target": "enemy",
+    "range": 15,
     "effects": { "damage": { "type": "magic", "amount": 4 }, "debuff": { "mov": -2, "duration": 1 } }
   },
   {
@@ -166,6 +175,7 @@
     "cooldown": 3,
     "description": "Target cannot cast spells for 2 turns.",
     "target": "enemy",
+    "range": 15,
     "effects": { "debuff": { "silence": true, "duration": 2 } }
   },
   {
@@ -179,6 +189,7 @@
     "cooldown": 4,
     "description": "Deal 4 magic damage to up to 3 enemies.",
     "target": "area",
+    "range": 10,
     "effects": { "chainDamage": { "type": "magic", "amount": 4, "targets": 3 } }
   },
   {
@@ -192,6 +203,7 @@
     "cooldown": 3,
     "description": "Next attack against you automatically misses.",
     "target": "self",
+    "range": 20,
     "effects": { "buff": { "evadeNext": true, "duration": 1 } }
   },
   {
@@ -205,6 +217,7 @@
     "cooldown": 4,
     "description": "Deal 3 magic damage to all enemies.",
     "target": "area",
+    "range": 15,
     "effects": { "aoeDamage": { "type": "magic", "amount": 3, "global": true } }
   }
 ]

@@ -24,6 +24,8 @@ import {
   CatalogElement,
   CatalogType,
   CharacterProgressionSnapshot,
+  CharacterStatBreakdown,
+  CharacterSingleStatBreakdown,
 } from "./catalog/catalog.types";
 import { UnlockElementDto } from "./dto/progression/unlock-element.dto";
 import { EquipElementDto } from "./dto/progression/equip-element.dto";
@@ -32,11 +34,15 @@ import { UnequipElementDto } from "./dto/progression/unequip-element.dto";
 @Injectable()
 export class PlayerService {
   private readonly logger = new Logger(PlayerService.name);
-  private static readonly EQUIP_LIMITS: Record<CatalogType, number> = {
-    [CatalogType.TALENT]: 8,
-    [CatalogType.SPELL]: 8,
-    [CatalogType.WEAPON]: 2,
-    [CatalogType.ITEM]: 4,
+  private static readonly CLASS_EQUIP_LIMITS: Record<
+    ClassName,
+    { talent: number; spell: number; weapon: number; item: number; potion: number }
+  > = {
+    [ClassName.FIGHTER]: { talent: 4, spell: 0, weapon: 3, item: 5, potion: 0 },
+    [ClassName.RANGER]: { talent: 5, spell: 0, weapon: 2, item: 4, potion: 1 },
+    [ClassName.BARBARIAN]: { talent: 6, spell: 0, weapon: 1, item: 4, potion: 1 },
+    [ClassName.ROGUE]: { talent: 5, spell: 0, weapon: 2, item: 4, potion: 1 },
+    [ClassName.MAGE]: { talent: 0, spell: 6, weapon: 1, item: 4, potion: 1 },
   };
 
   constructor(
@@ -84,8 +90,6 @@ export class PlayerService {
         magicPoints: 10,
 
         // Progresión — vacía al inicio
-        level: 1,
-        experience: 0,
         maxCustomizationPoints: 20,
         currentCustomizationPoints: 20,
         talents: [],
@@ -196,6 +200,70 @@ export class PlayerService {
     return this.toProgressionSnapshot(character);
   }
 
+  async getCharacterStatBreakdown(id: string): Promise<CharacterStatBreakdown> {
+    const character = await this.findById(id);
+    const computed = this.computeStatContext(character);
+    const trackedStats = ["str", "dex", "int", "con", "melee", "ranged", "magic", "maxHP"];
+    const stats = Object.fromEntries(
+      trackedStats.map((key) => [
+        key,
+        {
+          base: computed.base[key] ?? 0,
+          mods: computed.mods[key] ?? 0,
+          total: (computed.base[key] ?? 0) + (computed.mods[key] ?? 0),
+        },
+      ]),
+    );
+    const flat = Object.fromEntries(
+      trackedStats.flatMap((key) => [
+        [`${key}_base`, computed.base[key] ?? 0],
+        [`${key}_mods`, computed.mods[key] ?? 0],
+        [`${key}_total`, (computed.base[key] ?? 0) + (computed.mods[key] ?? 0)],
+      ]),
+    );
+
+    return {
+      characterId: character.id,
+      className: character.className,
+      stats,
+      flat,
+      sources: {
+        passiveTalents: computed.passiveTalentIds,
+        equipped: computed.equippedIds,
+      },
+    };
+  }
+
+  async getCharacterSingleStatBreakdown(
+    id: string,
+    requestedStat: string,
+  ): Promise<CharacterSingleStatBreakdown> {
+    const character = await this.findById(id);
+    const computed = this.computeStatContext(character);
+    const stat = this.normalizeRequestedStat(requestedStat);
+    const base = computed.base[stat] ?? 0;
+    const mods = computed.mods[stat] ?? 0;
+    const total = base + mods;
+
+    return {
+      characterId: character.id,
+      className: character.className,
+      stat,
+      base,
+      mods,
+      total,
+      flat: {
+        [`${stat}_base`]: base,
+        [`${stat}_mods`]: mods,
+        [`${stat}_total`]: total,
+      },
+      sources: {
+        passiveTalents: computed.passiveTalentIds,
+        equipped: computed.equippedIds,
+      },
+    };
+  }
+
   async unlockElement(id: string, dto: UnlockElementDto): Promise<CharacterProgressionSnapshot> {
     const character = await this.findById(id);
     const element = this.catalog.get(dto.type, dto.elementId);
@@ -288,12 +356,32 @@ export class PlayerService {
     slot: number | undefined,
     element: CatalogElement,
   ): void {
+    if (type === CatalogType.TALENT) {
+      const talentType = String(element.raw.type ?? "").toLowerCase();
+      if (talentType === "passive") {
+        throw new BadRequestException(
+          `Passive talent ${elementId} is always active and cannot be equipped`,
+        );
+      }
+    }
+
     if (type === CatalogType.ITEM && String(element.raw.category ?? "") === "potion") {
+      const potionLimit = this.getEquipLimit(character.className, "potion");
+      if (potionLimit <= 0) {
+        throw new BadRequestException(
+          `Class ${character.className} cannot equip potions`,
+        );
+      }
       character.equippedPotion = elementId;
       return;
     }
 
-    const limit = PlayerService.EQUIP_LIMITS[type];
+    const limit = this.getEquipLimit(character.className, type);
+    if (limit <= 0) {
+      throw new BadRequestException(
+        `Class ${character.className} cannot equip ${type}s`,
+      );
+    }
     if (slot !== undefined && slot >= limit) {
       throw new BadRequestException(`Invalid slot ${slot} for ${type} (max ${limit - 1})`);
     }
@@ -369,12 +457,163 @@ export class PlayerService {
     return [...current, elementId];
   }
 
+  private readEffectMap(value: unknown): Record<string, number> {
+    if (!value || typeof value !== "object") return {};
+    const result: Record<string, number> = {};
+    for (const [rawKey, rawValue] of Object.entries(value as Record<string, unknown>)) {
+      if (typeof rawValue !== "number" || Number.isNaN(rawValue)) continue;
+      const key = this.normalizeStatKey(rawKey);
+      if (!key) continue;
+      result[key] = (result[key] ?? 0) + rawValue;
+    }
+    return result;
+  }
+
+  private accumulateEffects(mods: Record<string, number>, effects: Record<string, number>): void {
+    for (const [key, value] of Object.entries(effects)) {
+      mods[key] = (mods[key] ?? 0) + value;
+    }
+  }
+
+  private normalizeStatKey(key: string): string | null {
+    const map: Record<string, string> = {
+      str: "str",
+      strength: "str",
+      dex: "dex",
+      dexterity: "dex",
+      int: "int",
+      intelligence: "int",
+      con: "con",
+      constitution: "con",
+      melee: "melee",
+      ranged: "ranged",
+      magic: "magic",
+      hp: "hp",
+      maxhp: "hp",
+      max_hp: "hp",
+    };
+
+    return map[key.toLowerCase()] ?? null;
+  }
+
+  private normalizeRequestedStat(stat: string): string {
+    const normalized = stat.trim().toLowerCase();
+    const map: Record<string, string> = {
+      str: "str",
+      dex: "dex",
+      int: "int",
+      con: "con",
+      melee: "melee",
+      ranged: "ranged",
+      magic: "magic",
+      maxhp: "maxHP",
+      max_hp: "maxHP",
+      hp: "maxHP",
+    };
+    const value = map[normalized];
+    if (!value) {
+      throw new BadRequestException(
+        `Unsupported stat "${stat}". Use one of: str,dex,int,con,melee,ranged,magic,maxHP`,
+      );
+    }
+    return value;
+  }
+
+  private getEquipLimit(
+    className: ClassName,
+    type: CatalogType | "potion",
+  ): number {
+    const limits =
+      PlayerService.CLASS_EQUIP_LIMITS[className] ??
+      PlayerService.CLASS_EQUIP_LIMITS[ClassName.FIGHTER];
+    if (type === CatalogType.TALENT) return limits.talent;
+    if (type === CatalogType.SPELL) return limits.spell;
+    if (type === CatalogType.WEAPON) return limits.weapon;
+    if (type === CatalogType.ITEM) return limits.item;
+    return limits.potion;
+  }
+
+  private tryGetCatalogElement(type: CatalogType, id: string): CatalogElement | null {
+    try {
+      return this.catalog.get(type, id);
+    } catch {
+      return null;
+    }
+  }
+
+  private computeStatContext(character: CharacterEntity): {
+    base: Record<string, number>;
+    mods: Record<string, number>;
+    passiveTalentIds: string[];
+    equippedIds: string[];
+  } {
+    const trackedCore = ["str", "dex", "int", "con", "melee", "ranged", "magic"];
+    const baseCore: Record<string, number> = {
+      str: character.str,
+      dex: character.dex,
+      int: character.int,
+      con: character.con,
+      melee: character.melee,
+      ranged: character.ranged,
+      magic: character.magic,
+    };
+    const modsCore: Record<string, number> = Object.fromEntries(
+      [...trackedCore, "hp"].map((s) => [s, 0]),
+    ) as Record<string, number>;
+
+    const passiveTalentIds: string[] = [];
+    for (const talentId of character.talents ?? []) {
+      const talent = this.tryGetCatalogElement(CatalogType.TALENT, talentId);
+      if (!talent) continue;
+      const rawType = String((talent.raw.type ?? "")).toLowerCase();
+      if (rawType !== "passive") continue;
+      passiveTalentIds.push(talentId);
+      this.accumulateEffects(modsCore, this.readEffectMap(talent.raw.effects));
+    }
+
+    const equippedIds = [
+      ...(character.equippedItems ?? []),
+      ...(character.equippedWeapons ?? []),
+      ...(character.equippedTalents ?? []),
+      ...(character.equippedSpells ?? []),
+      ...(character.equippedPotion ? [character.equippedPotion] : []),
+    ];
+
+    for (const itemId of character.equippedItems ?? []) {
+      const item = this.tryGetCatalogElement(CatalogType.ITEM, itemId);
+      if (!item) continue;
+      this.accumulateEffects(modsCore, this.readEffectMap(item.raw.effect));
+      this.accumulateEffects(modsCore, this.readEffectMap(item.raw.bonus));
+    }
+    for (const weaponId of character.equippedWeapons ?? []) {
+      const weapon = this.tryGetCatalogElement(CatalogType.WEAPON, weaponId);
+      if (!weapon) continue;
+      this.accumulateEffects(modsCore, this.readEffectMap(weapon.raw.effect));
+      this.accumulateEffects(modsCore, this.readEffectMap(weapon.raw.bonus));
+    }
+
+    const base = {
+      ...baseCore,
+      maxHP: 15 + (baseCore.con ?? 0) * 2,
+    };
+    const mods = {
+      str: modsCore.str ?? 0,
+      dex: modsCore.dex ?? 0,
+      int: modsCore.int ?? 0,
+      con: modsCore.con ?? 0,
+      melee: modsCore.melee ?? 0,
+      ranged: modsCore.ranged ?? 0,
+      magic: modsCore.magic ?? 0,
+      maxHP: (modsCore.con ?? 0) * 2 + (modsCore.hp ?? 0),
+    };
+
+    return { base, mods, passiveTalentIds, equippedIds };
+  }
+
   private toProgressionSnapshot(character: CharacterEntity): CharacterProgressionSnapshot {
     return {
       characterId: character.id,
       className: character.className,
-      level: character.level,
-      experience: character.experience,
       customizationPoints: {
         current: character.currentCustomizationPoints,
         max: character.maxCustomizationPoints,

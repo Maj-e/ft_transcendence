@@ -94,14 +94,6 @@ export class CharacterEntity {
   @Column({ type: "int", default: 10 })
   magicPoints!: number;
 
-  // ── Meta de progresión ──
-
-  @Column({ type: "int", default: 1 })
-  level!: number;
-
-  @Column({ type: "int", default: 0 })
-  experience!: number;
-
   @Column({ type: "int", default: 20 })
   maxCustomizationPoints!: number;
 
