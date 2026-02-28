@@ -5,7 +5,7 @@ export class Lobby {
     hostId: string;
     players: Map<string, LobbyPlayer> = new Map();
     status: LobbyStatus = "waiting";
-    maxPlayers = 4;
+    maxPlayers = 45;
 
     constructor(id: string, hostId: string) {
         this.id = id;

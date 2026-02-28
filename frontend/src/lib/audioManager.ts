@@ -1,4 +1,4 @@
-// Gestionnaire audio global - une seule musique à la fois
+// Global audio manager - only one music track at a time
 
 class AudioManager {
   private currentAudio: HTMLAudioElement | null = null;
@@ -7,12 +7,12 @@ class AudioManager {
   private volume: number = 0.3;
 
   play(src: string, loop: boolean = true): void {
-    // Si c'est déjà la même piste, ne rien faire
+    // If it's already the same track, do nothing
     if (this.currentTrack === src && this.currentAudio) {
       return;
     }
 
-    // Arrêter la musique actuelle
+    // Stop the current music
     this.stop();
 
     // Create and try to play the new audio.

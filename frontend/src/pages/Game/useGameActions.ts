@@ -15,6 +15,10 @@ import type { PlayerAnim } from './useAnimations';
 import type { GameEngine } from './GameEngine';
 import type { MultiplayerActions } from './useMultiplayer';
 import { orthogonalPath } from './Actions';
+import {
+  playSoundWalk, playSoundMeleeHit, playSoundRangedHit, playSoundMiss,
+  playSoundEndTurn, playSoundWeaponSwap, playSoundDeath,
+} from './useSound';
 
 /* ──────────────────────────────────────────────
  * Types
@@ -72,6 +76,7 @@ export function useGameActions({
           animatingPlayersRef.current.add(playerId);
           const path = orthogonalPath(from, target);
           for (let i = 1; i < path.length; i++) {
+            playSoundWalk();
             await animateWalk(playerId, path[i - 1], path[i]);
           }
           animatingPlayersRef.current.delete(playerId);
@@ -92,6 +97,7 @@ export function useGameActions({
       setAnimBusy(true);
       const path = orthogonalPath(from, target);
       for (let i = 1; i < path.length; i++) {
+        playSoundWalk();
         await animateWalk(playerId, path[i - 1], path[i]);
       }
       setGameState(engine.getSnapshot());
@@ -111,6 +117,8 @@ export function useGameActions({
         setAnimBusy(true);
         const isRanged = skill === 'ranged' || skill === 'magic';
         await animateAttack(attackerId, targetId, attacker.position, target.position, isRanged);
+        /* Play attack impact sound (server will confirm hit/miss but play sound optimistically) */
+        if (isRanged) playSoundRangedHit(); else playSoundMeleeHit();
         await mpActions.sendAction({ type: 'attack', targetId });
         /* Server actionLog now handles combat log entries for all clients */
         setAnimBusy(false);
@@ -127,11 +135,21 @@ export function useGameActions({
       const isRanged = skill === 'ranged' || skill === 'magic';
       await animateAttack(attackerId, targetId, attacker.position, target.position, isRanged);
 
+      const prevHP = target.currentHP;
       engine.attackPlayer(attackerId, targetId);
       setGameState(engine.getSnapshot());
 
+      /* Sound based on whether the attack hit */
+      const newTarget = engine.state.players.find((p) => p.id === targetId);
+      if (newTarget && newTarget.currentHP < prevHP) {
+        if (isRanged) playSoundRangedHit(); else playSoundMeleeHit();
+      } else {
+        playSoundMiss();
+      }
+
       const updatedTarget = engine.state.players.find((p) => p.id === targetId);
       if (updatedTarget && !updatedTarget.alive) {
+        playSoundDeath();
         setPlayerAnims((prev) => ({
           ...prev,
           [targetId]: { ...prev[targetId], animState: 'death' },
@@ -157,6 +175,7 @@ export function useGameActions({
   /* ── End turn (handles both online and local) ── */
   const handleEndTurn = useCallback(() => {
     if (!isPlayerTurn || animBusy) return;
+    playSoundEndTurn();
     if (gameMode === 'online') {
       mpActions.sendAction({ type: 'endTurn' });
       return;
@@ -168,6 +187,7 @@ export function useGameActions({
   const handleChangeWeapon = useCallback(
     (weaponId: string) => {
       if (!humanPlayer || !isPlayerTurn) return;
+      playSoundWeaponSwap();
       if (gameMode === 'online') {
         mpActions.sendAction({ type: 'changeWeapon', weaponId });
         return;

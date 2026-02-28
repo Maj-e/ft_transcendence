@@ -1,5 +1,4 @@
 import { getSpell } from "./spellSystem.js";
-import { applyBuffs } from "./applyBuffs.js";
 import { rolld20 } from "./mechanics.js";
 
 /*
@@ -18,35 +17,51 @@ export function castSpell(caster, players, action) {
     }
 
     // Has spell?
-    if (!caster.spells.includes(spellId)) {
+    if (!caster.spells.includes(action.spellId)) {
         return { success: false, message: 'Caster doesn\'t know that spell' };
     }
 
     // Cooldown?
-    if (caster.cooldowns[spellId] > 0) {
+    if (caster.cooldowns[action.spellId] > 0) {
         return { success: false, message : 'Spell is on cooldown' };
     }
 
 
     // MP cost
-    if (spell.costMP && caster.magicPoints < spell.costMP){
+    if (spell.costMP && caster.currentMagicPoints < spell.costMP){
         return { success: false, message: 'Not enough MP' };
     }
 
-    // Pay costs
-    if (spell.costMP) caster.magicPoints -= spell.costMP;
-    
-    // Resolve targets
+    // Resolve targets BEFORE paying costs — don't waste MP if no valid targets
     const targets = resolveSpellTargets(spell, caster, players, action);
     if (!targets || targets.length === 0) {
         return { success: false, message: 'No valid targets' };
     }
 
+    // Pay costs (after target validation so MP isn't wasted on failed casts)
+    if (spell.costMP) caster.currentMagicPoints -= spell.costMP;
+
+    // Handle teleport specially — moves caster, no AC roll needed
+    if (spell.effects.teleport) {
+        if (action.areaCenter) {
+            caster.position = { x: action.areaCenter.x, y: action.areaCenter.y };
+        }
+        caster.cooldowns[action.spellId] = spell.cooldown;
+        caster.hasCommitted = true;
+        return {
+            success: true,
+            caster: caster.name,
+            spell: action.spellId,
+            targets: [{ target: caster.name, targetId: caster.id, effects: { teleport: true }, roll: null, armorClass: null }]
+        };
+    }
+
     let targetsToAffect = null;
     let rollResult = null;
-    if (spell.target !== "self" && spell.target !== "ally") {
-        rollResult = caster.magic + rolld20();
-        targetsToAffect = targets.filter(t => rollResult >= t.armorClass());
+    const alwaysHit = spell.effects.damage?.alwaysHit || spell.effects.aoeDamage?.alwaysHit || spell.effects.chainDamage?.alwaysHit;
+    if (spell.target !== "self" && spell.target !== "ally" && !alwaysHit) {
+        rollResult = (caster.magicAttack ?? caster.magic) + rolld20();
+        targetsToAffect = targets.filter(t => rollResult >= t.armorClass);
     } else {
         targetsToAffect = targets;
     }
@@ -57,14 +72,15 @@ export function castSpell(caster, players, action) {
         const applied = applySpellEffects(caster, t, spell);
         effectsLog.push({
             target: t.name,
+            targetId: t.id,
             effects: applied,
             roll: rollResult,
-            armorClass: t.armorClass()
+            armorClass: t.armorClass
         });
     });
 
     // Set cooldown
-    caster.cooldowns[spellId] = spell.cooldown;
+    caster.cooldowns[action.spellId] = spell.cooldown;
     caster.hasCommitted = true;
 
     return {
@@ -100,12 +116,18 @@ function applySpellEffects(caster, target, spell) {
     }
 
     if (effects.buff) {
-        applyBuffs(target, effects.buff);
+        const duration = effects.buff.duration ?? 1;
+        target.buffs.push({ ...effects.buff, remaining: duration, type: 'buff' });
+        // Apply immediate stat bonuses (e.g., ac → bonuses.armor)
+        if (effects.buff.ac) target.bonuses.armor = (target.bonuses.armor || 0) + effects.buff.ac;
         appliedEffects.buff = effects.buff;
     }
 
     if (effects.debuff) {
-        applyBuffs(target, effects.debuff);
+        const duration = effects.debuff.duration ?? 1;
+        target.buffs.push({ ...effects.debuff, remaining: duration, type: 'debuff' });
+        // Apply immediate stat penalties (e.g., mov → movement reduction)
+        if (effects.debuff.mov) target.bonuses.movement = (target.bonuses.movement || 0) + effects.debuff.mov;
         appliedEffects.debuff = effects.debuff;
     }
     return appliedEffects;
@@ -117,21 +139,57 @@ function resolveSpellTargets(spell, caster, players, action) {
             return [caster];
         case "ally":
             if (!action.targetId) return [];
-            return players.filter(p => p.id === action.targetId && p.id !== caster.id && p.team === caster.team && !p.isDead);
+            // Allow self-targeting for ally spells (e.g., heal self in FFA)
+            if (action.targetId === caster.id) return [caster];
+            // In team mode, require matching teamId
+            return players.filter(p =>
+                p.id === action.targetId &&
+                p.id !== caster.id &&
+                !p.isDead &&
+                p.teamId != null && caster.teamId != null && p.teamId === caster.teamId
+            );
         case "enemy":
             if (!action.targetId) return [];
-            return players.filter(p => p.id === action.targetId && p.id !== caster.id && p.team !== caster.team && p.isEnemy);
-        case "area":
+            // In FFA (null teamId) everyone except self is an enemy
+            return players.filter(p =>
+                p.id === action.targetId &&
+                p.id !== caster.id &&
+                !p.isDead &&
+                (p.teamId == null || caster.teamId == null || p.teamId !== caster.teamId)
+            );
+        case "area": {
             if (!action.areaCenter) return [];
-            const radius = spell.effects.aoeDamage?.radius || 1;
-            return getPlayersInArea(action.areaCenter, radius, players);
+            const eff = spell.effects ?? {};
+            // fork_bomb: global flag → hit all enemies
+            if (eff.aoeDamage?.global) {
+                return players.filter(p => p.id !== caster.id && !p.isDead);
+            }
+            // chain_lightning: chainDamage.targets → pick N closest enemies
+            if (eff.chainDamage?.targets) {
+                const maxTargets = eff.chainDamage.targets;
+                return players
+                    .filter(p => p.id !== caster.id && !p.isDead)
+                    .map(p => ({
+                        player: p,
+                        dist: Math.abs(p.position.x - action.areaCenter.x) + Math.abs(p.position.y - action.areaCenter.y),
+                    }))
+                    .sort((a, b) => a.dist - b.dist)
+                    .slice(0, maxTargets)
+                    .map(e => e.player);
+            }
+            // Standard aoeDamage with radius
+            const radius = eff.aoeDamage?.radius || 1;
+            return getPlayersInArea(action.areaCenter, radius, players, caster.id);
+        }
         default:
             return [];
     }
 }
 
-function getPlayersInArea(center, radius, players) {
+function getPlayersInArea(center, radius, players, excludeId) {
     return players.filter(player => {
+        if (player.isDead) return false;
+        if (excludeId != null && player.id === excludeId) return false;
         const dx = Math.abs(player.position.x - center.x);
         const dy = Math.abs(player.position.y - center.y);
         return (dx + dy <= radius);

@@ -2,8 +2,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 
-import "./tailwind.css";
 import "./general.css";
+import "./tailwind.css";
+import "./global-overflow-fix.css";
 
 console.log("main.tsx loading...");
 

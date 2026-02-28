@@ -6,9 +6,10 @@
  *   • ModeSelectScreen — Choose between Local (vs AI) and Online (multiplayer).
  */
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { THEME } from './types';
 import type { GameMode } from './types';
+import { buildUrl } from '../../lib/api';
 
 /* ──────────────────────────────────────────────
  * Name Entry
@@ -135,6 +136,161 @@ export function ModeSelectScreen({ playerName, onSelectMode, onBack }: ModeSelec
         </div>
       </div>
     </div>
+  );
+}
+
+/* ──────────────────────────────────────────────
+ * Join Type Select (online only)
+ * ────────────────────────────────────────────── */
+
+export type OnlineJoinType = 'create' | 'join' | 'spectate';
+
+interface JoinTypeProps {
+  playerName: string;
+  onSelectJoinType: (type: OnlineJoinType) => void;
+  onBack: () => void;
+}
+
+type ServerStatus = 'loading' | 'no-room' | 'waiting' | 'in-progress';
+
+/**
+ * Choose between Create Room, Join Room, or Spectate.
+ * Shown BEFORE class select for online mode.
+ * Replicates the old LobbyScreen chooser design with server status polling.
+ */
+export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTypeProps) {
+  const [serverStatus, setServerStatus] = useState<ServerStatus>('loading');
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  /* Poll server to determine current game state */
+  useEffect(() => {
+    const checkStatus = async () => {
+      try {
+        const res = await fetch(buildUrl('/api/game/state'));
+        if (!res.ok) { setServerStatus('no-room'); return; }
+        const data = await res.json();
+        if (data.started) setServerStatus('in-progress');
+        else if (data.players && data.players.length > 0) setServerStatus('waiting');
+        else setServerStatus('no-room');
+      } catch { setServerStatus('no-room'); }
+    };
+    checkStatus();
+    pollRef.current = setInterval(checkStatus, 2000);
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+  }, []);
+
+  return (
+    <div
+      style={{
+        display: 'flex', flexDirection: 'column', alignItems: 'center',
+        justifyContent: 'center', minHeight: '100vh', background: THEME.bgGradient,
+        fontFamily: "'Segoe UI', sans-serif", gap: 24, position: 'relative',
+        padding: 24,
+      }}
+    >
+      {/* Back button */}
+      <button
+        onClick={onBack}
+        style={{
+          position: 'absolute', top: 24, left: 24,
+          background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(196,163,90,0.3)',
+          borderRadius: 8, color: '#d4c5a0', fontSize: 14, fontWeight: 600,
+          cursor: 'pointer', padding: '8px 16px',
+          display: 'flex', alignItems: 'center', gap: 6,
+          transition: 'background 0.15s', zIndex: 10,
+        }}
+        onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(196,163,90,0.25)')}
+        onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(0,0,0,0.4)')}
+      >
+        ← Back
+      </button>
+
+      <h1 style={{ color: THEME.gold, fontSize: 28, fontWeight: 700, marginBottom: 4, letterSpacing: 2 }}>
+        ⚔ Multiplayer Arena
+      </h1>
+      <p style={{ color: THEME.textSecondary, fontSize: 13, marginBottom: 8 }}>
+        Welcome, <span style={{ color: THEME.gold }}>{playerName}</span>
+      </p>
+
+      {/* Loading */}
+      {serverStatus === 'loading' && (
+        <div style={{ color: THEME.textSecondary, fontSize: 13, marginBottom: 16 }}>
+          Checking server status...
+        </div>
+      )}
+
+      {/* Status indicator + buttons */}
+      {serverStatus !== 'loading' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
+          <div style={{
+            fontSize: 11,
+            color: serverStatus === 'in-progress' ? '#ff8866'
+                 : serverStatus === 'waiting' ? '#ffcc66' : '#66cc88',
+            background: 'rgba(0,0,0,0.3)',
+            padding: '6px 16px',
+            borderRadius: 6,
+            marginBottom: 8,
+            border: `1px solid ${
+              serverStatus === 'in-progress' ? 'rgba(255,100,80,0.3)'
+                : serverStatus === 'waiting' ? 'rgba(255,200,80,0.3)' : 'rgba(80,200,120,0.3)'
+            }`,
+          }}>
+            {serverStatus === 'no-room' && '🟢 No active game — create a room'}
+            {serverStatus === 'waiting' && '🟡 A room is waiting for players — join now'}
+            {serverStatus === 'in-progress' && '🔴 A game is in progress — spectate only'}
+          </div>
+
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+            {/* Create Room — disabled when a room already exists */}
+            <JoinButton
+              label="🏰 Create Room"
+              disabled={serverStatus !== 'no-room'}
+              onClick={() => onSelectJoinType('create')}
+            />
+            {/* Join Room — disabled when no room is waiting */}
+            <JoinButton
+              label="⚔️ Join Room"
+              disabled={serverStatus !== 'waiting'}
+              onClick={() => onSelectJoinType('join')}
+            />
+            {/* Spectator — always available */}
+            <JoinButton
+              label="👁 Spectate"
+              disabled={false}
+              onClick={() => onSelectJoinType('spectate')}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Styled button for join-type chooser (matches old LobbyScreen design). */
+function JoinButton({ label, onClick, disabled = false }: {
+  label: string; onClick: () => void; disabled?: boolean;
+}) {
+  const bg = disabled ? '#444' : `linear-gradient(135deg, ${THEME.gold}, ${THEME.goldLight})`;
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        padding: '10px 28px',
+        background: bg,
+        border: 'none', borderRadius: 8,
+        color: disabled ? '#888' : THEME.bg,
+        fontSize: 14, fontWeight: 700, cursor: disabled ? 'not-allowed' : 'pointer',
+        letterSpacing: 0.8,
+        boxShadow: disabled ? 'none' : '0 4px 16px rgba(0,0,0,0.3)',
+        transition: 'all 0.15s ease',
+        opacity: disabled ? 0.6 : 1,
+      }}
+      onMouseEnter={(e) => { if (!disabled) e.currentTarget.style.transform = 'scale(1.04)'; }}
+      onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
+    >
+      {label}
+    </button>
   );
 }
 

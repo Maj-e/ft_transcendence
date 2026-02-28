@@ -39,24 +39,25 @@ export default class BaseClass {
 		
 		//	Mechanics stats
 		this._currentHP = this.maxHP;
-		this.magicPoints = this.baseMagicPoints;	// Magic Points
 		this.hasMoved = false;	// Indicates if the character has moved during their turn
 		this.hasCommitted = false;	// Indicates if the character has used their main action (attack/spell)
 		this.bonusActions = 0;	// Number of bonus actions available from talents
 		this.inventory = [];
-
+		
 		// Talents
 		this.talents = [];
 		this.talentPointsRecoveredPerTurn = 0;
-		this.maxTalentPoints = 0;
-		this.currentTalentPoints = 0;
-
+		this.maxTalentPoints = null;
+		this.currentTalentPoints = null;
+		
 		// Buffs
 		this.buffs = [];
-
+		
 		// Spells
 		this.spells = [];
 		this.cooldowns = {};
+		this.currentMagicPoints = null;
+		this.maxMagicPoints = null;	// Magic Points
 		this.magicPointsRecoveredPerTurn = 0;
 
 		//	Flag for character death
@@ -154,7 +155,7 @@ export default class BaseClass {
 	addBuff(buffId, duration) {
 		this.buffs.push({
 			id: buffId,
-			remaing: duration
+			remaining: duration
 		});
 	}
 
@@ -286,14 +287,26 @@ export default class BaseClass {
 	}	
 
 	recoverMagicPoints() {
-		this.magicPoints += this.magicPointsRecoveredPerTurn;
+		if (this.currentMagicPoints === null) {
+			return ;
+		}
+		if (this.currentMagicPoints + this.magicPointsRecoveredPerTurn > this.maxMagicPoints)
+			this.currentMagicPoints = this.maxMagicPoints;
+		else {
+			this.currentMagicPoints += this.magicPointsRecoveredPerTurn;
+		}		
 	}
 
 	recoverTalentPoints() {
+		if (this.maxTalentPoints === null) {
+			return ;
+		}
 		if (this.currentTalentPoints + this.talentPointsRecoveredPerTurn > this.maxTalentPoints){
 			this.currentTalentPoints = this.maxTalentPoints;
 		}
-		this.currentTalentPoints += this.talentPointsRecoveredPerTurn;
+		else {
+			this.currentTalentPoints += this.talentPointsRecoveredPerTurn;
+		}
 	}
 
 	buyCustomizationElement(elementId) {

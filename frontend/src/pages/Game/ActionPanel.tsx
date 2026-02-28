@@ -18,6 +18,7 @@ interface AttackOption {
   skill: 'melee' | 'ranged' | 'magic';
   bonus: number;
   description: string;
+  spellId?: string;
 }
 
 interface ActionPanelProps {
@@ -34,7 +35,7 @@ interface ActionPanelProps {
   /** Available attack options with different skills. */
   attackOptions?: AttackOption[];
   /** Called when a specific attack skill is chosen. */
-  onAttackWithSkill?: (skill: 'melee' | 'ranged' | 'magic') => void;
+  onAttackWithSkill?: (skill: 'melee' | 'ranged' | 'magic', spellId?: string) => void;
 }
 
 /* ──────────────────────────────────────────────
@@ -181,10 +182,10 @@ export default function ActionPanel({
       {/* Attack buttons */}
       {canAttack && attackOptions.length > 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {attackOptions.map((opt) => (
+          {attackOptions.map((opt, idx) => (
             <button
-              key={opt.skill}
-              onClick={() => { onAttackWithSkill?.(opt.skill); onClose(); }}
+              key={`${opt.skill}-${idx}`}
+              onClick={() => { onAttackWithSkill?.(opt.skill, opt.spellId); onClose(); }}
               title={opt.description}
               style={{
                 width: '100%',

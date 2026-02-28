@@ -7,6 +7,7 @@ export class TurnManager {
     map: any;
     gameOver: boolean;
     _lastInitiativeRolls: any[];
+    gameMode: any;
     
     addPlayer(player: any): void;
     isPlayerTurn(playerId: number | string): boolean;
@@ -116,6 +117,9 @@ export const map: number[][];
 export function applyTalents(character: BaseClass): void;
 export function getTalent(talentId: string): any;
 export function loadTalentsFromData(talentsData: Record<string, any[]>): void;
+
+// Spell System
+export function getSpell(spellId: string): any;
 
 // Weapon System
 export function getWeapon(id: string): any;

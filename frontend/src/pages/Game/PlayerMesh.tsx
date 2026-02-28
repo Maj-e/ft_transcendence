@@ -14,7 +14,8 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { GamePlayer, CharacterClass, Weapon } from './types';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { GamePlayer, CharacterClass } from './types';
 import { THEME } from './types';
 import { CLASS_DEFS } from './gameData';
 
@@ -58,8 +59,7 @@ const CLIP_MAP: Record<AnimState, string> = {
 };
 
 /* ──────────────────────────────────────────────
- * Procedural weapon geometries
- * Maps weapon ID → visual. Falls back to class default when no weapon.
+ * KayKit GLTF weapon models — maps weapon ID to GLTF asset + transform
  * ────────────────────────────────────────────── */
 
 /** Default weapon ID per class (used when player.weapon is null). */
@@ -71,131 +71,125 @@ const CLASS_DEFAULT_WEAPON: Record<CharacterClass, string> = {
   barbarian: 'we06', // 2-hand axe
 };
 
-function createWeaponGroup(weaponId: string | null, classType: CharacterClass): THREE.Group {
-  const id = weaponId ?? CLASS_DEFAULT_WEAPON[classType];
-  const g = new THREE.Group();
+interface WeaponDef {
+  url: string;
+  /** Scale applied to the loaded GLTF scene. */
+  scale: number;
+  /** Position offset relative to the hand bone. */
+  position: [number, number, number];
+  /** Euler rotation (x, y, z) in radians. */
+  rotation: [number, number, number];
+}
 
-  switch (id) {
-    /* ── Swords ── */
-    case 'we01': /* one-handed sword */ {
-      const blade = new THREE.Mesh(
-        new THREE.BoxGeometry(0.04, 0.55, 0.015),
-        new THREE.MeshStandardMaterial({ color: '#c0c0d0', metalness: 0.9, roughness: 0.15 }),
-      );
-      blade.position.set(0, 0.35, 0);
-      const guard = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.025, 0.03),
-        new THREE.MeshStandardMaterial({ color: '#8b6914' }),
-      );
-      guard.position.set(0, 0.07, 0);
-      const grip = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.02, 0.02, 0.12, 8),
-        new THREE.MeshStandardMaterial({ color: '#5c3a1e' }),
-      );
-      grip.position.set(0, -0.02, 0);
-      g.add(blade, guard, grip);
-      g.rotation.set(0, 0, -Math.PI / 4);
-      break;
-    }
-    case 'we02': /* two-handed sword */ {
-      const blade = new THREE.Mesh(
-        new THREE.BoxGeometry(0.05, 0.75, 0.018),
-        new THREE.MeshStandardMaterial({ color: '#c0c0d0', metalness: 0.9, roughness: 0.15 }),
-      );
-      blade.position.set(0, 0.48, 0);
-      const guard = new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, 0.03, 0.035),
-        new THREE.MeshStandardMaterial({ color: '#8b6914' }),
-      );
-      guard.position.set(0, 0.1, 0);
-      const grip = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.022, 0.022, 0.18, 8),
-        new THREE.MeshStandardMaterial({ color: '#5c3a1e' }),
-      );
-      grip.position.set(0, -0.02, 0);
-      g.add(blade, guard, grip);
-      g.rotation.set(0, 0, -Math.PI / 4);
-      break;
-    }
+const WEAPON_DEFS: Record<string, WeaponDef> = {
+  we01: { /* 1-hand sword */
+    url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_1handed.gltf', import.meta.url).href,
+    scale: 0.45, position: [0, 0.05, 0], rotation: [0, 0, 0],
+  },
+  we02: { /* 2-hand sword */
+    url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_2handed.gltf', import.meta.url).href,
+    scale: 0.45, position: [0, 0.05, 0], rotation: [0, 0, 0],
+  },
+  we03: { /* bow */
+    url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/bow_withString.gltf', import.meta.url).href,
+    scale: 0.45, position: [0, 0.1, 0.05], rotation: [0, Math.PI / 2, 0],
+  },
+  we04: { /* dagger */
+    url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf', import.meta.url).href,
+    scale: 0.45, position: [0, 0.05, 0], rotation: [0, 0, 0],
+  },
+  we05: { /* staff */
+    url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/staff.gltf', import.meta.url).href,
+    scale: 0.45, position: [0, 0.0, 0], rotation: [0, 0, 0],
+  },
+  we06: { /* 2-hand axe */
+    url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/axe_2handed.gltf', import.meta.url).href,
+    scale: 0.45, position: [0, 0.05, 0], rotation: [0, 0, 0],
+  },
+  we07: { /* long bow */
+    url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/bow_withString.gltf', import.meta.url).href,
+    scale: 0.55, position: [0, 0.12, 0.05], rotation: [0, Math.PI / 2, 0],
+  },
+  we08: { /* precision bow → crossbow */
+    url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/crossbow_1handed.gltf', import.meta.url).href,
+    scale: 0.45, position: [0, 0.08, 0], rotation: [0, 0, 0],
+  },
+};
 
-    /* ── Bows ── */
-    case 'we03': /* bow */
-    case 'we07': /* long bow */
-    case 'we08': /* precision bow */ {
-      const bowRadius = id === 'we07' ? 0.28 : 0.22;
-      const bow = new THREE.Mesh(
-        new THREE.TorusGeometry(bowRadius, 0.015, 8, 16, Math.PI * 0.85),
-        new THREE.MeshStandardMaterial({ color: '#8b5e3c' }),
-      );
-      bow.rotation.set(0, 0, Math.PI / 2);
-      const string = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.003, 0.003, bowRadius * 1.8, 4),
-        new THREE.MeshStandardMaterial({ color: '#d4c4a0' }),
-      );
-      string.position.set(bowRadius * 0.32, 0, 0);
-      g.add(bow, string);
-      g.position.set(0, 0.15, 0.05);
-      break;
-    }
+/**
+ * Map text-based weapon names (used by local engine / inventory) to
+ * the we0X identifiers used by WEAPON_DEFS and the backend.
+ */
+const WEAPON_NAME_TO_ID: Record<string, string> = {
+  one_handed_sword: 'we01',
+  two_handed_sword: 'we02',
+  bow:              'we03',
+  dagger:           'we04',
+  staff:            'we05',
+  two_handed_axe:   'we06',
+  long_bow:         'we07',
+  precision_bow:    'we08',
+};
 
-    /* ── Dagger ── */
-    case 'we04': {
-      const blade = new THREE.Mesh(
-        new THREE.BoxGeometry(0.03, 0.25, 0.01),
-        new THREE.MeshStandardMaterial({ color: '#b0b0c0', metalness: 0.9, roughness: 0.1 }),
-      );
-      blade.position.set(0, 0.18, 0);
-      const grip = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.018, 0.018, 0.1, 8),
-        new THREE.MeshStandardMaterial({ color: '#2d2d2d' }),
-      );
-      grip.position.set(0, 0.02, 0);
-      g.add(blade, grip);
-      g.rotation.set(0, 0, -Math.PI / 4);
-      break;
-    }
+/** Resolve any weapon identifier (we0X or text name) to a valid WEAPON_DEFS key. */
+function resolveWeaponDefId(rawId: string | null, classType: CharacterClass): string {
+  if (!rawId) return CLASS_DEFAULT_WEAPON[classType];
+  if (WEAPON_DEFS[rawId]) return rawId;                       // already we0X
+  if (WEAPON_NAME_TO_ID[rawId]) return WEAPON_NAME_TO_ID[rawId]; // text name → we0X
+  console.warn(`[PlayerMesh] Unknown weapon id "${rawId}", using class default`);
+  return CLASS_DEFAULT_WEAPON[classType];
+}
 
-    /* ── Staff ── */
-    case 'we05': {
-      const shaft = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.015, 0.02, 0.9, 8),
-        new THREE.MeshStandardMaterial({ color: '#5c3a1e' }),
-      );
-      shaft.position.set(0, 0.3, 0);
-      const orb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.05, 12, 12),
-        new THREE.MeshStandardMaterial({ color: '#6644cc', emissive: '#4422aa', emissiveIntensity: 0.8 }),
-      );
-      orb.position.set(0, 0.78, 0);
-      g.add(shaft, orb);
-      g.rotation.set(0.2, 0, -Math.PI / 6);
-      break;
-    }
+/** Shared GLTFLoader instance + GLTF scene cache to avoid redundant loads. */
+const gltfLoader = new GLTFLoader();
+const weaponCache: Record<string, THREE.Group> = {};
 
-    /* ── Two-handed axe ── */
-    case 'we06': {
-      const handle = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.018, 0.02, 0.8, 8),
-        new THREE.MeshStandardMaterial({ color: '#5c3a1e' }),
-      );
-      handle.position.set(0, 0.25, 0);
-      const head = new THREE.Mesh(
-        new THREE.BoxGeometry(0.2, 0.2, 0.025),
-        new THREE.MeshStandardMaterial({ color: '#888899', metalness: 0.85, roughness: 0.2 }),
-      );
-      head.position.set(0, 0.65, 0);
-      head.rotation.set(0, 0, Math.PI / 4);
-      g.add(handle, head);
-      g.rotation.set(0.1, 0, -Math.PI / 5);
-      break;
-    }
+/**
+ * Load a weapon GLTF and attach it to the given bone.
+ * Returns a cleanup function to remove the weapon.
+ */
+function attachWeaponToBone(
+  bone: THREE.Object3D,
+  weaponId: string | null,
+  classType: CharacterClass,
+): (() => void) | undefined {
+  const id = resolveWeaponDefId(weaponId, classType);
+  const def = WEAPON_DEFS[id] ?? WEAPON_DEFS[CLASS_DEFAULT_WEAPON[classType]];
+  console.debug(`[PlayerMesh] attachWeaponToBone class=${classType} rawId=${weaponId} resolvedId=${id} defUrl=${def?.url?.slice(-30)}`);
+  if (!def) return undefined;
 
-    /* ── Fallback: same as class default ── */
-    default: {
-      return createWeaponGroup(CLASS_DEFAULT_WEAPON[classType], classType);
-    }
+  let cancelled = false;
+  const placeholder = new THREE.Group();
+  placeholder.name = '__weapon__';
+  bone.add(placeholder);
+
+  const applyModel = (cachedScene: THREE.Group) => {
+    if (cancelled) return;
+    const clone = cachedScene.clone(true);
+    clone.scale.set(def.scale, def.scale, def.scale);
+    clone.position.set(...def.position);
+    clone.rotation.set(...def.rotation);
+    placeholder.add(clone);
+  };
+
+  if (weaponCache[def.url]) {
+    applyModel(weaponCache[def.url]);
+  } else {
+    gltfLoader.load(
+      def.url,
+      (gltf) => {
+        weaponCache[def.url] = gltf.scene;
+        applyModel(gltf.scene);
+      },
+      undefined,
+      (err) => console.warn(`[PlayerMesh] Failed to load weapon ${id}:`, err),
+    );
   }
-  return g;
+
+  return () => {
+    cancelled = true;
+    bone.remove(placeholder);
+  };
 }
 
 /* ──────────────────────────────────────────────
@@ -239,7 +233,7 @@ export function CharacterModel({ classType, isEnemy, animState, weaponId, onAnim
     return clone;
   }, [scene, isEnemy]);
 
-  /* Attach procedural weapon to right-hand bone.
+  /* Attach GLTF weapon to right-hand bone.
    * KayKit models may use different bone naming conventions, so we
    * search through several common names. If none found, we fall back
    * to a manual search for any bone with "hand" + "r"/"right" in the name.
@@ -297,10 +291,14 @@ export function CharacterModel({ classType, isEnemy, animState, weaponId, onAnim
       return;
     }
 
-    const weaponGroup = createWeaponGroup(weaponId ?? null, classType);
-    weaponGroup.name = '__weapon__';
-    bone.add(weaponGroup);
-    return () => { bone!.remove(weaponGroup); };
+    /* Remove ALL stale weapon attachments first (safety net for re-renders) */
+    const stale: THREE.Object3D[] = [];
+    bone.children.forEach((c) => { if (c.name === '__weapon__') stale.push(c); });
+    stale.forEach((c) => bone!.remove(c));
+    if (stale.length > 0) console.debug(`[PlayerMesh] Cleaned ${stale.length} stale weapon(s) from bone`);
+
+    console.debug(`[PlayerMesh] Weapon useEffect: class=${classType} weaponId=${weaponId} bone=${bone.name}`);
+    return attachWeaponToBone(bone, weaponId ?? null, classType);
   }, [clonedScene, classType, weaponId]);
 
   /* AnimationMixer bound to the cloned scene */

@@ -11,7 +11,7 @@ export default function Navbar() {
     { path: "/game", label: "Game", icon: "Game" },
     { path: "/heroes", label: "Heroes", icon: "Heroes" },
     { path: "/profile", label: "Profile", icon: "Profile" },
-    { path: "/stats", label: "Stats", icon: "Stats" },
+    // { path: "/stats", label: "Stats", icon: "Stats" },
     { path: "/monitor", label: "Monitor", icon: "Monitor" },
   ];
 

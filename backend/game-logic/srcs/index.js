@@ -11,5 +11,6 @@ export { map } from '../maps/empty_map.js';
 export { getWeapon, getAllWeapons, getWeaponIds, weaponExists } from './systems/gameMechanics/weaponSystem.js';
 export { applyTalents } from './systems/gameMechanics/talentEngine.js';
 export { getTalent, loadTalentsFromData } from './systems/gameMechanics/talentSystem.js';
+export { getSpell } from './systems/gameMechanics/spellSystem.js';
 export { calculateCustomizationPoints } from './systems/gameMechanics/customizationPoints.js';
 // ... etc

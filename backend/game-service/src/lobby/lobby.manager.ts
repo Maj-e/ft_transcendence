@@ -6,8 +6,7 @@ import { LobbyPlayer } from "./lobby.types";
 import { GameService } from "../game/game.service";
 import { CharacterService } from "../character/character.service";
 
-//  Temporary TEAMS
-const TEAMS = ['red', 'blue'];
+
 
 @Injectable()
 export class LobbyManager implements OnModuleInit {
@@ -45,18 +44,12 @@ export class LobbyManager implements OnModuleInit {
         }
 
         const lobby = this.getGlobalLobby();
-        const teamCounts = TEAMS.map(team =>
-            Array.from(lobby.players.values()).filter(p => p.teamId === team).length
-        ); 
-        const minCount = Math.min(...teamCounts);
-        const teamId = TEAMS[teamCounts.indexOf(minCount)];
 
         const player: LobbyPlayer = {
             id: userId,
             name: name,
             ready: false,
             selectedCharacterId: characters[0].id, // Autoselected by default
-            teamId
         };
 
         lobby.addPlayer(player);
@@ -81,12 +74,6 @@ export class LobbyManager implements OnModuleInit {
         const lobby = this.lobbies.get(lobbyId);
         if (!lobby) throw new Error("Lobby not found");
 
-        const teamCounts = TEAMS.map(team =>
-            Array.from(lobby.players.values()).filter(p => p.teamId === team).length
-        ); 
-        const minCount = Math.min(...teamCounts);
-        const teamId = TEAMS[teamCounts.indexOf(minCount)];
-        player.teamId = teamId;
         lobby.addPlayer(player);
         return lobby.serialize();
     }
@@ -117,14 +104,14 @@ export class LobbyManager implements OnModuleInit {
 
         const players = [...lobby.players.values()];
 
-        const gameId = randomUUID();
-        const game = new GameInstance(gameId, players);
+        const { gameId } = this.gameService.createGameFromLobby(players);
 
-        // Register the game in GameService
-        this.gameService.registerGame(gameId, game);
         lobby.status = "in-game";
 
-        return { gameId, players: players.map(p => ({ id: p.id, name: p.name })) };
+        return {
+            gameId,
+            players: players.map(p => ({ id: p.id, name: p.name }))
+        };
     }
 
     getGame(gameId: string) {

@@ -546,6 +546,10 @@ export class GameEngine {
       next.hasMoved = false;
       next.hasCommitted = false;
       (next as any).moveCount = 0;
+      /* Recover 1 MP per turn (mages only) */
+      if (next.maxMagicPoints > 0 && next.magicPoints < next.maxMagicPoints) {
+        next.magicPoints = Math.min(next.maxMagicPoints, next.magicPoints + 1);
+      }
       /* Tick spell cooldowns */
       for (const key of Object.keys(next.cooldowns)) {
         next.cooldowns[key] = Math.max(0, next.cooldowns[key] - 1);
@@ -730,6 +734,7 @@ export class GameEngine {
     caster.actionPoints -= spell.apCost;
     caster.magicPoints -= spell.mpCost;
     if (spell.cooldown > 0) caster.cooldowns[spellId] = spell.cooldown;
+    caster.hasCommitted = true;
 
     /* Resolve by spell type */
     switch (spell.type) {
@@ -793,6 +798,39 @@ export class GameEngine {
           const from = { ...caster.position };
           caster.position = { ...targetPos };
           this.log(`⚡ ${caster.name} teleports from (${from.x},${from.y}) to (${targetPos.x},${targetPos.y})`, 'move');
+        }
+        break;
+      }
+      case 'debuff': {
+        if (spell.target === 'enemy' && targetId != null) {
+          const target = this.state.players.find((pl) => pl.id === targetId);
+          if (!target || !target.alive) break;
+          if (chebyshev(caster.position, target.position) > spell.range) break;
+          /* Map debuff spells to buff templates */
+          const debuffMap: Record<string, string> = {
+            blindness: 'blindness_debuff',
+            tig: 'stun_debuff',
+            silence: 'silence_debuff',
+            memory_leak: 'memory_leak_debuff',
+          };
+          const debuffId = debuffMap[spell.id];
+          if (debuffId) {
+            this.applyBuff(target.id, debuffId);
+          }
+          /* Segfault also deals damage */
+          const dmg = spell.damage ?? 0;
+          if (dmg > 0) {
+            target.currentHP -= dmg;
+            this.log(`🔮 ${caster.name} casts ${spell.name} on ${target.name} → ${dmg} damage + debuff!`, 'attack');
+            if (target.currentHP <= 0) {
+              target.currentHP = 0;
+              target.alive = false;
+              this.log(`💀 ${target.name} has been slain!`, 'kill');
+              this.checkGameOver();
+            }
+          } else {
+            this.log(`🔮 ${caster.name} casts ${spell.name} on ${target.name} → debuffed!`, 'attack');
+          }
         }
         break;
       }

@@ -1,17 +1,31 @@
-let spells = {};
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import path from 'path';
 
-export async function loadSpells() {
-    const response = await fetch("/data/spells.json");
-    const data = await response.json();
+// Get current file path (ESM equivalent of __dirname)
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
-    for (const spell of data) {
-        spells[spell.spellId] = spell;
+// Load spells data synchronously (same pattern as weaponSystem)
+const spellsPath = path.join(__dirname, '../../../data/spells.json');
+const spellsData = JSON.parse(readFileSync(spellsPath, 'utf8'));
+
+const spells = {};
+for (const spell of spellsData) {
+    // Key by the full spellId (e.g. 'mage_magic_missile')
+    spells[spell.spellId] = spell;
+    // Also key by short name stripping class prefix (e.g. 'magic_missile')
+    // so CharacterFactory's short IDs resolve correctly
+    const short = spell.spellId.replace(/^(mage|fighter|ranger|rogue|barbarian)_/, '');
+    if (short !== spell.spellId && !spells[short]) {
+        spells[short] = spell;
     }
 }
 
 export function getSpell(spellId) {
     if (!Object.prototype.hasOwnProperty.call(spells, spellId)) {
-        throw new Error(`Spell with spellId "${spellId}" does not exist in spells registry.`);
+        console.error(`[spellSystem] Spell "${spellId}" not found. Available: ${Object.keys(spells).join(', ')}`);
+        return null;
     }
     return spells[spellId];
 }
