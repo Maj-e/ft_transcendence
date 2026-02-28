@@ -27,8 +27,9 @@ export class GameController {
   @Post('create')
   create(@Body() body: { mapSize?: number; gameMode?: 'ffa' | 'teams' }) {
     const mapSize = body?.mapSize ?? 20;
-    const result = this.game.createGame(mapSize);
-    return result;
+    const gameMode = body?.gameMode ?? 'ffa';
+
+    return this.game.createGame(mapSize, gameMode);
   }
 
   @Get()
@@ -62,7 +63,7 @@ export class GameController {
   }
 
   @Post(':gameId/action')
-  performGameAction(@Param('gameId') gameId: string, @Body() body: { playerId: string; action: any }, @Headers() headers: any) {
+  performGameAction(@Param('gameId') gameId: string, @Body() body: any, @Headers() headers: any) {
     // TODO(auth): Replace getTempUserId with extractUserId when login is integrated
     const userId = this.getTempUserId(headers);
     
@@ -78,4 +79,30 @@ export class GameController {
       gameState: this.game.getGameState(gameId),
     };
   }
+
+  @Post(':gameId/leave')
+  leave(@Param('gameId') gameId: string,@Headers() headers: any) {
+      const userId = this.getTempUserId(headers);
+      return this.game.leaveGame(gameId, userId);
+  }
+
+  @Get(':gameId/reconnect')
+    reconnect(@Param('gameId') gameId: string, @Headers() headers: any) {
+      const userId = this.getTempUserId(headers);
+      return this.game.reconnect(gameId, userId);
+  }
+
+  @Post(':gameId/spectate')
+  spectate(@Param('gameId') gameId: string, @Body() body: { name: string }, @Headers() headers: any) {
+    const userId = this.getTempUserId(headers);
+    return this.game.spectate(gameId, userId, body.name);
+  }
+
+  @Post(':gameId/spectate/leave')
+  leaveSpectator(@Param('gameId') gameId: string, @Headers() headers: any) {
+    const userId = this.getTempUserId(headers);
+    return this.game.leaveSpectator(gameId, userId);
+  }
+
+
 }

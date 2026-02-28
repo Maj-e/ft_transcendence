@@ -28,16 +28,17 @@ export class GameService {
     return Math.random().toString(36).substring(2, 8).toUpperCase();
   }
 
-  createGame(mapSize: number = 20) {
+  createGame(mapSize: number = 20, gameMode: 'ffa' | 'teams' = 'ffa') {
     const gameId = this.generateId();
 
-    const game = new GameInstance(gameId, mapSize);
+    const game = new GameInstance(gameId, mapSize, gameMode);
 
     this.games.set(gameId, game);
 
     return {
       gameId,
-      status: "waiting"
+      status: "waiting",
+      gameMode
     };
   }
 
@@ -54,7 +55,6 @@ export class GameService {
 
     return game.start();
   }
-
 
   // New instance-based methods
   registerGame(gameId: string, game: GameInstance) {
@@ -78,7 +78,7 @@ export class GameService {
     const game = this.getGame(gameId);
     const actionResult = game.performAction(playerId, action);
 
-    if (game.turnManager.gameOver)
+    if (game.status === 'finished')
       this.games.delete(gameId);
     if (game.players.length === 0)
       this.games.delete(gameId);
@@ -88,12 +88,8 @@ export class GameService {
 
   listGames() {
     return [...this.games.values()]
-      .filter(g => !g.started)
-      .map(g => ({
-        gameId: g.id,
-        players: g.players.length,
-        status: g.started ? "in-game" : "waiting"
-      }));
+      .map(game => game.summary())
+      .filter(g => g.status !== 'finished');
   }
 
   createGameFromLobby(players) {
@@ -113,4 +109,23 @@ export class GameService {
     return { gameId };
   }
 
+  leaveGame(gameId: string, playerId: string) {
+    const game = this.getGame(gameId);
+    return game.leave(playerId);
+  }
+
+  reconnect(gameId: string, userId: string) {
+    const game = this.getGame(gameId);
+    return game.reconnect(userId);
+  }
+
+  spectate(gameId: string, userId: string, name: string) {
+    const game = this.getGame(gameId);
+    return game.addSpectator(userId, name);
+  }
+
+  leaveSpectator(gameId: string, userId: string) {
+    const game = this.getGame(gameId);
+    return game.removeSpectator(userId);
+  }
 }
