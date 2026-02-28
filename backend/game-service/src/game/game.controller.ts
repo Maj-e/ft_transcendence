@@ -28,75 +28,27 @@ export class GameController {
   create(@Body() body: { mapSize?: number; gameMode?: 'ffa' | 'teams' }) {
     const mapSize = body?.mapSize ?? 20;
     const result = this.game.createGame(mapSize);
-    if (body?.gameMode) this.game.setGameMode(body.gameMode);
     return result;
   }
 
-  // Legacy endpoints for backward compatibility
-  @Get('state')
-  getState() {
-    return this.game.getState();
+  @Get()
+  listGames(){
+    return this.game.listGames();
   }
 
-  @Post('join')
-  join(@Body() body: { name: string; classType: string; teamId?: string }, @Headers() headers: any) {
-    // TODO(auth): Replace getTempUserId with extractUserId when login is integrated
+  @Post(':gameId/join')
+  join(
+    @Param('gameId') gameId: string,
+    @Body() body: { name: string; classType: string },
+    @Headers() headers: any
+  ) {
     const userId = this.getTempUserId(headers);
-    const { name, classType, teamId } = body;
-    return this.game.joinGame(userId, name, classType);
+    return this.game.joinGame(gameId, userId, body.name, body.classType);
   }
 
-  @Post('start')
-  start() {
-    return this.game.startGame();
-  }
-
-  @Post('reset')
-  reset() {
-    return this.game.resetRoom();
-  }
-
-  @Post('action')
-  performAction(@Body() body: { playerId: number; action: any }, @Headers() headers: any) {
-    // TODO(auth): Replace getTempUserId with extractUserId when login is integrated
-    const _userId = this.getTempUserId(headers);
-    const result = this.game.performAction(body.playerId, body.action);
-
-    //  Return result directly with game state embedded
-    return {
-      ...result,
-      gameState: this.game.getState(),
-    };
-  }
-
-  @Post('abandon')
-  abandon(@Body() body: { playerId: number }) {
-    return this.game.abandonPlayer(body.playerId);
-  }
-
-  @Post('leave')
-  leave(@Body() body: { playerId: number }) {
-    return this.game.leaveGame(body.playerId);
-  }
-
-  @Post('setMode')
-  setMode(@Body() body: { gameMode: 'ffa' | 'teams' }) {
-    return this.game.setGameMode(body.gameMode);
-  }
-
-  @Post('updateClass')
-  updateClass(@Body() body: { playerId: number; classType: string }) {
-    return this.game.updatePlayerClass(body.playerId, body.classType);
-  }
-
-  @Post('spectate')
-  spectate(@Body() body: { name: string; classType: string }) {
-    return this.game.joinSpectator(body.name, body.classType);
-  }
-
-  @Post('spectate/leave')
-  spectateLeave(@Body() body: { spectatorId: number }) {
-    return this.game.leaveSpectator(body.spectatorId);
+  @Post(':gameId/start')
+  start(@Param('gameId') gameId: string) {
+    return this.game.startGame(gameId);
   }
 
   // New instance-based endpoints
