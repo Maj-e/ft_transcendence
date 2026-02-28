@@ -1,0 +1,218 @@
+1. Eliminar variables singleton en game.service.ts
+Elimina estas variables de la clase GameService:
+
+- private turnManager: TurnManager;
+- private nextPlayerId = 1;
+- private gameId: string;
+- private playerClasses: Record<number, string> = {};
+- private started = false;
+- private hostPlayerId: number | null = null;
+- private resetScheduled = false;
+- private gameOverAt: number | null = null;
+- private gameMode: 'ffa' | 'teams' | null = null;
+- private spectators: Array<{ id: number; name: string; classType: string }> = [];
+- private nextSpectatorId = 10000;
+
+2. Modificar createGame para crear una nueva instancia
+Reemplaza el método createGame por:
+createGame(mapSize: number = 20) {
+  const gameId = this.generateId();
+  const game = new GameInstance(mapSize, gameId);
+  this.games.set(gameId, game);
+  return {
+    gameId,
+    mapSize,
+    status: 'waiting',
+  };
+}
+
+3. Modificar joinGame para operar sobre una partida
+Reemplaza el método joinGame por:
+joinGame(gameId: string, userId: string, name: string, classType: string, teamId?: string) {
+  const game = this.games.get(gameId);
+  if (!game) return { error: 'Game not found', playerId: null, gameState: null };
+  return game.joinPlayer(userId, name, classType, teamId);
+}
+
+4. Modificar startGame para operar sobre una partida
+Reemplaza el método startGame por:
+
+startGame(gameId: string) {
+  const game = this.games.get(gameId);
+  if (!game) return { success: false, message: 'Game not found' };
+  return game.start();
+}
+
+5. Modificar getState para operar sobre una partida
+Reemplaza el método getState por:
+
+getState(gameId: string) {
+  const game = this.games.get(gameId);
+  if (!game) return { error: 'Game not found' };
+  return game.state();
+}
+
+6. Modificar performAction para operar sobre una partida
+Reemplaza el método performAction por:
+
+performAction(gameId: string, playerId: number, action: any) {
+  const game = this.games.get(gameId);
+  if (!game) return { success: false, message: 'Game not found' };
+  return game.performAction(playerId, action);
+}
+
+7. Eliminar o adaptar resetRoom
+Elimina el método resetRoom y reemplázalo por:
+
+resetGame(gameId: string) {
+  this.games.delete(gameId);
+  return { success: true, message: 'Game has been reset' };
+}
+
+8. Adaptar métodos de espectador
+Modifica los métodos de espectador para operar sobre la instancia de juego:
+
+joinSpectator(gameId: string, name: string, classType: string) {
+  const game = this.games.get(gameId);
+  if (!game) return { error: 'Game not found' };
+  return game.joinSpectator(name, classType);
+}
+
+leaveSpectator(gameId: string, spectatorId: number) {
+  const game = this.games.get(gameId);
+  if (!game) return { error: 'Game not found' };
+  return game.leaveSpectator(spectatorId);
+}
+
+9. Adaptar GameInstance
+
+En game.instance.ts, asegúrate de que la clase GameInstance encapsula todo el estado y métodos de la partida 
+(jugadores, turnos, estado, espectador, etc.), migrando la lógica de los métodos eliminados de GameService 
+a esta clase.
+
+10. Eliminar métodos y variables singleton
+Elimina cualquier método o variable en GameService que solo tenía sentido para una partida única (por ejemplo,
+lógica de host, turnos, jugadores, etc.), y migra esa lógica a GameInstance.
+
+11. Listar partidas activas
+Mantén o adapta el método listGames para devolver el listado de partidas activas:
+
+listGames() {
+  return [...this.games.keys()].map(gameId => ({
+    gameId,
+    activePlayerId: this.games.get(gameId)?.activePlayerId,
+    playerCount: this.games.get(gameId)?.players.length || 0,
+  }));
+}
+
+12. Adaptar game.controller.ts
+Todas las rutas deben aceptar un parámetro gameId.
+Ejemplo: /game/:gameId/join, /game/:gameId/start, /game/:gameId/action, etc.
+Modifica los controladores para llamar a los métodos de GameService con el gameId.
+
+1. Fragmentos para game.controller.ts
+Asegúrate de que todas las rutas reciben el parámetro gameId y lo pasan al servicio:
+
+// Crear partida
+@Post('create')
+createGame(@Body('mapSize') mapSize: number) {
+  return this.gameService.createGame(mapSize);
+}
+
+// Listar partidas
+@Get('list')
+listGames() {
+  return this.gameService.listGames();
+}
+
+// Unirse a partida
+@Post(':gameId/join')
+joinGame(
+  @Param('gameId') gameId: string,
+  @Body('userId') userId: string,
+  @Body('name') name: string,
+  @Body('classType') classType: string,
+  @Body('teamId') teamId?: string,
+) {
+  return this.gameService.joinGame(gameId, userId, name, classType, teamId);
+}
+
+// Iniciar partida
+@Post(':gameId/start')
+startGame(@Param('gameId') gameId: string) {
+  return this.gameService.startGame(gameId);
+}
+
+// Obtener estado de partida
+@Get(':gameId/state')
+getState(@Param('gameId') gameId: string) {
+  return this.gameService.getState(gameId);
+}
+
+// Realizar acción
+@Post(':gameId/action')
+performAction(
+  @Param('gameId') gameId: string,
+  @Body('playerId') playerId: number,
+  @Body('action') action: any,
+) {
+  return this.gameService.performAction(gameId, playerId, action);
+}
+
+// Resetear partida
+@Post(':gameId/reset')
+resetGame(@Param('gameId') gameId: string) {
+  return this.gameService.resetGame(gameId);
+}
+
+2. Fragmentos para GameInstance (game.instance.ts)
+Ejemplo de estructura básica para encapsular el estado y lógica de una partida:
+
+export class GameInstance {
+  public players: any[] = [];
+  public turnManager: TurnManager;
+  public playerClasses: Record<number, string> = {};
+  public started = false;
+  public hostPlayerId: number | null = null;
+  public resetScheduled = false;
+  public gameOverAt: number | null = null;
+  public gameMode: 'ffa' | 'teams' | null = null;
+  public spectators: Array<{ id: number; name: string; classType: string }> = [];
+  public nextPlayerId = 1;
+  public nextSpectatorId = 10000;
+  public gameId: string;
+
+  constructor(mapSize: number, gameId: string) {
+    this.gameId = gameId;
+    this.turnManager = new TurnManager([], map); // Ajusta map según tu lógica
+  }
+
+  joinPlayer(userId: string, name: string, classType: string, teamId?: string) {
+    // ...lógica similar a joinGame anterior, pero sobre this...
+  }
+
+  start() {
+    // ...lógica similar a startGame anterior, pero sobre this...
+  }
+
+  state() {
+    // ...lógica similar a getState anterior, pero sobre this...
+  }
+
+  performAction(playerId: number, action: any) {
+    // ...lógica similar a performAction anterior, pero sobre this...
+  }
+
+  joinSpectator(name: string, classType: string) {
+    // ...lógica de espectador...
+  }
+
+  leaveSpectator(spectatorId: number) {
+    // ...lógica de espectador...
+  }
+}
+
+3. Notas adicionales
+Migra toda la lógica de estado y métodos de la partida desde GameService a GameInstance.
+El servicio solo debe encargarse de crear/eliminar instancias y delegar llamadas.
+El controlador debe recibir siempre el gameId y pasarlo al servicio.
