@@ -33,7 +33,7 @@ export interface MultiplayerState {
   /** Error message if any */
   error: string | null;
   /** List of players currently in the lobby */
-  lobbyPlayers: Array<{ id: number; name: string; classType: string }>;
+  lobbyPlayers: Array<{ id: number; name: string; classType: string; team?: string }>;
 }
 
 export interface MultiplayerActions {
@@ -50,7 +50,7 @@ export interface MultiplayerActions {
   /** Update this player's class before the game starts */
   updatePlayerClass: (classType: string) => Promise<boolean>;
   /** Join as spectator */
-  joinSpectator: (name: string, classType: CharacterClass) => Promise<boolean>;
+  joinSpectator: (gameId: string, name: string, classType: CharacterClass) => Promise<boolean>;
   /** Poll the game state */
   pollState: () => Promise<any>;
   /** Start polling at regular intervals */
@@ -93,12 +93,20 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
    * Polling skips updates if an action response arrived since the poll was sent. */
   const stateVersionRef = useRef(0);
 
+  const getGamePath = useCallback((suffix: string, explicitGameId?: string | null): string | null => {
+    const gameId = explicitGameId ?? stateRef.current.gameId;
+    if (!gameId) return null;
+    return `/api/game/${encodeURIComponent(gameId)}${suffix}`;
+  }, []);
+
   /* Internal helper: start polling (defined early, used by create/join) */
   const doStartPolling = useCallback(() => {
     if (pollRef.current) clearInterval(pollRef.current);
     pollRef.current = setInterval(() => {
+      const statePath = getGamePath('/state');
+      if (!statePath) return;
       const versionAtSend = stateVersionRef.current;
-      fetch(buildUrl('/api/game/state'))
+      fetch(buildUrl(statePath))
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!data) return;
@@ -107,17 +115,19 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
           setState((s) => ({
             ...s,
             serverState: data,
-            status: s.status === 'joined' || s.status === 'playing' ? s.status : s.status,
+            /* Promote to 'playing' once the server reports the game has started */
+            status: data.started && s.status === 'joined' ? 'playing' : s.status,
             lobbyPlayers: data.players?.map((p: any) => ({
               id: p.id,
               name: p.name,
               classType: p.classType ?? p.class ?? 'fighter',
+              team: p.teamId || undefined,
             })) ?? s.lobbyPlayers,
           }));
         })
         .catch(() => {});
     }, POLL_INTERVAL_MS);
-  }, []);
+  }, [getGamePath]);
 
   /* ── Cleanup on unmount ── */
   useEffect(() => {
@@ -130,14 +140,18 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
   useEffect(() => {
     const handleBeforeUnload = () => {
       const cur = stateRef.current;
+      const encodedGameId = cur.gameId ? encodeURIComponent(cur.gameId) : null;
       if (cur.spectatorId != null) {
-        const url = buildUrl('/api/game/spectate/leave');
+        if (!encodedGameId) return;
+        const url = buildUrl(`/api/game/${encodedGameId}/spectate/leave`);
         const body = JSON.stringify({ spectatorId: cur.spectatorId });
         navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }));
       } else if (cur.playerId != null) {
+        if (!encodedGameId) return;
         /* Use /leave for lobby (clean removal) or /abandon for active game */
         const isPlaying = cur.status === 'playing';
-        const url = buildUrl(isPlaying ? '/api/game/abandon' : '/api/game/leave');
+        const endpoint = isPlaying ? 'abandon' : 'leave';
+        const url = buildUrl(`/api/game/${encodedGameId}/${endpoint}`);
         const body = JSON.stringify({ playerId: cur.playerId });
         navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }));
       }
@@ -172,7 +186,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
       setState((s) => ({ ...s, status: 'error', error: err.message }));
       return null;
     }
-  }, []);
+  }, [doStartPolling]);
 
   /* ── Join game ── */
   const joinGame = useCallback(async (
@@ -182,7 +196,9 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
   ): Promise<boolean> => {
     setState((s) => ({ ...s, status: 'connecting', error: null, gameId }));
     try {
-      const res = await fetch(buildUrl('/api/game/join'), {
+      const joinPath = getGamePath('/join', gameId);
+      if (!joinPath) throw new Error('Missing game ID');
+      const res = await fetch(buildUrl(joinPath), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -192,16 +208,19 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
       });
       if (!res.ok) throw new Error(`Join failed: ${res.status}`);
       const data = await res.json();
+      if (data.success === false) throw new Error(data.message ?? 'Join failed');
+      const payloadState = data.gameState ?? data.state ?? null;
       const playerId = data.playerId ?? data.player?.id ?? null;
       setState((s) => ({
         ...s,
         status: 'joined',
-        playerId: typeof playerId === 'number' ? playerId : Number(playerId),
-        serverState: data.gameState ?? null,
-        lobbyPlayers: data.gameState?.players?.map((p: any) => ({
+        playerId: playerId != null ? Number(playerId) : null,
+        serverState: payloadState,
+        lobbyPlayers: payloadState?.players?.map((p: any) => ({
           id: p.id,
           name: p.name,
           classType: p.classType ?? p.class ?? 'fighter',
+          team: p.teamId || undefined,
         })) ?? [],
       }));
 
@@ -213,58 +232,67 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
       setState((s) => ({ ...s, status: 'error', error: err.message }));
       return false;
     }
-  }, []);
+  }, [doStartPolling, getGamePath]);
 
   /* ── Start game — returns the full server response so host can read initiativeRolls ── */
   const startGame = useCallback(async (): Promise<any> => {
     try {
-      const res = await fetch(buildUrl('/api/game/start'), {
+      const startPath = getGamePath('/start');
+      if (!startPath) throw new Error('Missing game ID');
+      const res = await fetch(buildUrl(startPath), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       });
       if (!res.ok) throw new Error(`Start failed: ${res.status}`);
       const data = await res.json();
-      if (data.success && data.gameState) {
+      if (data.success === false) throw new Error(data.message ?? 'Start failed');
+      const payloadState = data.gameState ?? data.state ?? null;
+      if (data.success && payloadState) {
         stateVersionRef.current++;
-        setState((s) => ({ ...s, serverState: data.gameState, status: 'playing' }));
+        setState((s) => ({ ...s, serverState: payloadState, status: 'playing' }));
       }
       return data.success ? data : null;
     } catch (err: any) {
       setState((s) => ({ ...s, error: err.message }));
       return null;
     }
-  }, []);
+  }, [getGamePath]);
 
   /* ── Send action ── */
   const sendAction = useCallback(async (action: { type: string; [key: string]: any }) => {
     const cur = stateRef.current;
     if (cur.playerId == null) return null;
     try {
-      const res = await fetch(buildUrl('/api/game/action'), {
+      const actionPath = getGamePath('/action');
+      if (!actionPath) throw new Error('Missing game ID');
+      const res = await fetch(buildUrl(actionPath), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
         },
-        body: JSON.stringify({ playerId: cur.playerId, action }),
+        body: JSON.stringify({ action }),
       });
       if (!res.ok) throw new Error(`Action failed: ${res.status}`);
       const data = await res.json();
-      if (data.gameState) {
+      const payloadState = data.gameState ?? data.state ?? null;
+      if (payloadState) {
         stateVersionRef.current++;
-        setState((s) => ({ ...s, serverState: data.gameState, status: 'playing' }));
+        setState((s) => ({ ...s, serverState: payloadState, status: 'playing' }));
       }
       return data;
     } catch (err: any) {
       setState((s) => ({ ...s, error: err.message }));
       return null;
     }
-  }, []);
+  }, [getGamePath]);
 
   /* ── Poll state ── */
   const pollState = useCallback(async () => {
     try {
-      const res = await fetch(buildUrl('/api/game/state'));
+      const statePath = getGamePath('/state');
+      if (!statePath) return null;
+      const res = await fetch(buildUrl(statePath));
       if (!res.ok) throw new Error(`Poll failed: ${res.status}`);
       const data = await res.json();
       setState((s) => ({
@@ -275,6 +303,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
           id: p.id,
           name: p.name,
           classType: p.classType ?? p.class ?? 'fighter',
+          team: p.teamId || undefined,
         })) ?? s.lobbyPlayers,
       }));
       return data;
@@ -282,7 +311,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
       /* Don't spam errors during polling */
       return null;
     }
-  }, []);
+  }, [getGamePath]);
 
   /* ── Polling control ── */
   const startPolling = useCallback(() => {
@@ -297,24 +326,32 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
   }, []);
 
   /* ── Join as spectator ── */
-  const joinSpectator = useCallback(async (name: string, classType: CharacterClass): Promise<boolean> => {
+  const joinSpectator = useCallback(async (gameId: string, name: string, _classType: CharacterClass): Promise<boolean> => {
     try {
-      const res = await fetch(buildUrl('/api/game/spectate'), {
+      const spectatePath = getGamePath('/spectate', gameId);
+      if (!spectatePath) return false;
+      const res = await fetch(buildUrl(spectatePath), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, classType }),
+        headers: {
+          'Content-Type': 'application/json',
+          'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
+        },
+        body: JSON.stringify({ name }),
       });
       if (!res.ok) throw new Error(`Spectate failed: ${res.status}`);
       const data = await res.json();
+      if (data.success === false) throw new Error(data.message ?? 'Spectate failed');
+      const payloadState = data.gameState ?? data.state ?? null;
       setState((s) => ({
         ...s,
-        spectatorId: data.spectatorId,
-        serverState: data.gameState ?? s.serverState,
+        spectatorId: data.spectatorId != null ? Number(data.spectatorId) : null,
+        serverState: payloadState ?? s.serverState,
         status: 'joined',
-        lobbyPlayers: data.gameState?.players?.map((p: any) => ({
+        lobbyPlayers: payloadState?.players?.map((p: any) => ({
           id: p.id,
           name: p.name,
           classType: p.classType ?? p.class ?? 'fighter',
+          team: p.teamId || undefined,
         })) ?? s.lobbyPlayers,
       }));
       doStartPolling();
@@ -322,26 +359,36 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
     } catch {
       return false;
     }
-  }, [doStartPolling]);
+  }, [doStartPolling, getGamePath]);
 
   /* ── Disconnect ── */
   const disconnect = useCallback(() => {
     const cur = stateRef.current;
     if (cur.spectatorId != null) {
-      fetch(buildUrl('/api/game/spectate/leave'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ spectatorId: cur.spectatorId }),
-      }).catch(() => {});
+      const leaveSpectatorPath = getGamePath('/spectate/leave');
+      if (leaveSpectatorPath) {
+        fetch(buildUrl(leaveSpectatorPath), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
+          },
+        }).catch(() => {});
+      }
     } else if (cur.playerId != null) {
       /* Use /leave for lobby (clean removal) or /abandon for active game */
       const isPlaying = cur.status === 'playing';
-      const endpoint = isPlaying ? '/api/game/abandon' : '/api/game/leave';
-      fetch(buildUrl(endpoint), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playerId: cur.playerId }),
-      }).catch(() => {});
+      const endpoint = isPlaying ? '/abandon' : '/leave';
+      const leavePath = getGamePath(endpoint);
+      if (leavePath) {
+        fetch(buildUrl(leavePath), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
+          },
+        }).catch(() => {});
+      }
     }
     stopPolling();
     setState({
@@ -353,36 +400,41 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
       error: null,
       lobbyPlayers: [],
     });
-  }, [stopPolling]);
+  }, [stopPolling, getGamePath]);
 
   /* ── Set game mode (host only) ── */
   const setGameMode = useCallback(async (mode: 'ffa' | 'teams') => {
     try {
-      await fetch(buildUrl('/api/game/setMode'), {
+      const setModePath = getGamePath('/setMode');
+      if (!setModePath) return;
+      await fetch(buildUrl(setModePath), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ gameMode: mode }),
       });
     } catch { /* ignore */ }
-  }, []);
+  }, [getGamePath]);
 
   /* ── Update player class (before game starts) ── */
   const updatePlayerClass = useCallback(async (classType: string): Promise<boolean> => {
     const cur = stateRef.current;
     if (cur.playerId == null) return false;
     try {
-      const res = await fetch(buildUrl('/api/game/updateClass'), {
+      const updateClassPath = getGamePath('/updateClass');
+      if (!updateClassPath) return false;
+      const res = await fetch(buildUrl(updateClassPath), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ playerId: cur.playerId, classType }),
       });
       if (!res.ok) return false;
       const data = await res.json();
-      if (data.gameState) {
+      const payloadState = data.gameState ?? data.state ?? null;
+      if (payloadState) {
         setState((s) => ({
           ...s,
-          serverState: data.gameState,
-          lobbyPlayers: data.gameState.players?.map((p: any) => ({
+          serverState: payloadState,
+          lobbyPlayers: payloadState.players?.map((p: any) => ({
             id: p.id, name: p.name,
             classType: p.classType ?? p.class ?? 'fighter',
           })) ?? s.lobbyPlayers,
@@ -392,7 +444,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
     } catch {
       return false;
     }
-  }, []);
+  }, [getGamePath]);
 
   return [state, { createGame, joinGame, startGame, sendAction, setGameMode, updatePlayerClass, joinSpectator, pollState, startPolling, stopPolling, disconnect }];
 }

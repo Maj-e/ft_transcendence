@@ -36,6 +36,8 @@ interface ActionPanelProps {
   attackOptions?: AttackOption[];
   /** Called when a specific attack skill is chosen. */
   onAttackWithSkill?: (skill: 'melee' | 'ranged' | 'magic', spellId?: string) => void;
+  /** The human player (for team detection). */
+  humanPlayer?: GamePlayer | null;
 }
 
 /* ──────────────────────────────────────────────
@@ -50,6 +52,7 @@ export default function ActionPanel({
   screenPos,
   attackOptions = [],
   onAttackWithSkill,
+  humanPlayer,
 }: ActionPanelProps) {
   if (!target) return null;
 
@@ -57,6 +60,8 @@ export default function ActionPanel({
   const ac = getArmorClass(target);
   const hpPct = Math.max(0, target.currentHP / target.maxHP);
   const hpColor = hpPct > 0.5 ? THEME.hpGreen : hpPct > 0.25 ? THEME.hpYellow : THEME.hpRed;
+  const isAlly = humanPlayer?.teamId != null && target.teamId === humanPlayer.teamId;
+  const teamColor = target.teamId ? THEME.teamColors[target.teamId] ?? undefined : undefined;
 
   /* Position relative to click, or center of screen. */
   const left = screenPos ? Math.min(screenPos.x + 12, window.innerWidth - 200) : '50%';
@@ -72,7 +77,7 @@ export default function ActionPanel({
         transform,
         zIndex: 100,
         background: THEME.panelBg,
-        border: `1px solid ${target.isAI ? '#664444' : THEME.panelBorder}`,
+        border: `1px solid ${isAlly ? (teamColor ?? '#446644') : (target.isAI ? '#664444' : THEME.panelBorder)}`,
         borderRadius: 10,
         padding: 14,
         minWidth: 170,
@@ -119,8 +124,18 @@ export default function ActionPanel({
            target.classType === 'rogue' ? '🗡️' : '🪓'}
         </div>
         <div>
-          <div style={{ fontWeight: 700, color: target.isAI ? '#ff8888' : THEME.goldLight }}>
+          <div style={{ fontWeight: 700, color: target.isAI ? '#ff8888' : THEME.goldLight, display: 'flex', alignItems: 'center', gap: 4 }}>
             {target.name}
+            {teamColor && (
+              <span style={{
+                fontSize: 7, fontWeight: 700, textTransform: 'uppercase',
+                color: teamColor, background: 'rgba(0,0,0,0.3)',
+                padding: '1px 4px', borderRadius: 3,
+                border: `1px solid ${teamColor}`,
+              }}>
+                {isAlly ? 'ALLY' : 'ENEMY'}
+              </span>
+            )}
           </div>
           <div style={{ fontSize: 10, color: def.color }}>{def.name}</div>
         </div>

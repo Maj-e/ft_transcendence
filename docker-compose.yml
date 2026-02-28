@@ -203,6 +203,17 @@ services:
     networks:
       - service-net
 
+  game_chat:
+    build:
+      context: ./backend/services/game_chat
+      dockerfile: Dockerfile.dev
+    container_name: game_chat
+    volumes:
+      - ./backend/services/game_chat:/app
+      - /app/node_modules
+    networks:
+      - service-net
+
   # ══════════════════════════════════════════════════════════════════════════
   # FRIENDS (Sistema de Amistades)
   # ══════════════════════════════════════════════════════════════════════════

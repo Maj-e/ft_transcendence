@@ -466,7 +466,7 @@ export const SPELLS: Record<string, Spell> = {
     apCost: 2,
     mpCost: 5,
     cooldown: 4,
-    aoeRadius: 99,
+    aoeRadius: 99, // "global" — hits all enemies regardless of position
   },
 };
 

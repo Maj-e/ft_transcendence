@@ -14,6 +14,13 @@ import { GRID_SIZE, CELL_SIZE } from './gameHelpers';
 /** Base pan speed (world units per second). Scales with camera distance. */
 const PAN_SPEED = 12;
 
+/* Reusable Vector3 instances to avoid allocations in hot paths */
+const _forward = new THREE.Vector3();
+const _right   = new THREE.Vector3();
+const _offset  = new THREE.Vector3();
+const _up      = new THREE.Vector3(0, 1, 0);
+const _dir     = new THREE.Vector3();
+
 export default function SimpleZoom({ controlsRef }: { controlsRef: React.RefObject<any> }) {
   const { camera, gl } = useThree();
   const keysDown = useRef<Set<string>>(new Set());
@@ -30,13 +37,13 @@ export default function SimpleZoom({ controlsRef }: { controlsRef: React.RefObje
       const zoomIn     = e.deltaY < 0;
       const zoomFactor = zoomIn ? 0.88 : 1.12;
       const target     = controls.target as THREE.Vector3;
-      const dir        = new THREE.Vector3().subVectors(camera.position, target);
-      const dist       = dir.length();
+      _dir.subVectors(camera.position, target);
+      const dist       = _dir.length();
       const maxDist    = Math.max(40, GRID_SIZE * CELL_SIZE * 2.5);
       const newDist    = THREE.MathUtils.clamp(dist * zoomFactor, 3, maxDist);
 
-      dir.normalize().multiplyScalar(newDist);
-      camera.position.copy(target).add(dir);
+      _dir.normalize().multiplyScalar(newDist);
+      camera.position.copy(target).add(_dir);
       controls.update();
     };
 
@@ -46,8 +53,12 @@ export default function SimpleZoom({ controlsRef }: { controlsRef: React.RefObje
 
   /* ── WASD keyboard pan ── */
   const onKeyDown = useCallback((e: KeyboardEvent) => {
+    /* Ignore WASD when typing in an input / textarea / contenteditable */
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement)?.isContentEditable) return;
     const key = e.key.toLowerCase();
     if ('wasd'.includes(key)) {
+      e.preventDefault();
       keysDown.current.add(key);
     }
   }, []);
@@ -77,28 +88,27 @@ export default function SimpleZoom({ controlsRef }: { controlsRef: React.RefObje
     if (!controls) return;
 
     /* Build a camera-relative right/forward on the XZ plane */
-    const forward = new THREE.Vector3();
-    camera.getWorldDirection(forward);
-    forward.y = 0;
-    forward.normalize();
-    const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+    camera.getWorldDirection(_forward);
+    _forward.y = 0;
+    _forward.normalize();
+    _right.crossVectors(_forward, _up).normalize();
 
     /* Compute pan offset */
-    const offset = new THREE.Vector3();
-    if (keys.has('w')) offset.add(forward);
-    if (keys.has('s')) offset.sub(forward);
-    if (keys.has('d')) offset.add(right);
-    if (keys.has('a')) offset.sub(right);
-    if (offset.lengthSq() === 0) return;
-    offset.normalize();
+    _offset.set(0, 0, 0);
+    if (keys.has('w')) _offset.add(_forward);
+    if (keys.has('s')) _offset.sub(_forward);
+    if (keys.has('d')) _offset.add(_right);
+    if (keys.has('a')) _offset.sub(_right);
+    if (_offset.lengthSq() === 0) return;
+    _offset.normalize();
 
     /* Scale with distance so speed feels consistent at any zoom */
     const dist = camera.position.distanceTo(controls.target as THREE.Vector3);
     const speed = PAN_SPEED * (dist / 20) * delta;
-    offset.multiplyScalar(speed);
+    _offset.multiplyScalar(speed);
 
-    camera.position.add(offset);
-    (controls.target as THREE.Vector3).add(offset);
+    camera.position.add(_offset);
+    (controls.target as THREE.Vector3).add(_offset);
     controls.update();
   });
 

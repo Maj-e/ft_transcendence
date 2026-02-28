@@ -1,21 +1,21 @@
 /**
- * ChatPanel.tsx — Multiplayer chat UI.
+ * GameChatPanel.tsx — Multiplayer game chat UI.
  *
  * Pure presentation component: receives messages and a send callback
- * from the parent (powered by useChat hook → /api/chat micro-service).
+ * from the parent (powered by useGameChat hook → /api/game_chat micro-service).
  */
 
 import { useState, useRef, useEffect } from 'react';
 import { THEME } from './types';
-import type { ChatMessage } from './useChat';
+import type { GameChatMessage } from './useGameChat';
 
-interface ChatPanelProps {
+interface GameChatPanelProps {
   playerName: string;
-  messages: ChatMessage[];
+  messages: GameChatMessage[];
   onSendMessage: (text: string) => void;
 }
 
-export default function ChatPanel({ playerName, messages, onSendMessage }: ChatPanelProps) {
+export default function GameChatPanel({ playerName, messages, onSendMessage }: GameChatPanelProps) {
   const [input, setInput] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 

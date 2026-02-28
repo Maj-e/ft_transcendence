@@ -24,7 +24,7 @@ for (const spell of spellsData) {
 
 export function getSpell(spellId) {
     if (!Object.prototype.hasOwnProperty.call(spells, spellId)) {
-        console.error(`[spellSystem] Spell "${spellId}" not found. Available: ${Object.keys(spells).join(', ')}`);
+        console.error(`[spellSystem] Spell "${spellId}" not found.`);
         return null;
     }
     return spells[spellId];

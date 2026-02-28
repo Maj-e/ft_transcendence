@@ -119,6 +119,7 @@ function applySpellEffects(caster, target, spell) {
         const duration = effects.buff.duration ?? 1;
         target.buffs.push({ ...effects.buff, remaining: duration, type: 'buff' });
         // Apply immediate stat bonuses (e.g., ac → bonuses.armor)
+        target.bonuses = target.bonuses || {};
         if (effects.buff.ac) target.bonuses.armor = (target.bonuses.armor || 0) + effects.buff.ac;
         appliedEffects.buff = effects.buff;
     }
@@ -127,6 +128,7 @@ function applySpellEffects(caster, target, spell) {
         const duration = effects.debuff.duration ?? 1;
         target.buffs.push({ ...effects.debuff, remaining: duration, type: 'debuff' });
         // Apply immediate stat penalties (e.g., mov → movement reduction)
+        target.bonuses = target.bonuses || {};
         if (effects.debuff.mov) target.bonuses.movement = (target.bonuses.movement || 0) + effects.debuff.mov;
         appliedEffects.debuff = effects.debuff;
     }
