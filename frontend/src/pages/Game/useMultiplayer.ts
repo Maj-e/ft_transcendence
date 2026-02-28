@@ -33,7 +33,7 @@ export interface MultiplayerState {
   /** Error message if any */
   error: string | null;
   /** List of players currently in the lobby */
-  lobbyPlayers: Array<{ id: number; name: string; classType: string }>;
+  lobbyPlayers: Array<{ id: number; name: string; classType: string; team?: string }>;
 }
 
 export interface MultiplayerActions {
@@ -107,11 +107,13 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
           setState((s) => ({
             ...s,
             serverState: data,
-            status: s.status === 'joined' || s.status === 'playing' ? s.status : s.status,
+            /* Promote to 'playing' once the server reports the game has started */
+            status: data.started && s.status === 'joined' ? 'playing' : s.status,
             lobbyPlayers: data.players?.map((p: any) => ({
               id: p.id,
               name: p.name,
               classType: p.classType ?? p.class ?? 'fighter',
+              team: p.teamId || undefined,
             })) ?? s.lobbyPlayers,
           }));
         })
@@ -202,6 +204,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
           id: p.id,
           name: p.name,
           classType: p.classType ?? p.class ?? 'fighter',
+          team: p.teamId || undefined,
         })) ?? [],
       }));
 
@@ -275,6 +278,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
           id: p.id,
           name: p.name,
           classType: p.classType ?? p.class ?? 'fighter',
+          team: p.teamId || undefined,
         })) ?? s.lobbyPlayers,
       }));
       return data;
@@ -315,6 +319,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
           id: p.id,
           name: p.name,
           classType: p.classType ?? p.class ?? 'fighter',
+          team: p.teamId || undefined,
         })) ?? s.lobbyPlayers,
       }));
       doStartPolling();

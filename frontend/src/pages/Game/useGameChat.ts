@@ -1,8 +1,8 @@
 /**
- * useChat.ts — Independent chat hook that polls the chat micro-service.
+ * useGameChat.ts — Independent game chat hook that polls the game_chat micro-service.
  *
  * Lifecycle:
- *   active=true  → start polling /api/chat/messages every 1 s
+ *   active=true  → start polling /api/game_chat/messages every 1 s
  *   active=false → stop polling, clear local messages, reset cursor
  *
  * The hook is used by Game.tsx and shared across Lobby + Playing phases.
@@ -11,7 +11,7 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { buildUrl } from '../../lib/api';
 
-export interface ChatMessage {
+export interface GameChatMessage {
   id: number;
   sender: string;
   text: string;
@@ -20,8 +20,8 @@ export interface ChatMessage {
 
 const POLL_MS = 1000;
 
-export function useChat(active: boolean, playerName: string) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+export function useGameChat(active: boolean, playerName: string) {
+  const [messages, setMessages] = useState<GameChatMessage[]>([]);
   const lastIdRef = useRef(0);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -32,10 +32,10 @@ export function useChat(active: boolean, playerName: string) {
     /* Immediate first fetch (all messages) */
     (async () => {
       try {
-        const res = await fetch(buildUrl('/api/chat/messages'));
+        const res = await fetch(buildUrl('/api/game_chat/messages'));
         if (!res.ok) return;
         const data = await res.json();
-        const msgs: ChatMessage[] = data.messages ?? [];
+        const msgs: GameChatMessage[] = data.messages ?? [];
         if (msgs.length > 0) {
           setMessages(msgs);
           lastIdRef.current = msgs[msgs.length - 1].id;
@@ -45,10 +45,10 @@ export function useChat(active: boolean, playerName: string) {
 
     pollRef.current = setInterval(async () => {
       try {
-        const res = await fetch(buildUrl(`/api/chat/messages?since=${lastIdRef.current}`));
+        const res = await fetch(buildUrl(`/api/game_chat/messages?since=${lastIdRef.current}`));
         if (!res.ok) return;
         const data = await res.json();
-        const newMsgs: ChatMessage[] = data.messages ?? [];
+        const newMsgs: GameChatMessage[] = data.messages ?? [];
         if (newMsgs.length > 0) {
           setMessages((prev) => [...prev, ...newMsgs]);
           lastIdRef.current = newMsgs[newMsgs.length - 1].id;
@@ -68,7 +68,7 @@ export function useChat(active: boolean, playerName: string) {
   const sendMessage = useCallback(
     (text: string) => {
       if (!text.trim()) return;
-      fetch(buildUrl('/api/chat/messages'), {
+      fetch(buildUrl('/api/game_chat/messages'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sender: playerName, text: text.trim() }),

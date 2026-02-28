@@ -25,9 +25,9 @@ export const services: ServiceConfig[] = [
 		target: env.AUTH_SERVICE_URL ?? "http://auth:3000",
 	},
 	{
-		key: "chat",
-		basePath: "/api/chat",
-		target: env.CHAT_SERVICE_URL ?? "http://chat:3000",
+		key: "game_chat",
+		basePath: "/api/game_chat",
+		target: env.GAME_CHAT_SERVICE_URL ?? "http://game_chat:3000",
 	},
 	{
 		key: "game",
@@ -59,11 +59,11 @@ export const services: ServiceConfig[] = [
 		basePath: "/api/friends",
 		target: env.FRIENDS_SERVICE_URL ?? "http://friends:3000",
 	},
-
-];
-
-export function matchService(pathname: string): ServiceConfig | undefined {
-	return services.find(
+        {
+                key: "chat",
+                basePath: "/api/chat",
+                target: env.CHAT_SERVICE_URL ?? "http://chat:3000",
+        },
 		(service) =>
 			pathname === service.basePath || pathname.startsWith(`${service.basePath}/`),
 	);

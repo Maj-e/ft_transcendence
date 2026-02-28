@@ -124,6 +124,9 @@ export interface GamePlayer {
   /* Status */
   alive: boolean;
 
+  /* Team (multiplayer teams mode) */
+  teamId: string | null;
+
   /* Magic system */
   magicPoints: number;
   maxMagicPoints: number;
@@ -245,6 +248,16 @@ export const THEME = {
     rogue: '#aa5555',
     barbarian: '#c47a30',
   } as Record<CharacterClass, string>,
+
+  /* Team colors (multi-teams mode) */
+  teamColors: {
+    red: '#cc2222',
+    blue: '#6688ff',
+  } as Record<string, string>,
+  teamGlow: {
+    red: '#ff1111',
+    blue: '#3366ff',
+  } as Record<string, string>,
 } as const;
 
 /** Default grid size for the game board (matches backend 20×20). */

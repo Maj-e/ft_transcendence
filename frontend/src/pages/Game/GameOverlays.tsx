@@ -1,0 +1,195 @@
+/**
+ * GameOverlays.tsx — Floating HUD overlays rendered on top of the 3-D scene.
+ *
+ * Contains: Initiative overlay, Countdown timer, AI-thinking banner,
+ * Select-character hint, Abandon button, Camera-recenter button,
+ * Action panel (attack options).
+ *
+ * Extracted from Game.tsx for modularity.
+ */
+
+import type { GamePlayer } from './types';
+import { THEME } from './types';
+import ActionPanel from './ActionPanel';
+import InitiativeRoll from './InitiativeRoll';
+import type { InitiativeRollData } from './InitiativeRoll';
+import { playSoundClick } from './useSound';
+
+/* ── Attack option shape (mirrors the one computed in Game.tsx) ── */
+export interface AttackOption {
+  label: string;
+  skill: 'melee' | 'ranged' | 'magic';
+  bonus: number;
+  description: string;
+  spellId?: string;
+}
+
+export interface GameOverlaysProps {
+  /* Initiative */
+  showInitiative: boolean;
+  initiativeFading: boolean;
+  initiativeRolls: InitiativeRollData[];
+  onInitiativeComplete: () => void;
+  /* Countdown (post-game, online) */
+  isGameOver: boolean;
+  countdown: number | null;
+  gameMode: 'local' | 'online';
+  /* Abandon */
+  onBackToMenu: () => void;
+  /* Camera */
+  onRecenterCamera: () => void;
+  /* AI */
+  aiTurnActive: boolean;
+  /* Select hint */
+  isPlayerTurn: boolean;
+  selectedPlayerId: number | null;
+  animBusy: boolean;
+  /* Action Panel */
+  actionTarget: GamePlayer | null;
+  attackOptions: AttackOption[];
+  onAttack: (skill: 'melee' | 'ranged' | 'magic', spellId?: string) => void;
+  onCloseActionPanel: () => void;
+  humanPlayer: GamePlayer | null;
+}
+
+export default function GameOverlays({
+  showInitiative,
+  initiativeFading,
+  initiativeRolls,
+  onInitiativeComplete,
+  isGameOver,
+  countdown,
+  gameMode,
+  onBackToMenu,
+  onRecenterCamera,
+  aiTurnActive,
+  isPlayerTurn,
+  selectedPlayerId,
+  animBusy,
+  actionTarget,
+  attackOptions,
+  onAttack,
+  onCloseActionPanel,
+  humanPlayer,
+}: GameOverlaysProps) {
+  return (
+    <>
+      {/* Initiative roll overlay */}
+      {showInitiative && (
+        <div style={{
+          position: 'absolute', inset: 0, zIndex: 100,
+          background: 'rgba(5,4,3,0.75)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          opacity: initiativeFading ? 0 : 1,
+          transition: 'opacity 0.5s ease',
+          pointerEvents: initiativeFading ? 'none' : 'auto',
+        }}>
+          <InitiativeRoll rolls={initiativeRolls} onComplete={onInitiativeComplete} />
+        </div>
+      )}
+
+      {/* Post-game countdown overlay (online only) */}
+      {isGameOver && countdown !== null && gameMode === 'online' && (
+        <div style={{
+          position: 'absolute',
+          top: 60,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 25,
+          background: 'rgba(0,0,0,0.75)',
+          border: `1px solid ${THEME.panelBorder}`,
+          borderRadius: 12,
+          padding: '12px 28px',
+          textAlign: 'center',
+          fontFamily: "'Segoe UI', sans-serif",
+        }}>
+          <div style={{ color: THEME.textSecondary, fontSize: 11, marginBottom: 4 }}>
+            Returning to menu in
+          </div>
+          <div style={{
+            color: countdown <= 5 ? THEME.hpRed : THEME.gold,
+            fontSize: 28,
+            fontWeight: 700,
+            letterSpacing: 2,
+          }}>
+            {countdown}
+          </div>
+        </div>
+      )}
+
+      {/* Abandon button */}
+      {!showInitiative && (
+        <button
+          onClick={() => { playSoundClick(); onBackToMenu(); }}
+          title="Abandon battle"
+          style={{
+            position: 'absolute', top: 12, left: 12, zIndex: 30,
+            background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(180,60,60,0.4)',
+            borderRadius: 8, color: '#e0b0b0', fontSize: 13, fontWeight: 600,
+            cursor: 'pointer', padding: '6px 14px',
+            display: 'flex', alignItems: 'center', gap: 6, transition: 'background 0.15s',
+          }}
+          onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(180,60,60,0.35)'; e.currentTarget.style.color = '#ffcccc'; }}
+          onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(0,0,0,0.5)'; e.currentTarget.style.color = '#e0b0b0'; }}
+        >
+          ← Abandon
+        </button>
+      )}
+
+      {/* Camera recenter */}
+      <button
+        onClick={() => { playSoundClick(); onRecenterCamera(); }} title="Recenter camera"
+        style={{
+          position: 'absolute', bottom: 14, right: 14, zIndex: 30,
+          width: 40, height: 40, borderRadius: '50%',
+          border: `1px solid ${THEME.panelBorder}`, background: THEME.panelBg,
+          color: THEME.gold, fontSize: 20, cursor: 'pointer',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.5)', transition: 'background 0.15s, transform 0.15s',
+        }}
+        onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(196,163,90,0.2)'; e.currentTarget.style.transform = 'scale(1.1)'; }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = THEME.panelBg; e.currentTarget.style.transform = 'scale(1)'; }}
+      >
+        ⌖
+      </button>
+
+      {/* Action panel with attack options */}
+      {actionTarget && (
+        <ActionPanel
+          target={actionTarget}
+          canAttack={attackOptions.length > 0}
+          onAttack={() => { if (attackOptions.length > 0) onAttack(attackOptions[0].skill); }}
+          onClose={onCloseActionPanel}
+          screenPos={null}
+          attackOptions={attackOptions}
+          onAttackWithSkill={onAttack}
+          humanPlayer={humanPlayer}
+        />
+      )}
+
+      {/* AI turn overlay */}
+      {aiTurnActive && (
+        <div style={{
+          position: 'absolute', bottom: 60, left: '50%', transform: 'translateX(-50%)',
+          background: 'rgba(30,20,10,0.85)', border: `1px solid ${THEME.panelBorder}`,
+          borderRadius: 8, padding: '8px 20px', color: '#ff8888', fontSize: 13,
+          fontWeight: 600, zIndex: 25, letterSpacing: 0.5,
+        }}>
+          Enemy is thinking...
+        </div>
+      )}
+
+      {/* Select hint */}
+      {isPlayerTurn && !selectedPlayerId && !aiTurnActive && !animBusy && (
+        <div style={{
+          position: 'absolute', bottom: 80, left: '50%', transform: 'translateX(-50%)',
+          background: 'rgba(30,20,10,0.85)', border: `1px solid ${THEME.panelBorder}`,
+          borderRadius: 8, padding: '8px 20px', color: THEME.gold, fontSize: 13,
+          fontWeight: 600, zIndex: 25, letterSpacing: 0.5, animation: 'pulse 2s infinite',
+        }}>
+          Click your character to select — Move first, then attack
+        </div>
+      )}
+    </>
+  );
+}

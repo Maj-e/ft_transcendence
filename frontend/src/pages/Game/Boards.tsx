@@ -25,6 +25,8 @@ export interface BoardProps {
   attackCells?: Position[];
   /** Cells valid for area spell targeting (shown in purple). */
   areaTargetCells?: Position[];
+  /** Map of posKey → team color for cells occupied by players. */
+  occupiedTeamCells?: Record<string, string>;
   /** Callback when any cell is clicked. */
   onCellClick?: (cell: Position) => void;
 }
@@ -77,6 +79,7 @@ export function Board({
   moveCells = [],
   attackCells = [],
   areaTargetCells = [],
+  occupiedTeamCells = {},
   onCellClick,
 }: BoardProps) {
   const [hovered, setHovered] = useState<string | null>(null);
@@ -106,6 +109,7 @@ export function Board({
         const isMove = moveSet.has(key);
         const isAttack = attackSet.has(key);
         const isArea = areaSet.has(key);
+        const teamOccupied = occupiedTeamCells[key] ?? null;
 
         /* Natural stone tile — random palette pick per cell (deterministic). */
         const h = cellHash(x, y);
@@ -126,13 +130,16 @@ export function Board({
           emissiveIntensity = 0.5;
           opacity = 0.92;
         } else if (isAttack) {
-          emissive = '#cc3333';
+          emissive = teamOccupied ?? '#cc3333';
           emissiveIntensity = 0.5;
           opacity = 0.92;
         } else if (isMove) {
           emissive = '#33cc66';
           emissiveIntensity = 0.4;
           opacity = 0.92;
+        } else if (teamOccupied) {
+          emissive = teamOccupied;
+          emissiveIntensity = 0.35;
         }
 
         result.push(
@@ -156,7 +163,7 @@ export function Board({
       }
     }
     return result;
-  }, [gridSize, cellSize, cellHeight, offset, selectedCell, moveSet, attackSet, areaSet, hovered, handleClick]);
+  }, [gridSize, cellSize, cellHeight, offset, selectedCell, moveSet, attackSet, areaSet, occupiedTeamCells, hovered, handleClick]);
 
   return <group>{cells}</group>;
 }

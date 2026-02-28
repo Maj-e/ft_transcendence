@@ -184,6 +184,7 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
           justifyContent: 'center',
           fontSize: 16,
           flexShrink: 0,
+          border: player.teamId ? `2px solid ${THEME.teamColors[player.teamId] ?? def.color}` : undefined,
         }}>
           {player.classType === 'fighter' ? '⚔️' :
            player.classType === 'ranger' ? '🏹' :
@@ -191,7 +192,20 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
            player.classType === 'rogue' ? '🗡️' : '🪓'}
         </div>
         <div>
-          <div style={{ fontWeight: 700, fontSize: 14, color: THEME.goldLight }}>{player.name}</div>
+          <div style={{ fontWeight: 700, fontSize: 14, color: THEME.goldLight, display: 'flex', alignItems: 'center', gap: 6 }}>
+            {player.name}
+            {player.teamId && (
+              <span style={{
+                fontSize: 8, fontWeight: 700, textTransform: 'uppercase',
+                color: THEME.teamColors[player.teamId] ?? THEME.textSecondary,
+                background: 'rgba(0,0,0,0.3)',
+                padding: '1px 5px', borderRadius: 4,
+                border: `1px solid ${THEME.teamColors[player.teamId] ?? THEME.panelBorder}`,
+              }}>
+                {player.teamId}
+              </span>
+            )}
+          </div>
           <div style={{ fontSize: 10, color: def.color }}>{def.name}</div>
         </div>
       </div>
