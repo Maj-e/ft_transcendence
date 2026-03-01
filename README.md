@@ -6,7 +6,7 @@
 
 ## Description
 
-**ft_transcendence** is a full-stack social web platform combined with a multiplayer 2.5D RPG game, designed for 42 school students. The platform allows students to authenticate with their 42 Intra accounts, manage their profiles, communicate through real-time chat, build a friends network, and engage in strategic turn-based combat as RPG characters.
+**ft_transcendence** is a full-stack social web platform combined with a multiplayer 3D RPG game, designed for 42 school students. The platform allows students to authenticate with their 42 Intra accounts, manage their profiles, communicate through real-time chat, build a friends network, and engage in strategic turn-based combat as RPG characters.
 
 ### Key Features
 
@@ -14,7 +14,7 @@
 - **User Profiles & Accounts** — Full profile management linked to 42 Intra data (login, avatar, cursus level, coalition, approved projects).
 - **Friends System** — Send, accept, and manage friend requests between users.
 - **Real-time Chat** — WebSocket-powered messaging with private channels and friend integration.
-- **2.5D RPG Game Engine** — Turn-based RPG with five character classes (Knight, Ranger, Rogue, Mage, Barbarian), stat system (STR/DEX/CON/INT), skill system (Melee/Ranged/Magic), a talent tree, spell casting with cooldowns and buffs, and a weapon system.
+- **3D RPG Game Engine** — Turn-based RPG with five character classes (Knight, Ranger, Rogue, Mage, Barbarian), stat system (STR/DEX/CON/INT), skill system (Melee/Ranged/Magic), a talent tree, spell casting with cooldowns and buffs, and a weapon system.
 - **Character Progression** — Character stats improve through real 42 project scores, tying academic progress to in-game power.
 - **Real-time Monitoring Dashboard** — Live event stream (SSE) visualizing system activity across all microservices.
 - **Microservices Architecture** — Fully containerized, each domain in its own service with an isolated database.
@@ -27,7 +27,7 @@
 
 | Login | Full Name | Role(s) | Responsibilities |
 |-------|-----------|---------|-----------------|
-| `hgamiz-g` | Héctor Gámiz | PO / Developer | Game desing, backend core services, task distribution |
+| `hgamiz-g` | Héctor Gámiz | PO / Developer | Game desing, backend micro-services and game-logic developer, task distribution |
 | `mjeannin` | Matteo Jeannin | Tech Lead / Developer| Architecture design, tech stack, infrastructure, front-end development |
 | `jmondon` | Juan Mondón | PM / Developer | Project management, OAuth2 flow, database schema |
 | `chanin` | Chris Hanin | Developer | 3D renderer, front-end developer |
@@ -36,13 +36,12 @@
 
 ## Project Management
 
-> Fill in your actual tooling and communication channels below.
 
-- **Task Distribution:** \<How tasks were split — e.g., by microservice, by feature domain, by sprint\>
-- **Meetings:** \<Frequency and format — e.g., daily stand-ups, weekly syncs\>
-- **Project Management Tool:** \<e.g., GitHub Projects / Issues, Trello, Notion\>
-- **Communication:** \<e.g., Discord server with dedicated channels per module\>
-- **Version Control Strategy:** \<e.g., feature branches, PRs with review, main-only deploys\>
+- **Task Distribution:** Core project tasks, micro-services and frontend/backend 
+- **Meetings:** weekly meetings for project priorities, daily stand-ups. Depending on team members availability they were held physically and sometimes via Discord.
+- **Project Management Tool:** Jira for tasks and feature priorities.
+- **Communication:** Discord server with dedicated channels for different aspects of the project (Frontend, backend, api, git, game-dev).
+- **Version Control Strategy:** Feature branches, small commits, pull requests and code reviews.
 
 ---
 
@@ -57,7 +56,7 @@
 | Vite | 5.4 | Build system & hot-reload |
 | React Router | v7 | Client-side routing |
 | Tailwind CSS | 3.4 | Utility-first styling |
-| Three.js + `@react-three/fiber` | 0.182 | 3D/2.5D game rendering |
+| Three.js + `@react-three/fiber` | 0.182 | 3D game rendering |
 | `@react-three/drei` | 9.117 | Three.js helpers |
 | Framer Motion | 11 | UI animations |
 | Socket.io-client | 4.7 | WebSocket client |
@@ -95,7 +94,7 @@
 
 ### Justification for Major Technical Choices
 
-- **Microservices over monolith** — Required by the 42 subject and enables teams to develop, deploy, and scale each domain (auth, game, chat, friends) independently.
+- **Microservices over monolith** — Design choice. Enables teams to develop, deploy, and scale each domain (auth, game, chat, friends) independently.
 - **NestJS** — Provides a structured, opinionated framework with built-in support for WebSockets, guards, pipes, interceptors, and DI, reducing boilerplate in each service.
 - **Database-per-Service** — Prevents tight coupling between domains; a schema migration in Player does not affect the Chat service.
 - **JSONB columns** — `profile_data` (accounts) and `talents`/`inventory`/`spells` (player) use JSONB so game data can evolve without SQL migrations, while still being queryable via PostgreSQL's GIN indexes.
@@ -159,64 +158,70 @@
 
 ## Features List
 
-> Fill in the "Owner(s)" column with 42 logins.
 
 | # | Feature | Owner(s) | Description |
 |---|---------|----------|-------------|
-| 1 | OAuth2 Login (42 Intra) | \<login\> | Full OAuth2 code-exchange flow with 42 API, sets HttpOnly JWT cookie |
-| 2 | Local email/password auth | \<login\> | Post-OAuth2 password registration, bcrypt hashing, rate limiting, account lockout |
-| 3 | CSRF protection | \<login\> | HMAC-SHA256 CSRF tokens validated on all state-changing requests |
-| 4 | JWT refresh flow | \<login\> | Sliding-window refresh tokens with cookie rotation |
-| 5 | User profiles | \<login\> | Avatar, display name, 42 profile data (level, coalition, projects) |
-| 6 | Friends system | \<login\> | Send/accept/reject friend requests, block users |
-| 7 | Real-time chat | \<login\> | WebSocket messaging, private channels, friend-gated rooms |
-| 8 | Character creation | \<login\> | Choose from 5 RPG classes; stats auto-set from class template |
-| 9 | Character stats & derived values | \<login\> | AC = 10 + DEX_mod; MaxHP = 15 + CON×2; attack bonuses by skill |
-| 10 | Turn-based combat engine | \<login\> | 1d20 attack rolls, damage (1d6 + stat mod), initiative (DEX_mod), crits/fumbles |
-| 11 | Spell casting system | \<login\> | AP/MP cost validation, target resolution, cooldowns, area effects |
-| 12 | Buff/debuff system | \<login\> | Duration tracking, stat recomputation on expiry, periodic effects |
-| 13 | Talent tree | \<login\> | Class-specific talents unlocked via 42 project score points |
-| 14 | Weapon system | \<login\> | Weapon types mapped to class skills, equip/unequip logic |
-| 15 | 42-progress → game progression | \<login\> | Project scores converted to talent points (2 + floor((mark−80)/10)) |
-| 16 | API Gateway | \<login\> | HTTP + WebSocket proxy, service registry, CORS, security headers |
-| 17 | Real-time monitor dashboard | \<login\> | SSE event stream, event creation, statistics charts, type filtering |
-| 18 | Service health checks | \<login\> | Health endpoint across all services, exposed through gateway |
-| 19 | Nginx SSL reverse proxy | \<login\> | TLS termination on :8443, HTTP and WS routing, self-signed cert for dev |
-| 20 | Inter-service authentication | \<login\> | Shared HMAC secret (`x-service-secret` header) on all internal calls |
-| 21 | Docker containerisation | \<login\> | Per-service Dockerfiles, multi-stage builds, hot-reload in dev |
-| 22 | 3D frontend rendering | \<login\> | Three.js scene via `@react-three/fiber` for the game viewport |
-| 23 | Animated UI | \<login\> | Firefly particle background, Framer Motion transitions |
+| 1 | OAuth2 Login (42 Intra) | jmondon | Full OAuth2 code-exchange flow with 42 API, sets HttpOnly JWT cookie |
+| 2 | Local email/password auth | jmondon | Post-OAuth2 password registration, bcrypt hashing, rate limiting, account lockout |
+| 3 | CSRF protection | jmondon | HMAC-SHA256 CSRF tokens validated on all state-changing requests |
+| 4 | JWT refresh flow | jmondon | Sliding-window refresh tokens with cookie rotation |
+| 5 | User profiles | jmondon | Avatar, display name, 42 profile data (level, coalition, projects) |
+| 6 | Friends system | jmondon | Send/accept/reject friend requests, block users |
+| 7 | Real-time chat | jmondon / chanin | WebSocket messaging, private channels, friend-gated rooms |
+| 8 | Character creation | mjeannin / hgamiz-g | Choose from 5 RPG classes; stats auto-set from class template |
+| 9 | Character stats & derived values | hgamiz-g | AC = 10 + DEX_mod; MaxHP = 15 + CON×2; attack bonuses by skill |
+| 10 | Turn-based combat engine | hgamiz-g | 1d20 attack rolls, damage (1d6 + stat mod), initiative (DEX_mod), crits/fumbles |
+| 11 | Spell casting system | hgamiz-g | AP/MP cost validation, target resolution, cooldowns, area effects |
+| 12 | Buff/debuff system | hgamiz-g | Duration tracking, stat recomputation on expiry, periodic effects |
+| 13 | Talent tree | hgamiz-g | Class-specific talents unlocked via 42 project score points |
+| 14 | Weapon system | hgamiz-g | Weapon types mapped to class skills, equip/unequip logic |
+| 15 | 42-progress → game progression | hgamiz-g | Project scores converted to customization points (2 + floor((mark−80)/10)) |
+| 16 | API Gateway | jmondon | HTTP + WebSocket proxy, service registry, CORS, security headers |
+| 17 | Real-time monitor dashboard | mjeannin | SSE event stream, event creation, statistics charts, type filtering |
+| 18 | Service health checks | mjeannin | Health endpoint across all services, exposed through gateway |
+| 19 | Nginx SSL reverse proxy | mjeannin | TLS termination on :8443, HTTP and WS routing, self-signed cert for dev |
+| 20 | Inter-service authentication | hgamiz-g | Shared HMAC secret (`x-service-secret` header) on all internal calls |
+| 21 | Docker containerisation | mjeannin | Per-service Dockerfiles, multi-stage builds, hot-reload in dev |
+| 22 | 3D frontend rendering | chanin | Three.js scene via `@react-three/fiber` for the game viewport |
+| 23 | Animated UI | mjeannin | Firefly particle background, Framer Motion transitions |
+| 24 | AI Opponents | chanin | Local game mode (player vs IA) |
 
 ---
 
 ## Modules
 
-> The ft_transcendence subject scores modules as: **Major = 2 pts**, **Minor = 1 pt**. Total required: 7 pts minimum (varies by team size).
+> The ft_transcendence subject scores modules as: **Major = 2 pts**, **Minor = 1 pt**. Total required: 14 pts minimum.
 
 | # | Module | Type | Points | Owner(s) | Implementation Notes |
 |---|--------|------|--------|----------|---------------------|
-| 1 | **Use a framework on the backend side** (NestJS) | Major | 2 | \<login\> | All stateful microservices (Auth, Users, Player, Chat, Friends, Health) built with NestJS 10 |
-| 2 | **Use a database for the backend** (PostgreSQL) | Major | 2 | \<login\> | Database-per-Service pattern; 4 independent PostgreSQL 16 instances managed via TypeORM |
-| 3 | **Standard user management, authentication, users across tournaments** | Major | 2 | \<login\> | Full OAuth2 + local auth, JWT, profile management, friends, user CRUD |
-| 4 | **Implementing a remote authentication** (42 OAuth2) | Major | 2 | \<login\> | 42 Intra API OAuth2 code-exchange, token validation, auto user creation |
-| 5 | **Use a front-end framework or toolkit** (React + Vite) | Minor | 1 | \<login\> | React 18 + Vite 5 + TypeScript, single-page app with React Router v7 |
-| 6 | **Use a CSS framework or toolkit** (Tailwind CSS) | Minor | 1 | \<login\> | Tailwind CSS 3 with custom animations configuration |
-| 7 | **Game customisation options** (RPG classes & talents) | Major | 2 | \<login\> | 5 character classes, stat system, talent tree, spells, weapons, progression |
-| 8 | **Live chat** | Major | 2 | \<login\> | WebSocket-based real-time chat service with channel support and friend integration |
-| 9 | **Monitoring system** | Minor | 1 | \<login\> | SSE event stream, in-memory event store, statistics aggregation, dashboard UI |
-| 10 | **\<Module of choice\>** | \<Major/Minor\> | \<pts\> | \<login\> | \<Description and justification\> |
+| 1 | **Use a framework for both the frontend and backend** (React + NestJS) | Major | 2 | mjeannin / hgamiz-g | All stateful microservices (Auth, Users, Player, Chat, Friends, Health) built with NestJS 10. Frontend design using React. |
+| 2 | **Implement real-time features using WebSockets or similar technology** (Websockets) | Major | 2 | jmondon / chanin | Chat across the platform and in-game |
+| 3 | **Allow users to interact with other users** | Major | 2 | jmondon | Chat system, profile system and friends system |
+| 4 | **Use an ORM for the database** (PostgreSQL) | Minor | 1 | jmondon / hgamiz-g | Database-per-Service pattern; 4 independent PostgreSQL 16 instances managed via TypeORM |
+| 5 | **Standard user management, authentication** | Major | 2 | jmondon | Users can update their profile information, upload an avatar, add other users as friends and see their online status. Users have a profile page displaying their information |
+| 6 | **Implementing a remote authentication** (42 OAuth2) | Minor | 1 | jmondon | 42 Intra API OAuth2 code-exchange, token validation, auto user creation |
+| 7 | **AI Opponent for games** | Major | 2 | chanin | Users can play local games against an AI |
+| 8 | **Implement a complete web-based game where users can play against each other** | Major | 2 | whole team | The core of the project. Turn based rpg with focus on team estrategy |
+| 9 | **Remote players — Enable two players on separate computers to play the same game in real-time** | Major | 2 | whole team | Disconnection/Reconnection handlers, smooth user experience from different computers |
+| 10 | **Multiplayer game (more than two players)** | Major | 2 | whole team | Per-design, can host different games with any number of players, although now limited to 45. Can be scaled to handle more. |
+| 11 | **Implement advanced 3D graphics** (Three.js) | Major | 2 | chanin | 3D environment, characters and animations. Camera movement system. |
+| 12 | **Game customization options** | Minor | 1 | hgamiz-g / mjeannin | Character customization based on 42 progress, character customization shop and in-game special abilities |
+| 13 | **Spectator mode** | Minor | 1 | chanin | Users can join any game as spectators and watch it in real-time |
+| 14 | **Backend as microservices** | Major | 2 | team | Separated responsabilities among differente services, each can run on its own. REST APIs for communication. |
+| 15 | **Music and sound effects** | Major | 2 | chanin | Music and sound effects during game, volume controls on the interface |
 
-**Total: \<X\> pts**
+**TO BE CHECKED**
+| 16 | **Custom-made design system** | Minor | 1 | mjeannin | Reusable components, including a proper color palette, typography, and icons |
 
-> Update the table with your actual module selection, verify point totals against the subject sheet, and add any "module of choice" with its justification.
+**Total: 26 pts**
+
 
 ---
 
 ## Individual Contributions
 
-> Fill this section in honestly. Be specific about files, services, or features each person built.
 
-### \<login1\> — Tech Lead
+### mjeannin — Tech Lead
 
 - Designed the overall microservices architecture and Docker Compose network topology
 - Implemented the API Gateway (HTTP + WebSocket proxy, service registry)
