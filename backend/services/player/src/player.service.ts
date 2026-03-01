@@ -66,6 +66,16 @@ export class PlayerService {
 
     // maxHP = 15 + (con * 2)  — fórmula del BaseClass.js
     const maxHP = 15 + defaults.con * 2;
+    const existingCharacters = await this.findByUserId(dto.userId);
+    const inheritedMaxCustomizationPoints = existingCharacters?.[0]?.maxCustomizationPoints;
+
+    const resolvedMaxCustomizationPoints =
+      dto.maxCustomizationPoints ?? inheritedMaxCustomizationPoints ?? 20;
+
+    const safeMaxCustomizationPoints = Math.max(
+      0,
+      Math.floor(resolvedMaxCustomizationPoints),
+    );
 
     try {
       const character = this.charRepo.create({
@@ -90,8 +100,8 @@ export class PlayerService {
         magicPoints: 10,
 
         // Progresión — vacía al inicio
-        maxCustomizationPoints: 20,
-        currentCustomizationPoints: 20,
+        maxCustomizationPoints: safeMaxCustomizationPoints,
+        currentCustomizationPoints: safeMaxCustomizationPoints,
         talents: [],
         inventory: [],
         spells: [],
@@ -182,6 +192,42 @@ export class PlayerService {
     this.logger.log(`Cascade delete: removed ${count} characters for user ${userId}`);
     return count;
   }
+
+  async syncCustomizationPointsForUser(
+    userId: string,
+    maxCustomizationPoints: number,
+  ): Promise<{ userId: string; updated: number; maxCustomizationPoints: number }> {
+    const safeMax = Math.max(0, Math.floor(maxCustomizationPoints));
+    const characters = await this.findByUserId(userId);
+
+    if (!characters.length) {
+      return { userId, updated: 0, maxCustomizationPoints: safeMax };
+    }
+
+    const updatedCharacters = characters.map((character) => {
+      const spentPoints = Math.max(
+        0,
+        character.maxCustomizationPoints - character.currentCustomizationPoints,
+      );
+
+      character.maxCustomizationPoints = safeMax;
+      character.currentCustomizationPoints = Math.max(0, safeMax - spentPoints);
+      return character;
+    });
+
+    await this.charRepo.save(updatedCharacters);
+
+    this.logger.log(
+      `Synced customization points for user ${userId}: ${updatedCharacters.length} characters -> max ${safeMax}`,
+    );
+
+    return {
+      userId,
+      updated: updatedCharacters.length,
+      maxCustomizationPoints: safeMax,
+    };
+  }
+
 
   // ══════════════════════════════════════════════════════════════════════════
   // Catalog + progression API
