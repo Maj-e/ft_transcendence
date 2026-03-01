@@ -31,6 +31,7 @@ import { UnlockElementDto } from "./dto/progression/unlock-element.dto";
 import { EquipElementDto } from "./dto/progression/equip-element.dto";
 import { UnequipElementDto } from "./dto/progression/unequip-element.dto";
 import { CreateMyCharacterDto } from "./dto/create-my-character.dto";
+import { SyncCustomizationPointsDto } from "./dto/sync-customization-points.dto";
 
 @Controller()
 export class PlayerController {
@@ -340,4 +341,17 @@ export class PlayerController {
     await this.ensureOwner(id, userId);
     return this.playerService.unequipElement(id, dto);
   }
+
+  @Patch("characters/by-user/:userId/customization-points")
+  @UseGuards(ServiceAuthGuard)
+  async syncCustomizationPoints(
+    @Param("userId", ParseUUIDPipe) userId: string,
+    @Body() dto: SyncCustomizationPointsDto,
+  ) {
+    return this.playerService.syncCustomizationPointsForUser(
+      userId,
+      dto.maxCustomizationPoints,
+    );
+  }
+
 }

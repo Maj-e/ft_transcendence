@@ -17,6 +17,7 @@ interface AccountResult {
     imageUrl: string | null;
     profileData: Record<string, unknown>;
     registrationComplete: boolean;
+    customizationPoints: number;
     createdAt: string;
     updatedAt: string;
     lastLoginAt: string | null;
@@ -270,14 +271,23 @@ export class AuthService {
     // ── Paso 1: Accounts Service ──
     const { account, isNew } = await this.callAccountsService(accountPayload);
 
-    // ── Paso 2: Player Service (solo si es nuevo) ──
+    // ── Paso 2: Player Service ──
+    const maxCustomizationPoints = account.customizationPoints ?? 20;
+
     if (isNew) {
       await this.callPlayerService({
         userId: account.id,
         name: account.login,
         // className se puede pasar desde el frontend después; default: fighter
+        maxCustomizationPoints,
       });
     }
+
+    // Siempre sincroniza puntos de personajes existentes con el latest login de 42
+    await this.callPlayerCustomizationSync({
+      userId: account.id,
+      maxCustomizationPoints,
+    });
 
     // ── Paso 3: Comprobar estado de registro ──
     // Si el usuario es nuevo o no ha completado el registro,
@@ -418,6 +428,7 @@ export class AuthService {
     userId: string;
     name: string;
     className?: string;
+    maxCustomizationPoints?: number;
   }): Promise<void> {
     const url = `${authConfig.playerServiceUrl}/characters`;
 
@@ -541,6 +552,49 @@ export class AuthService {
       imageUrl: user.imageUrl,
     };
   }
+
+  private async callPlayerCustomizationSync(payload: {
+    userId: string;
+    maxCustomizationPoints: number;
+  }): Promise<void> {
+    const url = `${authConfig.playerServiceUrl}/characters/by-user/${payload.userId}/customization-points`;
+
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+
+      const response = await fetch(url, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(authConfig.serviceAuth.secret
+            ? { [authConfig.serviceAuth.headerName]: authConfig.serviceAuth.secret }
+            : {}),
+        },
+        body: JSON.stringify({
+          maxCustomizationPoints: payload.maxCustomizationPoints,
+        }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorBody = await response.text();
+        this.logger.error(
+          `Player customization sync error (${response.status}): ${errorBody}`,
+        );
+        return;
+      }
+
+      this.logger.log(
+        `Customization points synced for user ${payload.userId} -> ${payload.maxCustomizationPoints}`,
+      );
+    } catch (error: any) {
+      this.logger.error(`Player customization sync unreachable: ${error.message}`);
+    }
+  }
+
 
   /**
    * Proxies a password-change request to the Accounts Service.

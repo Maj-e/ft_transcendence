@@ -1,6 +1,15 @@
 // backend/services/player/src/dto/create-character.dto.ts
 
-import { IsString, IsEnum, IsUUID, IsOptional, MaxLength, MinLength } from "class-validator";
+import {
+  IsString,
+  IsEnum,
+  IsUUID,
+  IsOptional,
+  MaxLength,
+  MinLength,
+  IsInt,
+  Min,
+} from "class-validator";
 import { ClassName } from "../entities/character.entity";
 
 /**
@@ -20,4 +29,9 @@ export class CreateCharacterDto {
   @IsOptional()
   @IsEnum(ClassName)
   className?: ClassName;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  maxCustomizationPoints?: number;
 }

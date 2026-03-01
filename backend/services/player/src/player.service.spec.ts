@@ -73,6 +73,25 @@ describe('PlayerService', () => {
   // ════════════════════════════════════════════════════════════════════════
 
   describe('createCharacter', () => {
+    it('should use provided maxCustomizationPoints when passed', async () => {
+      mockRepo.find.mockResolvedValue([]); // no existing chars
+      mockRepo.create.mockImplementation((data: any) => ({ ...data }));
+      mockRepo.save.mockImplementation((data: any) => Promise.resolve({ id: 'new-id', ...data }));
+
+      await service.createCharacter({
+        userId: 'user-1',
+        name: 'MyFighter',
+        maxCustomizationPoints: 37,
+      });
+
+      expect(mockRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          maxCustomizationPoints: 37,
+          currentCustomizationPoints: 37,
+        }),
+      );
+    });
+
     it('should create a fighter by default when no className provided', async () => {
       const defaults = CLASS_DEFAULTS[ClassName.FIGHTER];
       const expectedMaxHP = 15 + defaults.con * 2;
@@ -452,4 +471,25 @@ describe('PlayerService', () => {
       expect(hpOnly.mods).toBe(0);
     });
   });
+  
+  describe('syncCustomizationPointsForUser', () => {
+    it('should preserve spent points while updating max', async () => {
+      const chars = [
+        mockCharacter({ id: 'c1', maxCustomizationPoints: 20, currentCustomizationPoints: 14 }), // spent 6
+        mockCharacter({ id: 'c2', maxCustomizationPoints: 20, currentCustomizationPoints: 20 }), // spent 0
+      ];
+
+      mockRepo.find.mockResolvedValue(chars);
+      mockRepo.save.mockResolvedValue(chars);
+
+      const result = await service.syncCustomizationPointsForUser('user-1', 35);
+
+      expect(mockRepo.save).toHaveBeenCalled();
+      expect(chars[0].maxCustomizationPoints).toBe(35);
+      expect(chars[0].currentCustomizationPoints).toBe(29); // 35 - 6
+      expect(chars[1].currentCustomizationPoints).toBe(35);
+      expect(result.updated).toBe(2);
+    });
+  });
+
 });
