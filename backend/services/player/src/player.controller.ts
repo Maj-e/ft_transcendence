@@ -288,6 +288,16 @@ export class PlayerController {
     return this.playerService.getProgressionSnapshot(id);
   }
 
+  @Get("me/characters/:id/name")
+  async getCharacterName(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    const userId = this.extractUserId(headers);
+    await this.ensureOwner(id, userId);
+    return this.playerService.getCharacterName(id);
+  }
+
   @Get("me/characters/:id/stats")
   async getMyCharacterStats(
     @Param("id", ParseUUIDPipe) id: string,
