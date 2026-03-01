@@ -26,6 +26,7 @@ import {
   CharacterProgressionSnapshot,
   CharacterStatBreakdown,
   CharacterSingleStatBreakdown,
+  CharacterNameResponse,
 } from "./catalog/catalog.types";
 import { UnlockElementDto } from "./dto/progression/unlock-element.dto";
 import { EquipElementDto } from "./dto/progression/equip-element.dto";
@@ -308,6 +309,12 @@ export class PlayerService {
         equipped: computed.equippedIds,
       },
     };
+  }
+
+  async getCharacterName(id: string): Promise<CharacterNameResponse> {
+    const character = await this.findById(id);
+
+    return { characterName: character.name };
   }
 
   async unlockElement(id: string, dto: UnlockElementDto): Promise<CharacterProgressionSnapshot> {

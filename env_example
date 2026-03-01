@@ -20,6 +20,13 @@ JWT_EXPIRATION=7d
 FRONTEND_URL=https://TU_IP:8443
 
 # ============================================
+# INTERNAL_SERVICE_SECRET, generar con openssl rand -hex 32
+# ============================================
+INTERNAL_SERVICE_SECRET=************************************
+COOKIE_SECURE=true
+COOKIE_SAMESITE=lax
+
+# ============================================
 # Gateway Configuration
 # ============================================
 GATEWAY_PORT=3000

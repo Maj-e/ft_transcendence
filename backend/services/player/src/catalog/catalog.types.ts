@@ -69,3 +69,7 @@ export interface CharacterSingleStatBreakdown {
     equipped: string[];
   };
 }
+
+export interface CharacterNameResponse {
+  characterName: string;
+}
