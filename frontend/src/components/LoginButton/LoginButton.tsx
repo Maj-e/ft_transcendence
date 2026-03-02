@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import "./LoginButton.css";
 
 export default function LoginButton() {
   const navigate = useNavigate();
@@ -18,38 +17,30 @@ export default function LoginButton() {
     navigate("/auth/login-local");
   };
 
-    return (
-      <div>
-        <button 
-          className="btn-enter" 
-          onClick={handleLoginClick}
-        >
-          Login
-        </button>
-        {showOptions && (
-          <div>
-            <button 
-              className="btn-enter" 
-              onClick={handleLogin}
-              style={{ width: "100%", marginTop: "8px" }}
-            >
-              Login with 42
-            </button>
-            <button
-              className="btn-enter"
-              onClick={handleEmailLogin}
-              style={{
-                background: "transparent",
-                border: "1px solid rgba(255,255,255,0.4)",
-                fontSize: "14px",
-                marginTop: "8px",
-                width: "100%"
-              }}
-            >
-              Login with Email/Password
-            </button>
-          </div>
-        )}
-      </div>
-    );
+  return (
+    <div>
+      <button
+        className="px-6 py-3 text-xl bg-black border-2 border-white text-white cursor-pointer transition-all uppercase font-mono hover:bg-white hover:text-black hover:shadow-lg"
+        onClick={handleLoginClick}
+      >
+        Login
+      </button>
+      {showOptions && (
+        <div className="mt-2 flex flex-col gap-2">
+          <button
+            className="px-6 py-3 text-lg bg-black border-2 border-white text-white cursor-pointer transition-all uppercase font-mono hover:bg-white hover:text-black hover:shadow-lg"
+            onClick={handleLogin}
+          >
+            Login with 42
+          </button>
+          <button
+            className="px-6 py-3 text-base bg-transparent border border-white/40 text-white cursor-pointer transition-all font-mono hover:bg-white hover:text-black"
+            onClick={handleEmailLogin}
+          >
+            Login with Email
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
