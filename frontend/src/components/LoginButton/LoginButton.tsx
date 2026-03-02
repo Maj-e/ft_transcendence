@@ -19,31 +19,31 @@ export default function LoginButton() {
 
   return (
     <div className="flex flex-col items-center">
-      <div className={`flex flex-col transition-all duration-300 border-2 border-white bg-black ${showOptions ? '' : ''} w-fit`}>
+      <div className={`flex flex-col border-2 border-white bg-black w-fit`}>
         <button
-          className={`px-6 py-3 text-xl text-white cursor-pointer transition-all uppercase font-mono hover:bg-white hover:text-black hover:shadow-lg ${showOptions ? '' : ''}`}
+          className={`px-6 py-3 text-xl text-white cursor-pointer transition-all uppercase font-mono hover:bg-white hover:text-black hover:shadow-lg`}
           onClick={handleLoginClick}
           style={{ borderBottom: showOptions ? '1px solid white' : undefined }}
         >
           Login
         </button>
-        {showOptions && (
-          <div className="flex flex-col">
-            <button
-              className="px-6 py-3 text-lg text-white cursor-pointer transition-all uppercase font-mono hover:bg-white hover:text-black hover:shadow-lg border-t border-white"
-              onClick={handleLogin}
-              style={{ borderBottom: '1px solid white' }}
-            >
-              with 42
-            </button>
-            <button
-              className="px-6 py-3 text-base text-white cursor-pointer transition-all font-mono hover:bg-white hover:text-black"
-              onClick={handleEmailLogin}
-            >
-              with Email
-            </button>
-          </div>
-        )}
+        <div
+          className={`overflow-hidden transition-all duration-300 ease-in-out flex flex-col ${showOptions ? 'max-h-40 opacity-100' : 'max-h-0 opacity-0'}`}
+        >
+          <button
+            className="px-6 py-3 text-lg text-white cursor-pointer transition-all uppercase font-mono hover:bg-white hover:text-black hover:shadow-lg border-t border-white"
+            onClick={handleLogin}
+            style={{ borderBottom: '1px solid white' }}
+          >
+            with 42
+          </button>
+          <button
+            className="px-6 py-3 text-base text-white cursor-pointer transition-all font-mono hover:bg-white hover:text-black"
+            onClick={handleEmailLogin}
+          >
+            with Email
+          </button>
+        </div>
       </div>
     </div>
   );
