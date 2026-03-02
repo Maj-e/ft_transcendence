@@ -15,7 +15,7 @@
 - **Friends System** — Core social layer for connecting players.
 - **Real-time Chat** — WebSocket-powered messaging for basic coordination.
 - **Multiplayer RPG Core** — Turn-based RPG with five character classes (Fighter, Ranger, Rogue, Mage, Barbarian), stat system (STR/DEX/CON/INT), skill system (Melee/Ranged/Magic), a talent tree, spell casting with cooldowns and buffs, and a weapon system.
-- **Three Game Modes** — Local PvE (player vs AI), plus multiplayer in two variants: free-for-all and team-based.
+- **Four Game Modes** — Local PvE (player vs AI), plus multiplayer in three variants: free-for-all, balanced team-based and coalition.
 - **Progress-Driven Customization** — 42 project scores become customization points, making school progress the engine of character growth.
 - **Real-time Monitoring Dashboard** — Live event stream (SSE) visualizing system activity across all microservices.
 - **Microservices Architecture** — Fully containerized, each domain in its own service with an isolated database.
