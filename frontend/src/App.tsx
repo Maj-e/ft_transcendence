@@ -12,6 +12,7 @@ import Web from "./pages/web/Web";
 import Game from "./pages/Game/Game";
 import Heroes from "./pages/Heroes/Heroes";
 import HeroDetails from "./pages/Heroes/HeroDetails";
+import SelectBaseClass from "./pages/SelectBaseClass";
 import Profile from "./pages/Profile/Profile";
 import ChatWidget from "./components/Chat/ChatWidget";
 import { getCurrentUser } from "./lib/auth";
@@ -55,6 +56,7 @@ function App() {
 				<Route path="/home" element={<Home />} />
 				<Route path="/heroes" element={<Heroes />} />
 				<Route path="/heroes/:id" element={<HeroDetails />} />
+                <Route path="/selectBaseClass" element={<SelectBaseClass />} />
 				<Route path="/auth/success" element={<AuthSuccess />} />
 				<Route path="/auth/error" element={<AuthError />} />
 				<Route path="/profile" element={<Profile />} />
