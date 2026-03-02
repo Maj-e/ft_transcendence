@@ -1,7 +1,6 @@
 // frontend/src/pages/home/Home.tsx
 
 import { useNavigate } from "react-router-dom";
-import "./Home.css";
 import HealthButton from "../../components/HealthButton/HealthButton";
 import UserInfo from "../../components/UserInfo/UserInfo";
 import Navbar from "../../components/Navbar/Navbar";
@@ -26,18 +25,20 @@ export default function Home()
 	};
 
 	/*Render the Home component*/
-	  return (
-	<div className="flex flex-col justify-center items-center min-h-screen w-full bg-gradient-radial from-[#10101a] via-[#0a0a16] to-[#050510] text-[#e8d5b0] font-sans gap-8 p-6 pt-16">
-      <Navbar />
-      <h1 className="mb-8 text-3xl font-bold text-center">Welcome to the Home Page</h1>
-      <div className="flex gap-4 flex-wrap justify-center">
-        <HealthButton 
-          text="Check API Health" 
-          variant="default" 
-          onClick={handleHealthClick} 
-        />
-        <UserInfo />
-      </div>
-    </div>
-  );
+	return (
+		<div
+			className="min-h-screen w-full flex flex-col items-center justify-center bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)] text-[#e8d5b0] font-sans gap-8 p-6 pt-16"
+		>
+			<Navbar />
+			<h1 className="mb-8 text-2xl font-bold text-center">Welcome to the Home Page</h1>
+			<div className="mt-4 flex gap-4 flex-wrap justify-center">
+				<HealthButton
+					text="Check API Health"
+					variant="default"
+					onClick={handleHealthClick}
+				/>
+				<UserInfo />
+			</div>
+		</div>
+	);
 }
