@@ -27,6 +27,7 @@ import {
   CharacterStatBreakdown,
   CharacterSingleStatBreakdown,
   CharacterNameResponse,
+  CharacterClassBaseStats,
 } from "./catalog/catalog.types";
 import { UnlockElementDto } from "./dto/progression/unlock-element.dto";
 import { EquipElementDto } from "./dto/progression/equip-element.dto";
@@ -240,6 +241,27 @@ export class PlayerService {
 
   getCatalogElement(type: CatalogType, id: string): CatalogElement {
     return this.catalog.get(type, id);
+  }
+
+  getClassBaseStats(): CharacterClassBaseStats[] {
+    return Object.values(ClassName).map((className) => {
+      const defaults = CLASS_DEFAULTS[className];
+      const maxHP = 15 + defaults.con * 2;
+      return {
+        className,
+        stats: {
+          str: defaults.str,
+          dex: defaults.dex,
+          int: defaults.int,
+          con: defaults.con,
+          melee: defaults.melee,
+          ranged: defaults.ranged,
+          magic: defaults.magic,
+        },
+        maxHP,
+        magicPoints: 10,
+      };
+    });
   }
 
   async getProgressionSnapshot(id: string): Promise<CharacterProgressionSnapshot> {

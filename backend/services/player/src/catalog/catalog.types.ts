@@ -5,6 +5,7 @@ export enum CatalogType {
   SPELL = "spell",
   WEAPON = "weapon",
   ITEM = "item",
+  CHARACTERCLASS = "characterClass",
 }
 
 export type CatalogClass = ClassName | "any";
@@ -72,4 +73,19 @@ export interface CharacterSingleStatBreakdown {
 
 export interface CharacterNameResponse {
   characterName: string;
+}
+
+export interface CharacterClassBaseStats {
+  className: ClassName;
+  stats: {
+    str: number;
+    dex: number;
+    int: number;
+    con: number;
+    melee: number;
+    ranged: number;
+    magic: number;
+  };
+  maxHP: number;
+  magicPoints: number;
 }
