@@ -356,16 +356,21 @@ const CLASS_MODEL_MAP: Record<string, string> = {
   rogue:     new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb', import.meta.url).href,
 };
 const SPECTATOR_FALLBACK = new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb', import.meta.url).href;
-const SPECTATOR_IDLE_URL = new URL('./KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb', import.meta.url).href;
+const SPECTATOR_IDLE_URL       = new URL('./KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb', import.meta.url).href;
+const SPECTATOR_IDLE_LARGE_URL = new URL('./KayKit_Adventurers_2.0_EXTRA/Animations/gltf/Rig_Large/Rig_Large_General.glb',  import.meta.url).href;
+
+/** Classes that use the Large rig (Barbarian_Large model) */
+const LARGE_RIG_CLASSES = new Set(['barbarian']);
 
 /* Preload all spectator assets */
 Object.values(CLASS_MODEL_MAP).forEach((url) => useGLTF.preload(url));
 useGLTF.preload(SPECTATOR_IDLE_URL);
+useGLTF.preload(SPECTATOR_IDLE_LARGE_URL);
 
 /** A single KayKit character standing on the wall, playing Idle_A or Idle_B. */
-function KayKitSpectator({ modelUrl, idleClipName }: { modelUrl: string; idleClipName: string }) {
+function KayKitSpectator({ modelUrl, idleClipName, isLargeRig }: { modelUrl: string; idleClipName: string; isLargeRig?: boolean }) {
   const { scene } = useGLTF(modelUrl);
-  const { animations } = useGLTF(SPECTATOR_IDLE_URL);
+  const { animations } = useGLTF(isLargeRig ? SPECTATOR_IDLE_LARGE_URL : SPECTATOR_IDLE_URL);
   const ref = useRef<THREE.Group>(null);
 
   const clone = useMemo(() => {
@@ -390,18 +395,20 @@ function KayKitSpectator({ modelUrl, idleClipName }: { modelUrl: string; idleCli
   return <primitive ref={ref} object={clone} />;
 }
 
-function WallSpectator({ position, rotation, modelUrl, idleVariant }: {
+function WallSpectator({ position, rotation, modelUrl, idleVariant, classType }: {
   position: [number, number, number];
   rotation: number;
   modelUrl: string;
   idleVariant: number;
+  classType?: string;
 }) {
   const idle = idleVariant % 2 === 0 ? 'Idle_A' : 'Idle_B';
+  const isLargeRig = LARGE_RIG_CLASSES.has(classType ?? '');
 
   return (
     <group position={position} rotation={[0, rotation, 0]}>
       <Suspense fallback={null}>
-        <KayKitSpectator modelUrl={modelUrl} idleClipName={idle} />
+        <KayKitSpectator modelUrl={modelUrl} idleClipName={idle} isLargeRig={isLargeRig} />
       </Suspense>
     </group>
   );
@@ -558,7 +565,7 @@ export default function MedievalBg({ boardSize, spectators: spectatorData = [] }
       { axis: 'z', coord: wd,  rot: -Math.PI / 2 }, // east:  along z, x = +wd
     ];
 
-    const result: { pos: [number, number, number]; rot: number; modelUrl: string }[] = [];
+    const result: { pos: [number, number, number]; rot: number; modelUrl: string; classType: string }[] = [];
     let gapIdx = 0;
     let wallIdx = 0;
 
@@ -573,7 +580,7 @@ export default function MedievalBg({ boardSize, spectators: spectatorData = [] }
         : [wall.coord, wallY, gap];
 
       const modelUrl = CLASS_MODEL_MAP[spec.classType] ?? SPECTATOR_FALLBACK;
-      result.push({ pos, rot: wall.rot, modelUrl });
+      result.push({ pos, rot: wall.rot, modelUrl, classType: spec.classType ?? '' });
 
       gapIdx++;
       if (gapIdx >= gapSlots.length) {
@@ -647,7 +654,7 @@ export default function MedievalBg({ boardSize, spectators: spectatorData = [] }
 
       {/* Spectators watching from the walls (KayKit characters matching their class) */}
       {spectatorPlacements.map((s, i) => (
-        <WallSpectator key={`ws-${i}`} position={s.pos} rotation={s.rot} modelUrl={s.modelUrl} idleVariant={i} />
+        <WallSpectator key={`ws-${i}`} position={s.pos} rotation={s.rot} modelUrl={s.modelUrl} idleVariant={i} classType={s.classType} />
       ))}
     </group>
   );

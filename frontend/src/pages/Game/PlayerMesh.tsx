@@ -227,6 +227,25 @@ export function CharacterModel({ classType, isEnemy, animState, weaponId, onAnim
     mixer.update(delta);
   });
 
+  /* Dispose cloned geometry/materials on unmount to prevent WebGL memory leaks */
+  useEffect(() => {
+    return () => {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(clonedScene);
+      clonedScene.traverse((child: THREE.Object3D) => {
+        if ((child as THREE.Mesh).isMesh) {
+          const mesh = child as THREE.Mesh;
+          mesh.geometry?.dispose();
+          if (Array.isArray(mesh.material)) {
+            mesh.material.forEach((m) => m.dispose());
+          } else if (mesh.material) {
+            (mesh.material as THREE.Material).dispose();
+          }
+        }
+      });
+    };
+  }, [clonedScene, mixer]);
+
   return <primitive object={clonedScene} />;
 }
 
@@ -302,9 +321,13 @@ export function PlayerMesh({
       {/* Selection ring — only shown on the player you clicked (your character) */}
       {isSelected && <SelectionRing color={THEME.gold} />}
 
-      {/* 3D model with animations */}
+      {/* 3D model with animations.
+       * key={classType} forces a clean remount when the character class changes
+       * (e.g. spectator watching a barbarian after having seen another class),
+       * preventing stale animation mixer / rig mismatch. */}
       <Suspense fallback={<FallbackBox classType={player.classType} isEnemy={player.isAI} />}>
         <CharacterModel
+          key={player.classType}
           classType={player.classType}
           isEnemy={player.isAI}
           weaponId={player.weapon?.id ?? null}
@@ -324,9 +347,13 @@ export function PlayerMesh({
   );
 }
 
-/* Preload all character & animation assets. */
+/* Preload all character & animation assets.
+ * Both Medium rig (most classes) and Large rig (barbarian) must be preloaded
+ * so that CharacterModel never suspends mid-render with stale rig data. */
 Object.values(MODEL_URLS).forEach((url) => useGLTF.preload(url));
 useGLTF.preload(ANIM_GENERAL_URL);
 useGLTF.preload(ANIM_MOVEMENT_URL);
+useGLTF.preload(ANIM_GENERAL_LARGE_URL);
+useGLTF.preload(ANIM_MOVEMENT_LARGE_URL);
 
 export default PlayerMesh;

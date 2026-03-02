@@ -208,7 +208,9 @@ function getPlayersInArea(center, radius, players, excludeId) {
         if (excludeId != null && player.id === excludeId) return false;
         const dx = Math.abs(player.position.x - center.x);
         const dy = Math.abs(player.position.y - center.y);
-        return (dx + dy <= radius);
+        /* Use Chebyshev distance (max of dx,dy) so diagonals count the same
+         * as orthogonal — consistent with movement and spell range checks. */
+        return (Math.max(dx, dy) <= radius);
     });
 }
 

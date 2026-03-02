@@ -59,7 +59,7 @@ export default function Collapsible({ title, defaultOpen = true, children }: Col
       <div
         onWheel={(e) => e.stopPropagation()}
         style={{
-        maxHeight: open ? 400 : 0,
+        maxHeight: open ? 'calc(100vh - 180px)' : 0,
         opacity: open ? 1 : 0,
         overflowY: open ? 'auto' : 'hidden',
         overflowX: 'hidden',

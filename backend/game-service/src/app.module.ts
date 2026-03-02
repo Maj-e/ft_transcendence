@@ -1,6 +1,4 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { CharacterModule } from './character/character.module';
 import { GameModule } from './game/game.module';
 import { LobbyController } from './lobby/lobby.controller';
 import { LobbyManager } from './lobby/lobby.manager';
@@ -8,28 +6,11 @@ import { LobbyManager } from './lobby/lobby.manager';
 @Module({
   imports: [
     GameModule,
-    CharacterModule,
-    
-    // 🧪 Base de datos de prueba con SQLite (sin servidor)
-    TypeOrmModule.forRoot({
-      type: 'better-sqlite3',
-      database: ':memory:', // Base de datos en memoria (se borra al reiniciar)
-      // database: 'dev.db', // Descomentar para persistir en archivo
-      entities: [__dirname + '/**/*.entity{.ts,.js}'],
-      synchronize: true,
-    }),
-    
-    // 🚀 Configuración de producción con PostgreSQL (descomentar cuando esté disponible)
-    // TypeOrmModule.forRoot({
-    //   type: 'postgres',
-    //   host: 'localhost',
-    //   port: 5432,
-    //   username: 'your_user',
-    //   password: 'your_password',
-    //   database: 'transcendence_game',
-    //   entities: [__dirname + '/**/*.entity{.ts,.js}'],
-    //   synchronize: true, // ⚠️ Solo en desarrollo
-    // }), 
+    /* CharacterModule + TypeORM/SQLite removed:
+     * better-sqlite3 native binary requires glibc which is not available
+     * on Alpine Linux (musl). The game service runs fully in-memory so
+     * no database is needed. Re-enable if persistence is required,
+     * switching to sql.js (pure-JS) or PostgreSQL. */
   ],
   controllers: [LobbyController],
   providers: [LobbyManager],

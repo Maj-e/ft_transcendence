@@ -1227,7 +1227,14 @@ export default function Game() {
         ...prev,
         [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_ranged' as AnimState },
       }));
-      await mpActions.sendAction({ type: 'castSpell', spellId, areaCenter: targetPos });
+      const result = await mpActions.sendAction({ type: 'castSpell', spellId, areaCenter: targetPos });
+      /* If the spell failed (no valid targets / out of range), log a warning */
+      if (result && result.success === false) {
+        setMpCombatLog((prev) => [...prev, {
+          id: Date.now(), turn: 0, type: 'info' as any,
+          message: `⚠️ ${result.message ?? 'Spell had no effect'}`,
+        }]);
+      }
       await new Promise((r) => setTimeout(r, 600));
       setPlayerAnims((prev) => ({
         ...prev,
