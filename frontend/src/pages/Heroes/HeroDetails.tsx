@@ -28,9 +28,9 @@ export default function HeroDetails() {
   if (!hero) return <div style={{ color: '#999', textAlign: 'center', marginTop: 32 }}>Hero not found.</div>;
 
   return (
-    <div className="relative min-h-screen">
+    <div className="relative min-h-screen w-full flex flex-col items-center justify-center bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)]">
       {/* Fireflies always in the background */}
-      <div className="fixed inset-0 z-9 pointer-events-none bg-black">
+      <div className="fixed inset-0 z-9 pointer-events-none bg-transparent">
         <FirefliesBackground />
       </div>
       {/* All content in a relative z-10 wrapper */}
