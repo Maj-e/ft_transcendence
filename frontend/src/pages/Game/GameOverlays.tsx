@@ -42,7 +42,7 @@ export interface GameOverlaysProps {
   aiTurnActive: boolean;
   /* Select hint */
   isPlayerTurn: boolean;
-  selectedPlayerId: number | null;
+  selectedPlayerId: string | null;
   animBusy: boolean;
   /* Action Panel */
   actionTarget: GamePlayer | null;

@@ -34,10 +34,10 @@ interface ActionHookDeps {
   mpActions: MultiplayerActions;
   setGameState: React.Dispatch<React.SetStateAction<GameState | null>>;
   setAnimBusy: React.Dispatch<React.SetStateAction<boolean>>;
-  animateWalk: (pid: number, from: Position, to: Position) => Promise<void>;
-  animateAttack: (aId: number, tId: number, aPos: Position, tPos: Position, ranged: boolean) => Promise<void>;
-  animatingPlayersRef: MutableRefObject<Set<number>>;
-  setPlayerAnims: React.Dispatch<React.SetStateAction<Record<number, PlayerAnim>>>;
+  animateWalk: (pid: string, from: Position, to: Position) => Promise<void>;
+  animateAttack: (aId: string, tId: string, aPos: Position, tPos: Position, ranged: boolean) => Promise<void>;
+  animatingPlayersRef: MutableRefObject<Set<string>>;
+  setPlayerAnims: React.Dispatch<React.SetStateAction<Record<string, PlayerAnim>>>;
 }
 
 /* ──────────────────────────────────────────────
@@ -61,7 +61,7 @@ export function useGameActions({
 }: ActionHookDeps) {
   /* ── Move with animation ── */
   const doAnimatedMove = useCallback(
-    async (playerId: number, target: Position) => {
+    async (playerId: string, target: Position) => {
       if (gameMode === 'online') {
         setAnimBusy(true);
         /* Validate move on server FIRST — only animate if accepted */
@@ -108,7 +108,7 @@ export function useGameActions({
 
   /* ── Attack with animation ── */
   const doAnimatedAttack = useCallback(
-    async (attackerId: number, targetId: number, skill: 'melee' | 'ranged' | 'magic') => {
+    async (attackerId: string, targetId: string, skill: 'melee' | 'ranged' | 'magic') => {
       if (gameMode === 'online') {
         const attacker = gameState?.players.find((p) => p.id === attackerId);
         const target   = gameState?.players.find((p) => p.id === targetId);

@@ -137,10 +137,10 @@ export function Board({
           emissive = '#33cc66';
           emissiveIntensity = 0.4;
           opacity = 0.92;
-        } else if (teamOccupied) {
-          emissive = teamOccupied;
-          emissiveIntensity = 0.35;
         }
+        /* Team-occupied cells are NOT colored by default anymore —
+         * the TeamRing component handles team identification visually.
+         * Cell color only appears when in attack/move range. */
 
         result.push(
           <Cell

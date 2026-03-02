@@ -147,21 +147,34 @@ export type OnlineJoinType = 'create' | 'join' | 'spectate';
 
 interface JoinTypeProps {
   playerName: string;
-  onSelectJoinType: (type: OnlineJoinType) => void;
+  onSelectJoinType: (type: OnlineJoinType, gameId?: string, gameMode?: 'ffa' | 'teams') => void;
   onBack: () => void;
 }
 
 type ServerStatus = 'loading' | 'no-room' | 'waiting' | 'in-progress';
 
+interface RoomInfo {
+  gameId: string;
+  status: string;
+  started: boolean;
+  gameMode: 'ffa' | 'teams';
+  playerCount: number;
+  spectatorCount: number;
+  hostId: string;
+  createdAt: number;
+  players: Array<{ id: string; name: string; classType: string; teamId?: string }>;
+}
+
 /**
  * Choose between Create Room, Join Room, or Spectate.
  * Shown BEFORE class select for online mode.
- * Replicates the old LobbyScreen chooser design with server status polling.
+ * Now shows a room browser so users can select which room to join.
  */
 export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTypeProps) {
   const [serverStatus, setServerStatus] = useState<ServerStatus>('loading');
+  const [rooms, setRooms] = useState<RoomInfo[]>([]);
 
-  /* Poll server to determine current game state (self-scheduling setTimeout) */
+  /* Poll server to get room list */
   useEffect(() => {
     const controller = new AbortController();
     let timerId: ReturnType<typeof setTimeout> | null = null;
@@ -169,24 +182,49 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
     const checkStatus = async () => {
       try {
         const res = await fetch(buildUrl('/api/game'), { signal: controller.signal });
-        if (!res.ok) { setServerStatus('no-room'); return; }
+        if (!res.ok) { 
+          setServerStatus('no-room');
+          setRooms([]);
+          return; 
+        }
         const games = await res.json();
         if (!Array.isArray(games) || games.length === 0) {
           setServerStatus('no-room');
+          setRooms([]);
           return;
         }
-        const waiting = games.some((g: any) => !g?.started && g?.status !== 'finished');
-        const inProgress = games.some((g: any) => g?.started || g?.status === 'in-game');
+        
+        // Map all games to RoomInfo (including finished for spectating)
+        const allRooms: RoomInfo[] = games
+          .map((g: any) => ({
+            gameId: g.gameId,
+            status: g.status,
+            started: g.started ?? false,
+            gameMode: g.gameMode ?? 'ffa',
+            playerCount: g.playerCount ?? g.players?.length ?? 0,
+            spectatorCount: g.spectatorCount ?? 0,
+            hostId: g.hostId ?? '',
+            createdAt: g.createdAt ?? Date.now(),
+            players: g.players ?? [],
+          }));
+        
+        setRooms(allRooms);
+        
+        const activeRooms = allRooms.filter(g => g.status !== 'finished');
+        const waiting = activeRooms.some(g => !g.started);
+        const inProgress = activeRooms.some(g => g.started);
+        
         if (waiting) setServerStatus('waiting');
         else if (inProgress) setServerStatus('in-progress');
         else setServerStatus('no-room');
       } catch (err) {
         if ((err as Error).name === 'AbortError') return;
         setServerStatus('no-room');
+        setRooms([]);
       }
       /* Schedule next poll only after current one finishes */
       if (!controller.signal.aborted) {
-        timerId = setTimeout(checkStatus, 2000);
+        timerId = setTimeout(checkStatus, 800);
       }
     };
     checkStatus();
@@ -196,13 +234,18 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
     };
   }, []);
 
+  const waitingRooms = rooms.filter(r => !r.started && r.status !== 'finished');
+  const inProgressRooms = rooms.filter(r => r.started && r.status !== 'finished');
+  const finishedRooms = rooms.filter(r => r.status === 'finished');
+
   return (
     <div
       style={{
         display: 'flex', flexDirection: 'column', alignItems: 'center',
-        justifyContent: 'center', minHeight: '100vh', background: THEME.bgGradient,
-        fontFamily: "'Segoe UI', sans-serif", gap: 24, position: 'relative',
-        padding: 24,
+        justifyContent: 'flex-start', minHeight: '100vh', background: THEME.bgGradient,
+        fontFamily: "'Segoe UI', sans-serif", gap: 16, position: 'relative',
+        padding: '48px 24px',
+        overflowY: 'auto',
       }}
     >
       {/* Back button */}
@@ -232,53 +275,222 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
       {/* Loading */}
       {serverStatus === 'loading' && (
         <div style={{ color: THEME.textSecondary, fontSize: 13, marginBottom: 16 }}>
-          Checking server status...
+          Loading rooms...
         </div>
       )}
 
-      {/* Status indicator + buttons */}
+      {/* Main content */}
       {serverStatus !== 'loading' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
-          <div style={{
-            fontSize: 11,
-            color: serverStatus === 'in-progress' ? '#ff8866'
-                 : serverStatus === 'waiting' ? '#ffcc66' : '#66cc88',
-            background: 'rgba(0,0,0,0.3)',
-            padding: '6px 16px',
-            borderRadius: 6,
-            marginBottom: 8,
-            border: `1px solid ${
-              serverStatus === 'in-progress' ? 'rgba(255,100,80,0.3)'
-                : serverStatus === 'waiting' ? 'rgba(255,200,80,0.3)' : 'rgba(80,200,120,0.3)'
-            }`,
-          }}>
-            {serverStatus === 'no-room' && '🟢 No active game — create a room'}
-            {serverStatus === 'waiting' && '🟡 A room is waiting for players — join now'}
-            {serverStatus === 'in-progress' && '🔴 A game is in progress — spectate only'}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center', width: '100%', maxWidth: 600 }}>
+          
+          {/* Create Room Button - goes directly to class select, mode is chosen in lobby */}
+          <div style={{ display: 'flex', gap: 12, marginBottom: 8 }}>
+            <JoinButton
+              label="🏰 Create New Room"
+              disabled={false}
+              onClick={() => onSelectJoinType('create', undefined, 'ffa')}
+            />
           </div>
 
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
-            {/* Create Room — disabled when a room already exists */}
-            <JoinButton
-              label="🏰 Create Room"
-              disabled={serverStatus !== 'no-room'}
-              onClick={() => onSelectJoinType('create')}
-            />
-            {/* Join Room — disabled when no room is waiting */}
-            <JoinButton
-              label="⚔️ Join Room"
-              disabled={serverStatus !== 'waiting'}
-              onClick={() => onSelectJoinType('join')}
-            />
-            {/* Spectator — always available */}
-            <JoinButton
-              label="👁 Spectate"
-              disabled={false}
-              onClick={() => onSelectJoinType('spectate')}
-            />
-          </div>
+          {/* Waiting Rooms Section */}
+          {waitingRooms.length > 0 && (
+            <div style={{
+              width: '100%',
+              background: THEME.panelBg,
+              border: `1px solid ${THEME.panelBorder}`,
+              borderRadius: 12,
+              padding: 16,
+            }}>
+              <div style={{
+                fontSize: 12, color: THEME.gold, fontWeight: 700, 
+                marginBottom: 12, letterSpacing: 1,
+                display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                🟡 Waiting for Players ({waitingRooms.length})
+              </div>
+              {waitingRooms.map(room => (
+                <RoomCard
+                  key={room.gameId}
+                  room={room}
+                  onJoin={() => onSelectJoinType('join', room.gameId)}
+                  onSpectate={() => onSelectJoinType('spectate', room.gameId)}
+                  showJoin
+                />
+              ))}
+            </div>
+          )}
+
+          {/* In Progress Rooms Section */}
+          {inProgressRooms.length > 0 && (
+            <div style={{
+              width: '100%',
+              background: THEME.panelBg,
+              border: `1px solid ${THEME.panelBorder}`,
+              borderRadius: 12,
+              padding: 16,
+            }}>
+              <div style={{
+                fontSize: 12, color: '#ff8866', fontWeight: 700, 
+                marginBottom: 12, letterSpacing: 1,
+                display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                🔴 Games in Progress ({inProgressRooms.length})
+              </div>
+              {inProgressRooms.map(room => (
+                <RoomCard
+                  key={room.gameId}
+                  room={room}
+                  onJoin={() => {}}
+                  onSpectate={() => onSelectJoinType('spectate', room.gameId)}
+                  showJoin={false}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Finished Games Section — spectate only */}
+          {finishedRooms.length > 0 && (
+            <div style={{
+              width: '100%',
+              background: THEME.panelBg,
+              border: `1px solid ${THEME.panelBorder}`,
+              borderRadius: 12,
+              padding: 16,
+              opacity: 0.8,
+            }}>
+              <div style={{
+                fontSize: 12, color: '#888', fontWeight: 700, 
+                marginBottom: 12, letterSpacing: 1,
+                display: 'flex', alignItems: 'center', gap: 8,
+              }}>
+                ⚪ Finished ({finishedRooms.length})
+              </div>
+              {finishedRooms.map(room => (
+                <RoomCard
+                  key={room.gameId}
+                  room={room}
+                  onJoin={() => {}}
+                  onSpectate={() => onSelectJoinType('spectate', room.gameId)}
+                  showJoin={false}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* No rooms */}
+          {rooms.length === 0 && (
+            <div style={{
+              padding: '24px 32px',
+              background: 'rgba(80,200,120,0.1)',
+              border: '1px solid rgba(80,200,120,0.3)',
+              borderRadius: 12,
+              textAlign: 'center',
+            }}>
+              <div style={{ fontSize: 14, color: '#66cc88', fontWeight: 600, marginBottom: 8 }}>
+                🟢 No Active Games
+              </div>
+              <div style={{ fontSize: 12, color: THEME.textSecondary }}>
+                Create a room to start playing!
+              </div>
+            </div>
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Room card component for the room browser */
+function RoomCard({ room, onJoin, onSpectate, showJoin }: {
+  room: RoomInfo;
+  onJoin: () => void;
+  onSpectate: () => void;
+  showJoin: boolean;
+}) {
+  const modeLabel = room.gameMode === 'teams' ? '⚔️ Teams' : '🗡️ FFA';
+  const modeColor = room.gameMode === 'teams' ? '#5a7ac4' : THEME.gold;
+  
+  return (
+    <div style={{
+      display: 'flex',
+      alignItems: 'center',
+      padding: '12px 16px',
+      background: 'rgba(255,255,255,0.03)',
+      border: `1px solid ${THEME.panelBorder}`,
+      borderRadius: 10,
+      marginBottom: 8,
+      gap: 12,
+    }}>
+      {/* Mode badge */}
+      <div style={{
+        padding: '4px 10px',
+        background: modeColor + '22',
+        border: `1px solid ${modeColor}44`,
+        borderRadius: 6,
+        fontSize: 11,
+        color: modeColor,
+        fontWeight: 600,
+        whiteSpace: 'nowrap',
+      }}>
+        {modeLabel}
+      </div>
+      
+      {/* Room info */}
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 13, color: THEME.textPrimary, fontWeight: 600 }}>
+          Room {room.gameId}
+        </div>
+        <div style={{ fontSize: 11, color: THEME.textSecondary }}>
+          {room.playerCount} player{room.playerCount !== 1 ? 's' : ''}
+          {room.spectatorCount > 0 && ` • ${room.spectatorCount} spectator${room.spectatorCount !== 1 ? 's' : ''}`}
+        </div>
+        {/* Show player names if in teams mode */}
+        {room.gameMode === 'teams' && room.players && room.players.length > 0 && (
+          <div style={{ fontSize: 10, marginTop: 4, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {room.players.map((p, i) => (
+              <span key={i} style={{
+                color: p.teamId === 'red' ? '#cc4444' : p.teamId === 'blue' ? '#6688ff' : THEME.textSecondary,
+                background: p.teamId === 'red' ? 'rgba(200,50,50,0.15)' : p.teamId === 'blue' ? 'rgba(100,100,255,0.15)' : 'transparent',
+                padding: '1px 6px',
+                borderRadius: 4,
+              }}>
+                {p.name}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      
+      {/* Actions */}
+      <div style={{ display: 'flex', gap: 8 }}>
+        {showJoin && (
+          <button
+            onClick={onJoin}
+            style={{
+              padding: '6px 16px',
+              background: `linear-gradient(135deg, ${THEME.gold}, ${THEME.goldLight})`,
+              border: 'none', borderRadius: 6,
+              color: THEME.bg,
+              fontSize: 12, fontWeight: 700, cursor: 'pointer',
+            }}
+          >
+            Join
+          </button>
+        )}
+        <button
+          onClick={onSpectate}
+          style={{
+            padding: '6px 12px',
+            background: 'rgba(100,100,100,0.3)',
+            border: `1px solid ${THEME.panelBorder}`,
+            borderRadius: 6,
+            color: THEME.textSecondary,
+            fontSize: 12, fontWeight: 600, cursor: 'pointer',
+          }}
+        >
+          👁
+        </button>
+      </div>
     </div>
   );
 }

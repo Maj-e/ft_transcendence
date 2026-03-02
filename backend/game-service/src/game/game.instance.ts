@@ -1,4 +1,4 @@
-import { TurnManager, CharacterFactory, map } from "@game/logic";
+import { TurnManager, CharacterFactory, map, getAllSpells } from "@game/logic";
 
 const TEAMS = ['red', 'blue'];
 
@@ -11,7 +11,8 @@ export class GameInstance {
     status: 'waiting' | 'in-game' | 'finished' = 'waiting';
     createdAt = Date.now();
     lastActivityAt = Date.now();
-    spectators: { id: string; name: string }[] = [];
+    gameOverAt: number | null = null;
+    spectators: { id: string; name: string; classType?: string }[] = [];
     gameMode: 'ffa' | 'teams' = 'ffa';
 
     constructor(id: string, mapSize: number, gameMode: 'ffa' | 'teams' = 'ffa') {
@@ -60,6 +61,7 @@ export class GameInstance {
             return { success: false, message: "Player not in this game" };
         }
 
+        /* Only revive if the player abandoned (leftGame) — not if killed in combat */
         if (player.leftGame) {
             player.leftGame = false;
             player.isDead = false;
@@ -131,6 +133,10 @@ export class GameInstance {
             playerCount: this.players.length,
             spectators: this.spectators,
             spectatorCount: this.spectators.length,
+            spellCatalog: getAllSpells(),
+            gameOver: this.turnManager.gameOver || this.status === 'finished',
+            gameOverAt: this.gameOverAt,
+            winningTeam: (this.turnManager as any).winningTeam ?? null,
             ...this.turnManager.getGameState()
         };
     }
@@ -160,9 +166,26 @@ export class GameInstance {
     private _checkGameOver() {
         const alive = this.turnManager.players.filter(p => !p.isDead);
 
+        // Team mode: check if only one team remains
+        if (this.gameMode === 'teams') {
+            const aliveTeams = new Set(alive.filter(p => p.teamId).map(p => p.teamId));
+            if (aliveTeams.size <= 1 && this.turnManager.players.length > 1) {
+                this.status = 'finished';
+                this.turnManager.gameOver = true;
+                this.gameOverAt = Date.now();
+                // Store winning team for clients
+                (this.turnManager as any).winningTeam = aliveTeams.size === 1 
+                    ? Array.from(aliveTeams)[0] 
+                    : null;
+            }
+            return;
+        }
+
+        // FFA mode: check if only one player remains
         if (alive.length <= 1 && this.turnManager.players.length > 1) {
             this.status = 'finished';
             this.turnManager.gameOver = true;
+            this.gameOverAt = Date.now();
         }
     }
 
@@ -170,7 +193,7 @@ export class GameInstance {
         return this.turnManager.activePlayer?.id;
     }
 
-    addSpectator(userId: string, name: string) {
+    addSpectator(userId: string, name: string, classType?: string) {
         const existing = this.spectators.find(s => s.id === userId);
         if (existing) return { success: true, spectatorId: userId, state: this.state() };
 
@@ -178,7 +201,7 @@ export class GameInstance {
             return { success: false, message: "Already a player" };
         }
 
-        this.spectators.push({ id: userId, name });
+        this.spectators.push({ id: userId, name, classType: classType || 'fighter' });
 
         return { success: true, spectatorId: userId, state: this.state() };
     }
@@ -193,10 +216,17 @@ export class GameInstance {
             gameId: this.id,
             status: this.status,
             started: this.started,
+            gameMode: this.gameMode,
             playerCount: this.players.length,
             spectatorCount: this.spectators?.length || 0,
             hostId: this.hostId,
-            createdAt: this.createdAt
+            createdAt: this.createdAt,
+            players: this.players.map(p => ({
+                id: p.id,
+                name: p.name,
+                classType: p.className || p.classType || 'fighter',
+                teamId: p.teamId || null,
+            })),
         };
     }
     private assignTeam() {
@@ -213,5 +243,65 @@ export class GameInstance {
 
         // Assign to the team with fewer players
         return counts.red <= counts.blue ? 'red' : 'blue';
+    }
+
+    updatePlayerClass(userId: string, classType: string) {
+        if (this.started) {
+            return { success: false, message: "Cannot change class after game started" };
+        }
+
+        const player = this.getPlayer(userId);
+        if (!player) {
+            return { success: false, message: "Player not found" };
+        }
+
+        // Update the player's class type
+        const newChar = CharacterFactory.create(classType, player.name);
+        newChar.id = userId;
+        newChar.position = player.position;
+        if (this.gameMode === 'teams') {
+            newChar.teamId = player.teamId;
+        }
+
+        // Replace in players array
+        const idx = this.players.findIndex(p => p.id === userId);
+        if (idx >= 0) {
+            this.players[idx] = newChar;
+        }
+
+        // Replace in turnManager
+        const tmIdx = this.turnManager.players.findIndex(p => p.id === userId);
+        if (tmIdx >= 0) {
+            this.turnManager.players[tmIdx] = newChar;
+        }
+
+        return { success: true, state: this.state() };
+    }
+
+    setGameMode(mode: 'ffa' | 'teams') {
+        if (this.started) {
+            return { success: false, message: "Cannot change mode after game started" };
+        }
+
+        const previousMode = this.gameMode;
+        this.gameMode = mode;
+        this.turnManager.gameMode = mode;
+
+        // If switching to teams mode, assign teams to existing players
+        if (mode === 'teams' && previousMode !== 'teams') {
+            for (const player of this.players) {
+                if (!player.teamId) {
+                    player.teamId = this.assignTeam();
+                }
+            }
+        }
+        // If switching from teams to ffa, remove team assignments
+        else if (mode === 'ffa' && previousMode === 'teams') {
+            for (const player of this.players) {
+                player.teamId = null;
+            }
+        }
+
+        return { success: true, state: this.state() };
     }
 }

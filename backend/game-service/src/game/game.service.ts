@@ -9,6 +9,7 @@ const TEAMS = ['red', 'blue'];
 @Injectable()
 export class GameService {
   private games = new Map<string, GameInstance>();
+  private cleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
   // private turnManager: TurnManager;
   // private nextPlayerId = 1;
   // private gameId: string;
@@ -78,18 +79,21 @@ export class GameService {
     const game = this.getGame(gameId);
     const actionResult = game.performAction(playerId, action);
 
-    if (game.status === 'finished')
+    /* Schedule cleanup 30s after game ends so spectators/clients can see game over */
+    if (game.status === 'finished' && !this.cleanupTimers.has(gameId)) {
+      this.scheduleCleanup(gameId, 30_000);
+    }
+    if (game.players.length === 0) {
       this.games.delete(gameId);
-    if (game.players.length === 0)
-      this.games.delete(gameId);
+      this.cancelCleanup(gameId);
+    }
 
     return actionResult;
   }
 
   listGames() {
     return [...this.games.values()]
-      .map(game => game.summary())
-      .filter(g => g.status !== 'finished');
+      .map(game => game.summary());
   }
 
   createGameFromLobby(players) {
@@ -111,7 +115,15 @@ export class GameService {
 
   leaveGame(gameId: string, playerId: string) {
     const game = this.getGame(gameId);
-    return game.leave(playerId);
+    const result = game.leave(playerId);
+    // Clean up empty games immediately; finished games after a delay
+    if (game.players.length === 0) {
+      this.games.delete(gameId);
+      this.cancelCleanup(gameId);
+    } else if (game.status === 'finished' && !this.cleanupTimers.has(gameId)) {
+      this.scheduleCleanup(gameId, 30_000);
+    }
+    return { ...result, state: game.state() };
   }
 
   reconnect(gameId: string, userId: string) {
@@ -119,13 +131,40 @@ export class GameService {
     return game.reconnect(userId);
   }
 
-  spectate(gameId: string, userId: string, name: string) {
+  spectate(gameId: string, userId: string, name: string, classType?: string) {
     const game = this.getGame(gameId);
-    return game.addSpectator(userId, name);
+    return game.addSpectator(userId, name, classType);
   }
 
   leaveSpectator(gameId: string, userId: string) {
     const game = this.getGame(gameId);
     return game.removeSpectator(userId);
+  }
+
+  updatePlayerClass(gameId: string, userId: string, classType: string) {
+    const game = this.getGame(gameId);
+    return game.updatePlayerClass(userId, classType);
+  }
+
+  setGameMode(gameId: string, gameMode: 'ffa' | 'teams') {
+    const game = this.getGame(gameId);
+    return game.setGameMode(gameMode);
+  }
+
+  /* ── Deferred cleanup helpers ── */
+  private scheduleCleanup(gameId: string, delayMs: number) {
+    const timer = setTimeout(() => {
+      this.games.delete(gameId);
+      this.cleanupTimers.delete(gameId);
+    }, delayMs);
+    this.cleanupTimers.set(gameId, timer);
+  }
+
+  private cancelCleanup(gameId: string) {
+    const timer = this.cleanupTimers.get(gameId);
+    if (timer) {
+      clearTimeout(timer);
+      this.cleanupTimers.delete(gameId);
+    }
   }
 }

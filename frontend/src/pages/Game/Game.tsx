@@ -87,13 +87,13 @@ export default function Game() {
 
   /* ── Game Chat hook — active during lobby + playing phases in online mode ── */
   const chatActive = gameMode === 'online' && (phase === 'lobby' || phase === 'playing' || phase === 'initiative');
-  const chat = useGameChat(chatActive, playerName);
+  const chat = useGameChat(chatActive, playerName, mpState.gameId);
 
   /* ── Derived: is this client a spectator? ── */
   const isSpectator = mpState.spectatorId != null && mpState.playerId == null;
 
   /* ── UI interaction state ── */
-  const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [actionTarget, setActionTarget]         = useState<GamePlayer | null>(null);
   const [aiTurnActive, setAiTurnActive]         = useState(false);
   const [animBusy, setAnimBusy]                 = useState(false);
@@ -102,19 +102,19 @@ export default function Game() {
   const [areaSpellPending, setAreaSpellPending] = useState<string | null>(null);
 
   /* ── Per-player animation map ── */
-  const [playerAnims, setPlayerAnims] = useState<Record<number, PlayerAnim>>({});
+  const [playerAnims, setPlayerAnims] = useState<Record<string, PlayerAnim>>({});
 
   /* ── Recently-dead players: kept visible for death animation ── */
-  const [dyingIds, setDyingIds] = useState<Set<number>>(new Set());
-  const prevAliveRef = useRef<Set<number>>(new Set());
+  const [dyingIds, setDyingIds] = useState<Set<string>>(new Set());
+  const prevAliveRef = useRef<Set<string>>(new Set());
   /** Tracks players who already had leftGame=true so we only animate the transition once */
-  const prevLeftGameRef = useRef<Set<number>>(new Set());
+  const prevLeftGameRef = useRef<Set<string>>(new Set());
 
   /* ── Refs ── */
   const orbitControlsRef     = useRef<any>(null);
   const pointerDown          = useRef<{ time: number; x: number; y: number } | null>(null);
-  const animatingPlayersRef  = useRef<Set<number>>(new Set());
-  const prevPositionsRef     = useRef<Record<number, Position>>({});
+  const animatingPlayersRef  = useRef<Set<string>>(new Set());
+  const prevPositionsRef     = useRef<Record<string, Position>>({});
   const prevTurnNumberRef    = useRef<number>(0);
   const areaSpellCastRef     = useRef<((pos: Position) => void) | null>(null);
 
@@ -208,7 +208,7 @@ export default function Game() {
    * ────────────────────────────────────────── */
 
   const initAnims = useCallback((players: GamePlayer[]) => {
-    const map: Record<number, PlayerAnim> = {};
+    const map: Record<string, PlayerAnim> = {};
     for (const p of players) {
       const w = gridToWorld(p.position);
       /* If player is already dead (spectator joining mid-game), start in death pose */
@@ -227,7 +227,7 @@ export default function Game() {
   useEffect(() => {
     if (!gameState) return;
     const currentAlive = new Set(gameState.players.filter((p) => p.alive).map((p) => p.id));
-    const newlyDead: number[] = [];
+    const newlyDead: string[] = [];
     for (const id of prevAliveRef.current) {
       if (!currentAlive.has(id)) {
         newlyDead.push(id);
@@ -237,7 +237,7 @@ export default function Game() {
 
     /* Detect players who just left the game (leftGame went false → true) */
     const currentLeftGame = new Set(gameState.players.filter((p) => (p as any).leftGame).map((p) => p.id));
-    const newlyLeft: number[] = [];
+    const newlyLeft: string[] = [];
     for (const id of currentLeftGame) {
       if (!prevLeftGameRef.current.has(id)) {
         newlyLeft.push(id);
@@ -588,26 +588,46 @@ export default function Game() {
   }, []);
 
   /** Start a new game (called from ClassSelect). */
-  const startGame = useCallback((classType: CharacterClass) => {
+  const startGame = useCallback(async (classType: CharacterClass) => {
     setSelectedClass(classType);
     if (gameMode === 'online') {
-      setPhase('lobby');
       if (onlineJoinType === 'create') {
         /* Room was already created in joinType phase with a placeholder class.
           Now update to the real class the player picked. */
-        mpActions.updatePlayerClass(classType);
+        await mpActions.updatePlayerClass(classType);
+        setPhase('lobby');
       } else if (onlineJoinType === 'join') {
-        void (async () => {
-          const gameId = await resolveGameId(false);
-          if (!gameId) return;
-          await mpActions.joinGame(gameId, playerName, classType);
-        })();
+        /* Use stored gameId from room browser selection, or fall back to resolving */
+        const pendingId = (window as any).__pendingGameId as string | undefined;
+        delete (window as any).__pendingGameId;
+        const gameId = pendingId ?? await resolveGameId(false);
+        if (!gameId) {
+          setPhase('joinType');
+          return;
+        }
+        /* Join BEFORE transitioning to lobby so serverState has gameMode */
+        const success = await mpActions.joinGame(gameId, playerName, classType);
+        if (success) {
+          setPhase('lobby');
+        } else {
+          setPhase('joinType');
+        }
       } else if (onlineJoinType === 'spectate') {
-        void (async () => {
-          const gameId = await resolveGameId(true);
-          if (!gameId) return;
-          await mpActions.joinSpectator(gameId, playerName, classType);
-        })();
+        /* Use stored gameId from room browser selection, or fall back to resolving */
+        const pendingId = (window as any).__pendingGameId as string | undefined;
+        delete (window as any).__pendingGameId;
+        const gameId = pendingId ?? await resolveGameId(true);
+        if (!gameId) {
+          setPhase('joinType');
+          return;
+        }
+        /* Spectate BEFORE transitioning to lobby */
+        const success = await mpActions.joinSpectator(gameId, playerName, classType);
+        if (success) {
+          setPhase('lobby');
+        } else {
+          setPhase('joinType');
+        }
       }
       return;
     }
@@ -1187,14 +1207,20 @@ export default function Game() {
     return (
       <JoinTypeScreen
         playerName={playerName}
-        onSelectJoinType={(type) => {
+        onSelectJoinType={(type, gameId, gameMode) => {
           setOnlineJoinType(type);
           if (type === 'create') {
-            /* Reserve the room immediately so nobody else can create one
-               while we're picking a character. Use 'fighter' as placeholder;
-               the real class is applied via updatePlayerClass after ClassSelect. */
+            /* Create room immediately with selected game mode.
+               Use 'fighter' as placeholder class; real class is applied after ClassSelect. */
             fetch(buildUrl('/api/game_chat/messages'), { method: 'DELETE' }).catch(() => {});
-            mpActions.createGame(playerName, 'fighter', 'ffa');
+            mpActions.createGame(playerName, 'fighter', gameMode ?? 'ffa');
+          } else if (type === 'join' && gameId) {
+            /* Join the specific room now, then go to class select */
+            /* Store the gameId for later use after class selection */
+            (window as any).__pendingGameId = gameId;
+          } else if (type === 'spectate' && gameId) {
+            /* Store the gameId for spectating after class select */
+            (window as any).__pendingGameId = gameId;
           }
           setPhase('classSelect');
         }}

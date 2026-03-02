@@ -16,7 +16,7 @@ import { CLASS_DEFS, WEAPONS } from './gameData';
 
 interface ClassSelectProps {
   playerName: string;
-  onSelect: (classType: CharacterClass) => void;
+  onSelect: (classType: CharacterClass) => void | Promise<void>;
   onBack?: () => void;
 }
 
@@ -216,6 +216,16 @@ const ALL_CLASSES: CharacterClass[] = ['fighter', 'ranger', 'mage', 'rogue', 'ba
 
 export default function ClassSelect({ playerName, onSelect, onBack }: ClassSelectProps) {
   const [selected, setSelected] = useState<CharacterClass>('fighter');
+  const [loading, setLoading] = useState(false);
+
+  const handleSelect = async () => {
+    setLoading(true);
+    try {
+      await onSelect(selected);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div style={containerStyle}>
@@ -262,25 +272,27 @@ export default function ClassSelect({ playerName, onSelect, onBack }: ClassSelec
       </div>
 
       <button
-        onClick={() => onSelect(selected)}
+        onClick={handleSelect}
+        disabled={loading}
         style={{
           marginTop: 28,
           padding: '12px 48px',
-          background: `linear-gradient(135deg, ${THEME.gold}, ${THEME.goldLight})`,
+          background: loading ? '#666' : `linear-gradient(135deg, ${THEME.gold}, ${THEME.goldLight})`,
           border: 'none',
           borderRadius: 8,
           color: THEME.bg,
           fontSize: 16,
           fontWeight: 700,
-          cursor: 'pointer',
+          cursor: loading ? 'wait' : 'pointer',
           letterSpacing: 1,
-          boxShadow: `0 4px 16px rgba(196,163,90,0.4)`,
+          boxShadow: loading ? 'none' : `0 4px 16px rgba(196,163,90,0.4)`,
           transition: 'transform 0.15s ease',
+          opacity: loading ? 0.7 : 1,
         }}
-        onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.04)')}
+        onMouseEnter={(e) => { if (!loading) e.currentTarget.style.transform = 'scale(1.04)'; }}
         onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
       >
-        Enter Battle
+        {loading ? 'Joining...' : 'Enter Battle'}
       </button>
     </div>
   );

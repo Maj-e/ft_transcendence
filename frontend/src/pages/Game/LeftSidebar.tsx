@@ -31,7 +31,7 @@ export interface LeftSidebarProps {
   animBusy: boolean;
   /** All alive + dead players for TurnOrder display */
   players: GamePlayer[];
-  currentPlayerId: number | null;
+  currentPlayerId: string | null;
   /** Callbacks */
   onChangeWeapon: (weaponId: string) => void;
   /** Self-cast spells */

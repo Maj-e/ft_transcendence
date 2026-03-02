@@ -29,3 +29,7 @@ export function getSpell(spellId) {
     }
     return spells[spellId];
 }
+
+export function getAllSpells() {
+    return spells;
+}

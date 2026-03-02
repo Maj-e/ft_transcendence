@@ -39,7 +39,7 @@ export interface Talent {
   id: string;
   name: string;
   class: CharacterClass;
-  type: 'passive';
+  type: 'passive' | 'active';
   effects: Record<string, number>;
 }
 
@@ -83,7 +83,7 @@ export interface Spell {
  * No class instances, easy to serialize and pass as React state.
  **/
 export interface GamePlayer {
-  id: number;
+  id: string;
   name: string;
   position: Position;
   classType: CharacterClass;

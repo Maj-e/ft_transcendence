@@ -15,7 +15,7 @@ class   TurnManager {
         this.gameOver = false;
         this.actionLog = []; // Accumulated action log for all clients
         this._logIdCounter = 0;
-        this.gameMode = null;
+        this.gameMode = gameMode || null;
     }
 
     /** Push an entry to the shared action log (visible to all clients). */

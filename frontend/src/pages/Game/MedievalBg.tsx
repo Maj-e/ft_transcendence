@@ -350,7 +350,7 @@ function Banner({ position, color = C.fabric }: { position: [number, number, num
 /** Map game classType → KayKit model URL */
 const CLASS_MODEL_MAP: Record<string, string> = {
   fighter:   new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Knight.glb',       import.meta.url).href,
-  barbarian: new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian.glb',    import.meta.url).href,
+  barbarian: new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian_Large.glb',    import.meta.url).href,
   mage:      new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Mage.glb',         import.meta.url).href,
   ranger:    new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb',       import.meta.url).href,
   rogue:     new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb', import.meta.url).href,

@@ -33,8 +33,8 @@ export interface GameSceneProps {
   /** Only render player meshes when initiative overlay is dismissed. */
   showPlayers: boolean;
   visiblePlayers: GamePlayer[];
-  playerAnims: Record<number, PlayerAnim>;
-  dyingIds: Set<number>;
+  playerAnims: Record<string, PlayerAnim>;
+  dyingIds: Set<string>;
   humanPlayer: GamePlayer | null;
   currentPlayer: GamePlayer | null;
   onPlayerMeshClick: (player: GamePlayer) => void;

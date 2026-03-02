@@ -6,6 +6,7 @@
  *   active=false → stop polling, clear local messages, reset cursor
  *
  * The hook is used by Game.tsx and shared across Lobby + Playing phases.
+ * Now supports per-room chat via the `roomId` parameter.
  */
 
 import { useState, useRef, useCallback, useEffect } from 'react';
@@ -20,10 +21,13 @@ export interface GameChatMessage {
 
 const POLL_MS = 1000;
 
-export function useGameChat(active: boolean, playerName: string) {
+export function useGameChat(active: boolean, playerName: string, roomId?: string | null) {
   const [messages, setMessages] = useState<GameChatMessage[]>([]);
   const lastIdRef = useRef(0);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const roomParam = roomId ? `&room=${encodeURIComponent(roomId)}` : '';
+  const roomQuery = roomId ? `?room=${encodeURIComponent(roomId)}` : '';
 
   /* ── Polling ── */
   const startPolling = useCallback(() => {
@@ -32,7 +36,7 @@ export function useGameChat(active: boolean, playerName: string) {
     /* Immediate first fetch (all messages) */
     (async () => {
       try {
-        const res = await fetch(buildUrl('/api/game_chat/messages'));
+        const res = await fetch(buildUrl(`/api/game_chat/messages${roomQuery}`));
         if (!res.ok) return;
         const data = await res.json();
         const msgs: GameChatMessage[] = data.messages ?? [];
@@ -45,7 +49,7 @@ export function useGameChat(active: boolean, playerName: string) {
 
     pollRef.current = setInterval(async () => {
       try {
-        const res = await fetch(buildUrl(`/api/game_chat/messages?since=${lastIdRef.current}`));
+        const res = await fetch(buildUrl(`/api/game_chat/messages?since=${lastIdRef.current}${roomParam}`));
         if (!res.ok) return;
         const data = await res.json();
         const newMsgs: GameChatMessage[] = data.messages ?? [];
@@ -55,7 +59,7 @@ export function useGameChat(active: boolean, playerName: string) {
         }
       } catch { /* ignore */ }
     }, POLL_MS);
-  }, []);
+  }, [roomQuery, roomParam]);
 
   const stopPolling = useCallback(() => {
     if (pollRef.current) {
@@ -71,10 +75,10 @@ export function useGameChat(active: boolean, playerName: string) {
       fetch(buildUrl('/api/game_chat/messages'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sender: playerName, text: text.trim() }),
+        body: JSON.stringify({ sender: playerName, text: text.trim(), room: roomId || undefined }),
       }).catch(() => {});
     },
-    [playerName],
+    [playerName, roomId],
   );
 
   /* ── Toggle on active flag ── */

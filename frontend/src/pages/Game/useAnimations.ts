@@ -29,15 +29,15 @@ export interface PlayerAnim {
  * ────────────────────────────────────────────── */
 
 export function useAnimations(
-  setPlayerAnims: React.Dispatch<React.SetStateAction<Record<number, PlayerAnim>>>,
-  animatingPlayersRef: MutableRefObject<Set<number>>,
+  setPlayerAnims: React.Dispatch<React.SetStateAction<Record<string, PlayerAnim>>>,
+  animatingPlayersRef: MutableRefObject<Set<string>>,
 ) {
   /**
    * Animate a single-cell walk step from `from` to `to`.
    * Resolves when the cell-to-cell lerp finishes.
    */
   const animateWalk = useCallback(
-    (playerId: number, from: Position, to: Position): Promise<void> => {
+    (playerId: string, from: Position, to: Position): Promise<void> => {
       return new Promise((resolve) => {
         const startWorld = gridToWorld(from);
         const endWorld   = gridToWorld(to);
@@ -82,8 +82,8 @@ export function useAnimations(
    */
   const animateAttack = useCallback(
     (
-      attackerId: number,
-      targetId: number,
+      attackerId: string,
+      targetId: string,
       attackerPos: Position,
       targetPos: Position,
       isRanged: boolean,
@@ -122,7 +122,7 @@ export function useAnimations(
    * Fire-and-forget — marks the player in `animatingPlayersRef` while active.
    */
   const animateRemoteMove = useCallback(
-    async (playerId: number, from: Position, to: Position) => {
+    async (playerId: string, from: Position, to: Position) => {
       animatingPlayersRef.current.add(playerId);
       const path = orthogonalPath(from, to);
       for (let i = 1; i < path.length; i++) {

@@ -57,7 +57,7 @@ export default function Collapsible({ title, defaultOpen = true, children }: Col
 
       {/* Collapsible content */}
       <div style={{
-        maxHeight: open ? 250 : 0,
+        maxHeight: open ? 400 : 0,
         opacity: open ? 1 : 0,
         overflowY: open ? 'auto' : 'hidden',
         overflowX: 'hidden',
