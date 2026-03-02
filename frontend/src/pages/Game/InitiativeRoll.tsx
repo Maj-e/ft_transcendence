@@ -14,7 +14,7 @@ import { CLASS_DEFS } from './gameData';
 /* ── Types ── */
 
 export interface InitiativeRollData {
-  id: number;
+  id: string;
   name: string;
   classType: CharacterClass;
   roll: number;       // d20 result

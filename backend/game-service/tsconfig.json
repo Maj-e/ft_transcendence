@@ -21,6 +21,10 @@
     "noImplicitAny": false,
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "paths": {
+      "@game/logic": ["../game-logic/srcs/index"],
+      "@game/logic/*": ["../game-logic/*"]
+    }
   }
 }

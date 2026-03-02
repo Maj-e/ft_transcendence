@@ -66,6 +66,55 @@ import RightSidebar from './RightSidebar';
 import GameScene from './GameScene';
 import GameOverlays from './GameOverlays';
 
+/* ──────────────────────────────────────────────
+ * Server ↔ Frontend spell catalog normalisation
+ * ────────────────────────────────────────────── */
+
+/** Infer a frontend-style spell type from the backend `effects` object. */
+function inferSpellType(spell: any): 'damage' | 'heal' | 'buff' | 'debuff' | 'utility' {
+  const fx = spell.effects ?? {};
+  if (fx.teleport) return 'utility';
+  if (fx.damage || fx.aoeDamage || fx.chainDamage) return 'damage';
+  if (fx.heal != null) return 'heal';
+  if (fx.buff) return 'buff';
+  if (fx.debuff) return 'debuff';
+  // Fallback by target
+  if (spell.target === 'enemy') return 'damage';
+  if (spell.target === 'area') return 'damage';
+  if (spell.target === 'ally') return 'heal';
+  if (spell.target === 'self') return 'buff';
+  return 'utility';
+}
+
+/**
+ * Transform the server-side spell catalog so every entry matches the
+ * frontend `Spell` shape used by all memos in Game.tsx.
+ *
+ * Key differences handled:
+ *   • id   — server uses "sp01"; we replace with the catalog key ("magic_missile")
+ *   • type — server always sends "active"; we infer damage/heal/buff/debuff/utility
+ *   • mpCost vs costMP — server uses costMP; we normalise to mpCost
+ *   • damage / healing / aoeRadius extracted from nested effects
+ *   • target 'ally' heals are also available as self-casts
+ */
+function normalizeServerCatalog(raw: Record<string, any>): Record<string, any> {
+  const out: Record<string, any> = {};
+  for (const [key, spell] of Object.entries(raw)) {
+    if (!spell) continue;
+    const fx = spell.effects ?? {};
+    out[key] = {
+      ...spell,
+      id: key, // use catalog key, not "sp01"
+      mpCost: spell.mpCost ?? spell.costMP ?? 0,
+      type: spell.type === 'active' ? inferSpellType(spell) : spell.type,
+      damage: fx.damage?.amount ?? fx.aoeDamage?.amount ?? fx.chainDamage?.amount ?? spell.damage,
+      healing: typeof fx.heal === 'number' ? fx.heal : spell.healing,
+      aoeRadius: fx.aoeDamage?.radius ?? fx.chainDamage?.targets ?? spell.aoeRadius,
+    };
+  }
+  return out;
+}
+
 /* ══════════════════════════════════════════════
  * MAIN COMPONENT
  * ══════════════════════════════════════════════ */
@@ -85,15 +134,23 @@ export default function Game() {
   /* ── Multiplayer hook ── */
   const [mpState, mpActions] = useMultiplayer();
 
+  /* ── Normalised spell catalog (server→frontend shape) ── */
+  const spellCatalog = useMemo<Record<string, any>>(() => {
+    if (gameMode !== 'online') return SPELLS;
+    const raw = mpState.serverState?.spellCatalog;
+    if (!raw || Object.keys(raw).length === 0) return SPELLS;
+    return normalizeServerCatalog(raw);
+  }, [gameMode, mpState.serverState?.spellCatalog]);
+
   /* ── Game Chat hook — active during lobby + playing phases in online mode ── */
   const chatActive = gameMode === 'online' && (phase === 'lobby' || phase === 'playing' || phase === 'initiative');
-  const chat = useGameChat(chatActive, playerName);
+  const chat = useGameChat(chatActive, playerName, mpState.gameId);
 
   /* ── Derived: is this client a spectator? ── */
   const isSpectator = mpState.spectatorId != null && mpState.playerId == null;
 
   /* ── UI interaction state ── */
-  const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
   const [actionTarget, setActionTarget]         = useState<GamePlayer | null>(null);
   const [aiTurnActive, setAiTurnActive]         = useState(false);
   const [animBusy, setAnimBusy]                 = useState(false);
@@ -102,19 +159,19 @@ export default function Game() {
   const [areaSpellPending, setAreaSpellPending] = useState<string | null>(null);
 
   /* ── Per-player animation map ── */
-  const [playerAnims, setPlayerAnims] = useState<Record<number, PlayerAnim>>({});
+  const [playerAnims, setPlayerAnims] = useState<Record<string, PlayerAnim>>({});
 
   /* ── Recently-dead players: kept visible for death animation ── */
-  const [dyingIds, setDyingIds] = useState<Set<number>>(new Set());
-  const prevAliveRef = useRef<Set<number>>(new Set());
+  const [dyingIds, setDyingIds] = useState<Set<string>>(new Set());
+  const prevAliveRef = useRef<Set<string>>(new Set());
   /** Tracks players who already had leftGame=true so we only animate the transition once */
-  const prevLeftGameRef = useRef<Set<number>>(new Set());
+  const prevLeftGameRef = useRef<Set<string>>(new Set());
 
   /* ── Refs ── */
   const orbitControlsRef     = useRef<any>(null);
   const pointerDown          = useRef<{ time: number; x: number; y: number } | null>(null);
-  const animatingPlayersRef  = useRef<Set<number>>(new Set());
-  const prevPositionsRef     = useRef<Record<number, Position>>({});
+  const animatingPlayersRef  = useRef<Set<string>>(new Set());
+  const prevPositionsRef     = useRef<Record<string, Position>>({});
   const prevTurnNumberRef    = useRef<number>(0);
   const areaSpellCastRef     = useRef<((pos: Position) => void) | null>(null);
 
@@ -208,7 +265,7 @@ export default function Game() {
    * ────────────────────────────────────────── */
 
   const initAnims = useCallback((players: GamePlayer[]) => {
-    const map: Record<number, PlayerAnim> = {};
+    const map: Record<string, PlayerAnim> = {};
     for (const p of players) {
       const w = gridToWorld(p.position);
       /* If player is already dead (spectator joining mid-game), start in death pose */
@@ -227,7 +284,7 @@ export default function Game() {
   useEffect(() => {
     if (!gameState) return;
     const currentAlive = new Set(gameState.players.filter((p) => p.alive).map((p) => p.id));
-    const newlyDead: number[] = [];
+    const newlyDead: string[] = [];
     for (const id of prevAliveRef.current) {
       if (!currentAlive.has(id)) {
         newlyDead.push(id);
@@ -237,7 +294,7 @@ export default function Game() {
 
     /* Detect players who just left the game (leftGame went false → true) */
     const currentLeftGame = new Set(gameState.players.filter((p) => (p as any).leftGame).map((p) => p.id));
-    const newlyLeft: number[] = [];
+    const newlyLeft: string[] = [];
     for (const id of currentLeftGame) {
       if (!prevLeftGameRef.current.has(id)) {
         newlyLeft.push(id);
@@ -334,6 +391,9 @@ export default function Game() {
 
     /* Sync server actionLog → mpCombatLog (shared across all clients) */
     const serverLog: any[] = ss.actionLog ?? [];
+    /* Collect remote-attack targets whose HP should be deferred (shown after animation) */
+    const deferredHP = new Map<string, { hp: number; alive: boolean }>();
+
     if (serverLog.length > 0) {
       const lastSeenId = mpLogId.current;
       const newEntries = serverLog.filter((e: any) => e.id > lastSeenId);
@@ -364,6 +424,13 @@ export default function Game() {
             const isRanged = attacker.weapon?.attack_skill === 'ranged' || attacker.weapon?.attack_skill === 'magic';
             const angle = Math.atan2(target.position.x - attacker.position.x, target.position.y - attacker.position.y);
 
+            /* Defer the target's HP update until the hit animation plays (400ms).
+             * This prevents the HP bar from dropping before the attacker swings. */
+            const prevTarget = gameState?.players.find((p) => p.id === tId);
+            if (prevTarget && entry.type === 'attack') {
+              deferredHP.set(tId, { hp: target.currentHP, alive: target.alive });
+            }
+
             /* Sound for remote attack/miss */
             if (entry.type === 'attack') {
               if (isRanged) playSoundRangedHit(); else playSoundMeleeHit();
@@ -377,7 +444,7 @@ export default function Game() {
               [aId]: { ...prev[aId], animState: (isRanged ? 'attack_ranged' : 'attack_melee') as AnimState, facingAngle: angle },
             }));
 
-            /* Target hit / death after 300 ms */
+            /* Target hit / death after 400 ms — also apply real HP at this point */
             const capturedTarget = target;
             setTimeout(() => {
               setPlayerAnims((prev) => ({
@@ -385,7 +452,17 @@ export default function Game() {
                 [tId]: { ...prev[tId], animState: (capturedTarget.alive ? 'hit' : 'death') as AnimState },
               }));
               if (!capturedTarget.alive) playSoundDeath();
-            }, 300);
+              /* Apply the real HP now that the hit animation is playing */
+              setGameState((prev) => {
+                if (!prev) return prev;
+                return {
+                  ...prev,
+                  players: prev.players.map((p) =>
+                    p.id === tId ? { ...p, currentHP: capturedTarget.currentHP, alive: capturedTarget.alive } : p
+                  ),
+                };
+              });
+            }, 400);
 
             /* Reset to idle after 800 ms */
             setTimeout(() => {
@@ -402,6 +479,17 @@ export default function Game() {
 
           /* ── Spell entries from remote players ── */
           if (entry.type === 'spell' && aId != null && aId !== mpState.playerId) {
+            /* Animate caster */
+            setPlayerAnims((prev) => ({
+              ...prev,
+              [aId]: { ...prev[aId], animState: 'attack_ranged' as AnimState },
+            }));
+            setTimeout(() => {
+              setPlayerAnims((prev) => ({
+                ...prev,
+                [aId]: { ...prev[aId], animState: 'idle' as AnimState },
+              }));
+            }, 700);
             const text = (entry.text ?? '').toLowerCase();
             if (text.includes('heal')) playSoundHeal();
             else if (text.includes('buff')) playSoundBuff();
@@ -418,8 +506,20 @@ export default function Game() {
       }
     }
 
+    /* For remote attack targets, use the PREVIOUS HP initially so the HP bar
+     * doesn't drop until the hit animation plays (deferred via setTimeout above). */
+    const finalPlayers = deferredHP.size > 0
+      ? serverPlayers.map((p) => {
+          const prev = gameState?.players.find((gp) => gp.id === p.id);
+          if (deferredHP.has(p.id) && prev) {
+            return { ...p, currentHP: prev.currentHP, alive: prev.alive };
+          }
+          return p;
+        })
+      : serverPlayers;
+
     const gs: GameState = {
-      players: serverPlayers,
+      players: finalPlayers,
       map: ss.map ?? [],
       currentTurnIndex: currentIdx >= 0 ? currentIdx : 0,
       turnNumber: ss.turnNumber ?? 1,
@@ -588,26 +688,46 @@ export default function Game() {
   }, []);
 
   /** Start a new game (called from ClassSelect). */
-  const startGame = useCallback((classType: CharacterClass) => {
+  const startGame = useCallback(async (classType: CharacterClass) => {
     setSelectedClass(classType);
     if (gameMode === 'online') {
-      setPhase('lobby');
       if (onlineJoinType === 'create') {
         /* Room was already created in joinType phase with a placeholder class.
           Now update to the real class the player picked. */
-        mpActions.updatePlayerClass(classType);
+        await mpActions.updatePlayerClass(classType);
+        setPhase('lobby');
       } else if (onlineJoinType === 'join') {
-        void (async () => {
-          const gameId = await resolveGameId(false);
-          if (!gameId) return;
-          await mpActions.joinGame(gameId, playerName, classType);
-        })();
+        /* Use stored gameId from room browser selection, or fall back to resolving */
+        const pendingId = (window as any).__pendingGameId as string | undefined;
+        delete (window as any).__pendingGameId;
+        const gameId = pendingId ?? await resolveGameId(false);
+        if (!gameId) {
+          setPhase('joinType');
+          return;
+        }
+        /* Join BEFORE transitioning to lobby so serverState has gameMode */
+        const success = await mpActions.joinGame(gameId, playerName, classType);
+        if (success) {
+          setPhase('lobby');
+        } else {
+          setPhase('joinType');
+        }
       } else if (onlineJoinType === 'spectate') {
-        void (async () => {
-          const gameId = await resolveGameId(true);
-          if (!gameId) return;
-          await mpActions.joinSpectator(gameId, playerName, classType);
-        })();
+        /* Use stored gameId from room browser selection, or fall back to resolving */
+        const pendingId = (window as any).__pendingGameId as string | undefined;
+        delete (window as any).__pendingGameId;
+        const gameId = pendingId ?? await resolveGameId(true);
+        if (!gameId) {
+          setPhase('joinType');
+          return;
+        }
+        /* Spectate BEFORE transitioning to lobby */
+        const success = await mpActions.joinSpectator(gameId, playerName, classType);
+        if (success) {
+          setPhase('lobby');
+        } else {
+          setPhase('joinType');
+        }
       }
       return;
     }
@@ -654,8 +774,7 @@ export default function Game() {
 
     /* Area spell targeting mode — cast at clicked cell */
     if (areaSpellPending) {
-      const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
-      const spell = catalog[areaSpellPending];
+      const spell = spellCatalog[areaSpellPending];
       if (spell && chebyshev(humanPlayer.position, cell) <= (spell.range ?? 6)) {
         /* Delegate to handleAreaSpellCast (defined below) via ref-stable call */
         areaSpellCastRef.current?.(cell);
@@ -692,7 +811,7 @@ export default function Game() {
     if (clicked && clicked.id !== humanPlayer.id) { setActionTarget(clicked); return; }
     doAnimatedMove(humanPlayer.id, cell);
     setActionTarget(null);
-  }, [humanPlayer, isPlayerTurn, aiTurnActive, animBusy, selectedPlayerId, doAnimatedMove, gameMode, gameState, areaSpellPending, mpState.serverState]);
+  }, [humanPlayer, isPlayerTurn, aiTurnActive, animBusy, selectedPlayerId, doAnimatedMove, gameMode, gameState, areaSpellPending, spellCatalog]);
 
   /** Click on a player mesh — select own character or pick enemy target. */
   const handlePlayerMeshClick = useCallback((player: GamePlayer) => {
@@ -717,8 +836,7 @@ export default function Game() {
       const capturedTarget = actionTarget;
       setActionTarget(null);
       /* Pick sound based on spell type */
-      const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
-      const spellInfo = catalog[spellId];
+      const spellInfo = spellCatalog[spellId];
       if (spellInfo?.type === 'debuff') playSoundDebuff();
       else playSoundSpell();
 
@@ -780,7 +898,7 @@ export default function Game() {
     if (gameMode !== 'online' && !engineRef.current) return;
     setActionTarget(null);
     await doAnimatedAttack(humanPlayer.id, actionTarget.id, skill);
-  }, [humanPlayer, actionTarget, isPlayerTurn, doAnimatedAttack, gameMode, mpActions, setPlayerAnims, setAnimBusy]);
+  }, [humanPlayer, actionTarget, isPlayerTurn, doAnimatedAttack, gameMode, mpActions, setPlayerAnims, setAnimBusy, spellCatalog]);
 
   /** Reset the game and return to class select. */
   const handleRestart = useCallback(() => {
@@ -828,13 +946,16 @@ export default function Game() {
   useEffect(() => {
     if (!isGameOver || gameMode !== 'online') {
       setCountdown(null);
-      localGameOverRef.current = null;
+      /* Only clear localGameOverRef when game is truly not over (new game) */
+      if (!isGameOver) localGameOverRef.current = null;
       return;
     }
     const ss = mpState.serverState;
     const serverOverAt = ss?.gameOverAt;
-    /* Use server timestamp if available, otherwise fall back to local timestamp */
-    const baseTime = serverOverAt ?? (localGameOverRef.current ??= Date.now());
+    /* Always prefer server timestamp so spectators joining late get the real countdown.
+     * Only use local fallback as last resort, and lock it once set. */
+    if (serverOverAt) localGameOverRef.current = serverOverAt;
+    const baseTime = serverOverAt ?? localGameOverRef.current ?? (localGameOverRef.current = Date.now());
 
     const calcRemaining = () => {
       const elapsed = Math.floor((Date.now() - baseTime) / 1000);
@@ -951,11 +1072,9 @@ export default function Game() {
     if (humanPlayer.spells && humanPlayer.spells.length > 0) {
       const cooldowns = (humanPlayer as any).cooldowns ?? {};
       const mp = humanPlayer.magicPoints ?? 0;
-      /* Use server spellCatalog for online; local SPELLS for AI mode */
-      const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
       const availableSpellIds = gameMode === 'online'
         ? humanPlayer.spells.filter((sid: string) => {
-            const spell = catalog[sid];
+            const spell = spellCatalog[sid];
             if (!spell) return false;
             if ((cooldowns[sid] ?? 0) > 0) return false;
             if (mp < (spell.mpCost ?? 0)) return false;
@@ -965,7 +1084,7 @@ export default function Game() {
           ? engineRef.current.getAvailableSpells(humanPlayer.id)
           : [];
       for (const spellId of availableSpellIds) {
-        const spell = catalog[spellId];
+        const spell = spellCatalog[spellId];
         if (!spell) continue;
         /* Enemy targeted spells (damage, debuff) — only against enemies */
         if (isEnemy && spell.target === 'enemy' && (spell.type === 'damage' || spell.type === 'debuff')) {
@@ -996,22 +1115,21 @@ export default function Game() {
       }
     }
     return options;
-  }, [humanPlayer, actionTarget, isPlayerTurn, animBusy, selectedPlayerId, gameState, gameMode, mpState.serverState]);
+  }, [humanPlayer, actionTarget, isPlayerTurn, animBusy, selectedPlayerId, gameState, gameMode, spellCatalog]);
 
   /** Self-cast spells (heal, buff, teleport) — works in both local and online mode. */
   const selfSpells = useMemo(() => {
     if (!humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
-    /* Use server spellCatalog for online; local SPELLS for AI mode */
-    const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
     if (gameMode === 'online') {
       if (!humanPlayer.spells || humanPlayer.spells.length === 0) return [];
       const cooldowns = (humanPlayer as any).cooldowns ?? {};
       const mp = humanPlayer.magicPoints ?? 0;
       return humanPlayer.spells
-        .map((sid: string) => catalog[sid])
+        .map((sid: string) => spellCatalog[sid])
         .filter((s: any): s is NonNullable<typeof s> => {
           if (!s) return false;
-          if (s.target !== 'self') return false;
+          /* Include self-targeted AND ally-heal/buff (usable on self) */
+          if (s.target !== 'self' && !(s.target === 'ally' && (s.type === 'heal' || s.type === 'buff'))) return false;
           if ((cooldowns[s.id] ?? 0) > 0) return false;
           if (mp < (s.mpCost ?? 0)) return false;
           return true;
@@ -1019,9 +1137,9 @@ export default function Game() {
     }
     if (!engineRef.current) return [];
     return engineRef.current.getAvailableSpells(humanPlayer.id)
-      .map((sid) => catalog[sid])
-      .filter((s: any) => s && s.target === 'self');
-  }, [humanPlayer, isPlayerTurn, selectedPlayerId, gameState, gameMode, mpState.serverState]);
+      .map((sid) => spellCatalog[sid])
+      .filter((s: any) => s && (s.target === 'self' || (s.target === 'ally' && (s.type === 'heal' || s.type === 'buff'))));
+  }, [humanPlayer, isPlayerTurn, selectedPlayerId, gameState, gameMode, spellCatalog]);
 
   const handleSelfSpell = useCallback((spellId: string) => {
     if (!humanPlayer) return;
@@ -1031,8 +1149,7 @@ export default function Game() {
       return;
     }
     /* Pick sound based on spell type */
-    const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
-    const spellInfo = catalog[spellId];
+    const spellInfo = spellCatalog[spellId];
     if (spellInfo?.type === 'heal') playSoundHeal();
     else if (spellInfo?.type === 'buff') playSoundBuff();
     else playSoundBuff();
@@ -1043,18 +1160,17 @@ export default function Game() {
     if (!engineRef.current) return;
     engineRef.current.castSpell(humanPlayer.id, spellId);
     setGameState(engineRef.current.getSnapshot());
-  }, [humanPlayer, gameMode, mpActions]);
+  }, [humanPlayer, gameMode, mpActions, spellCatalog]);
 
   /** Area-targeting spells (fireball, chain_lightning, fork_bomb) — shown in sidebar. */
   const areaSpells = useMemo(() => {
     if (!humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
-    const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
     if (gameMode === 'online') {
       if (!humanPlayer.spells || humanPlayer.spells.length === 0) return [];
       const cooldowns = (humanPlayer as any).cooldowns ?? {};
       const mp = humanPlayer.magicPoints ?? 0;
       return humanPlayer.spells
-        .map((sid: string) => catalog[sid])
+        .map((sid: string) => spellCatalog[sid])
         .filter((s: any): s is NonNullable<typeof s> => {
           if (!s) return false;
           if (s.target !== 'area') return false;
@@ -1065,15 +1181,14 @@ export default function Game() {
     }
     if (!engineRef.current) return [];
     return engineRef.current.getAvailableSpells(humanPlayer.id)
-      .map((sid) => catalog[sid])
+      .map((sid) => spellCatalog[sid])
       .filter((s: any) => s && s.target === 'area');
-  }, [humanPlayer, isPlayerTurn, selectedPlayerId, gameState, gameMode, mpState.serverState]);
+  }, [humanPlayer, isPlayerTurn, selectedPlayerId, gameState, gameMode, spellCatalog]);
 
   /** Cells within range of the pending area spell (shown as targeting overlay). */
   const areaTargetCells = useMemo(() => {
     if (!areaSpellPending || !humanPlayer) return [];
-    const catalog = gameMode === 'online' ? (mpState.serverState?.spellCatalog ?? {}) : SPELLS;
-    const spell = catalog[areaSpellPending];
+    const spell = spellCatalog[areaSpellPending];
     if (!spell) return [];
     const range = spell.range ?? 6;
     /* For teleport, exclude occupied cells */
@@ -1091,7 +1206,7 @@ export default function Game() {
       }
     }
     return cells;
-  }, [areaSpellPending, humanPlayer, gameMode, mpState.serverState, gameState]);
+  }, [areaSpellPending, humanPlayer, gameMode, spellCatalog, gameState]);
 
   /** Handle clicking an area spell button — activate targeting mode. */
   const handleAreaSpellSelect = useCallback((spellId: string) => {
@@ -1112,7 +1227,14 @@ export default function Game() {
         ...prev,
         [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_ranged' as AnimState },
       }));
-      await mpActions.sendAction({ type: 'castSpell', spellId, areaCenter: targetPos });
+      const result = await mpActions.sendAction({ type: 'castSpell', spellId, areaCenter: targetPos });
+      /* If the spell failed (no valid targets / out of range), log a warning */
+      if (result && result.success === false) {
+        setMpCombatLog((prev) => [...prev, {
+          id: Date.now(), turn: 0, type: 'info' as any,
+          message: `⚠️ ${result.message ?? 'Spell had no effect'}`,
+        }]);
+      }
       await new Promise((r) => setTimeout(r, 600));
       setPlayerAnims((prev) => ({
         ...prev,
@@ -1187,14 +1309,20 @@ export default function Game() {
     return (
       <JoinTypeScreen
         playerName={playerName}
-        onSelectJoinType={(type) => {
+        onSelectJoinType={(type, gameId, gameMode) => {
           setOnlineJoinType(type);
           if (type === 'create') {
-            /* Reserve the room immediately so nobody else can create one
-               while we're picking a character. Use 'fighter' as placeholder;
-               the real class is applied via updatePlayerClass after ClassSelect. */
+            /* Create room immediately with selected game mode.
+               Use 'fighter' as placeholder class; real class is applied after ClassSelect. */
             fetch(buildUrl('/api/game_chat/messages'), { method: 'DELETE' }).catch(() => {});
-            mpActions.createGame(playerName, 'fighter', 'ffa');
+            mpActions.createGame(playerName, 'fighter', gameMode ?? 'ffa');
+          } else if (type === 'join' && gameId) {
+            /* Join the specific room now, then go to class select */
+            /* Store the gameId for later use after class selection */
+            (window as any).__pendingGameId = gameId;
+          } else if (type === 'spectate' && gameId) {
+            /* Store the gameId for spectating after class select */
+            (window as any).__pendingGameId = gameId;
           }
           setPhase('classSelect');
         }}
@@ -1286,7 +1414,10 @@ export default function Game() {
             setGameMode('online');
           })();
         }}
-        onBack={() => setPhase('classSelect')}
+        onBack={() => {
+          mpActions.disconnect();
+          setPhase('classSelect');
+        }}
         chatMessages={chat.messages}
         onSendChatMessage={chat.sendMessage}
         initialMode={onlineJoinType ?? undefined}

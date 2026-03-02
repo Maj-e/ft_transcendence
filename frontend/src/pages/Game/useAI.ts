@@ -21,10 +21,10 @@ import { SPELLS } from './gameData';
 interface AIHookDeps {
   engineRef: React.MutableRefObject<GameEngine | null>;
   setGameState: React.Dispatch<React.SetStateAction<GameState | null>>;
-  setPlayerAnims: React.Dispatch<React.SetStateAction<Record<number, PlayerAnim>>>;
+  setPlayerAnims: React.Dispatch<React.SetStateAction<Record<string, PlayerAnim>>>;
   setAiTurnActive: React.Dispatch<React.SetStateAction<boolean>>;
   setAnimBusy: React.Dispatch<React.SetStateAction<boolean>>;
-  animateWalk: (playerId: number, from: Position, to: Position) => Promise<void>;
+  animateWalk: (playerId: string, from: Position, to: Position) => Promise<void>;
 }
 
 /* ──────────────────────────────────────────────
@@ -35,7 +35,7 @@ interface AIHookDeps {
 function aiTryCastSpell(
   engine: GameEngine,
   ai: GamePlayer,
-  setPlayerAnims: React.Dispatch<React.SetStateAction<Record<number, PlayerAnim>>>,
+  setPlayerAnims: React.Dispatch<React.SetStateAction<Record<string, PlayerAnim>>>,
 ): boolean {
   if (ai.hasCommitted) return false;
   if (!ai.spells || ai.spells.length === 0) return false;
@@ -105,7 +105,7 @@ function aiTryCastSpell(
 function aiTryAttack(
   engine: GameEngine,
   ai: GamePlayer,
-  setPlayerAnims: React.Dispatch<React.SetStateAction<Record<number, PlayerAnim>>>,
+  setPlayerAnims: React.Dispatch<React.SetStateAction<Record<string, PlayerAnim>>>,
 ): boolean {
   if (ai.alreadyAttacked || ai.hasCommitted || !ai.weapon) return false;
   if (engine.getCurrentPlayer()?.id !== ai.id) return false; /* not our turn */
@@ -234,7 +234,7 @@ export function useAI({
           }));
 
           /* If the attack/spell killed a target, pause for death animation */
-          if (engine.state.phase === 'gameOver') {
+          if ((engine.state.phase as string) === 'gameOver') {
             setGameState(engine.getSnapshot());
             await sleep(1800);
             break;
@@ -258,7 +258,7 @@ export function useAI({
       }
 
       /* Break out if game ended during inner loop */
-      if (engine.state.phase === 'gameOver') break;
+      if ((engine.state.phase as string) === 'gameOver') break;
 
       /* Only call endTurn if attackPlayer()/castSpell() didn't already advance the turn */
       const stillSamePlayer = engine.getCurrentPlayer()?.id === curId;

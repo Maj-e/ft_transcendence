@@ -77,7 +77,7 @@ function createPlayer(
   const primaryWeapon = WEAPONS[def.defaultWeapons[0]] ?? null;
 
   const base: GamePlayer = {
-    id: nextPlayerId++,
+    id: String(nextPlayerId++),
     name,
     position: { ...pos },
     classType,
@@ -193,7 +193,7 @@ export class GameEngine {
   state: GameState;
   private onChange: EngineCallback | null = null;
   private gridSize: number;
-  _lastInitiativeRolls: { id: number; name: string; classType: CharacterClass; roll: number; modifier: number; total: number }[] = [];
+  _lastInitiativeRolls: { id: string; name: string; classType: CharacterClass; roll: number; modifier: number; total: number }[] = [];
 
   constructor(gridSize: number = DEFAULT_GRID_SIZE) {
     this.gridSize = gridSize;
@@ -289,7 +289,7 @@ export class GameEngine {
     return alive[this.state.currentTurnIndex % alive.length] ?? null;
   }
 
-  isPlayerTurn(playerId: number): boolean {
+  isPlayerTurn(playerId: string): boolean {
     return this.getCurrentPlayer()?.id === playerId;
   }
 
@@ -303,7 +303,7 @@ export class GameEngine {
   }
 
   /** All cells this player can move to (Manhattan ≤ movement, empty, not yet used both actions). */
-  getMovementRange(playerId: number): Position[] {
+  getMovementRange(playerId: string): Position[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || p.hasCommitted) return [];
     const moveCount = (p as any).moveCount ?? 0;
@@ -322,7 +322,7 @@ export class GameEngine {
   }
 
   /** All cells within weapon range (Chebyshev, only if not already committed and actions remain). */
-  getAttackRange(playerId: number): Position[] {
+  getAttackRange(playerId: string): Position[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || !p.weapon || p.hasCommitted || p.alreadyAttacked) return [];
     const moveCount = (p as any).moveCount ?? 0;
@@ -341,7 +341,7 @@ export class GameEngine {
   }
 
   /** Enemy players within weapon range. */
-  getValidTargets(playerId: number): GamePlayer[] {
+  getValidTargets(playerId: string): GamePlayer[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || !p.weapon || p.hasCommitted || p.alreadyAttacked) return [];
     const moveCount = (p as any).moveCount ?? 0;
@@ -358,7 +358,7 @@ export class GameEngine {
    * Move a player to the target cell.
    * @returns MoveResult indicating success or failure reason.
    */
-  movePlayer(playerId: number, target: Position): MoveResult {
+  movePlayer(playerId: string, target: Position): MoveResult {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive) return { success: false, reason: 'Player not found or dead.' };
     if (!this.isPlayerTurn(playerId)) return { success: false, reason: 'Not your turn.' };
@@ -385,7 +385,7 @@ export class GameEngine {
    * Resolve an attack from attacker to target.
    * Uses the d20 system from game-logic/combat.js.
    */
-  attackPlayer(attackerId: number, targetId: number): AttackResult | null {
+  attackPlayer(attackerId: string, targetId: string): AttackResult | null {
     const attacker = this.state.players.find((pl) => pl.id === attackerId);
     const target = this.state.players.find((pl) => pl.id === targetId);
     if (!attacker || !target || !attacker.alive || !target.alive) return null;
@@ -477,7 +477,7 @@ export class GameEngine {
    * Start the game: roll d20 initiative for each player, sort by total.
    * Returns the initiative roll data for animation display.
    */
-  startGame(): { id: number; name: string; classType: CharacterClass; roll: number; modifier: number; total: number }[] {
+  startGame(): { id: string; name: string; classType: CharacterClass; roll: number; modifier: number; total: number }[] {
     /* Roll d20 + initiative modifier for each player */
     const rollData = this.state.players.map((p) => {
       const roll = d20();
@@ -679,7 +679,7 @@ export class GameEngine {
    * Change the player's equipped weapon (free action — does not consume AP or flags).
    * The weapon must be in the player's inventory.
    */
-  changeWeapon(playerId: number, weaponId: string): boolean {
+  changeWeapon(playerId: string, weaponId: string): boolean {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive) return false;
     if (!p.inventory.includes(weaponId)) return false;
@@ -695,7 +695,7 @@ export class GameEngine {
   }
 
   /** Apply a buff to a player (e.g., from a consumable or skill). */
-  applyBuff(playerId: number, buffId: string): void {
+  applyBuff(playerId: string, buffId: string): void {
     const p = this.state.players.find((pl) => pl.id === playerId);
     const tmpl = BUFFS[buffId];
     if (!p || !tmpl) return;
@@ -719,7 +719,7 @@ export class GameEngine {
    * Cast a spell from a player.
    * @returns true if the spell was cast successfully.
    */
-  castSpell(casterId: number, spellId: string, targetId?: number, targetPos?: Position): boolean {
+  castSpell(casterId: string, spellId: string, targetId?: string, targetPos?: Position): boolean {
     const caster = this.state.players.find((pl) => pl.id === casterId);
     if (!caster || !caster.alive) return false;
     if (!this.isPlayerTurn(casterId)) return false;
@@ -842,7 +842,7 @@ export class GameEngine {
   }
 
   /** Get spells available for a player to cast right now. */
-  getAvailableSpells(playerId: number): string[] {
+  getAvailableSpells(playerId: string): string[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || p.spells.length === 0) return [];
     return p.spells.filter((sid) => {

@@ -37,10 +37,17 @@ export function SelectionRing({ color = THEME.gold }: { color?: string }) {
 
 export function TeamRing({ teamId }: { teamId: string }) {
   const color = THEME.teamColors[teamId] ?? THEME.gold;
+  const ref = useRef<THREE.Mesh>(null);
+  useFrame(({ clock }) => {
+    if (ref.current) {
+      const s = 1 + Math.sin(clock.getElapsedTime() * 2) * 0.04;
+      ref.current.scale.set(s, 1, s);
+    }
+  });
   return (
-    <mesh position={[0, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[0.28, 0.34, 32]} />
-      <meshBasicMaterial color={color} transparent opacity={0.45} side={THREE.DoubleSide} />
+    <mesh ref={ref} position={[0, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[0.20, 0.28, 32]} />
+      <meshBasicMaterial color={color} transparent opacity={0.55} side={THREE.DoubleSide} />
     </mesh>
   );
 }

@@ -31,23 +31,23 @@ interface PanelPlayerProps {
  * ────────────────────────────────────────────── */
 
 const panelStyle: React.CSSProperties = {
-  padding: 14,
+  padding: 8,
   width: '100%',
   boxSizing: 'border-box' as const,
   fontFamily: "'Segoe UI', sans-serif",
   color: THEME.textPrimary,
-  fontSize: 'clamp(10px, 1.1vw, 12px)',
+  fontSize: 'clamp(9px, 1vw, 11px)',
 };
 
 const sectionTitle: React.CSSProperties = {
-  fontSize: 10,
+  fontSize: 9,
   fontWeight: 700,
   color: THEME.textSecondary,
   textTransform: 'uppercase',
   letterSpacing: 1.2,
-  marginTop: 10,
-  marginBottom: 4,
-  paddingBottom: 2,
+  marginTop: 6,
+  marginBottom: 2,
+  paddingBottom: 1,
   borderBottom: `1px solid ${THEME.panelBorder}`,
 };
 
@@ -103,8 +103,8 @@ function APPips({ current, max }: { current: number; max: number }) {
   for (let i = 0; i < max; i++) {
     pips.push(
       <div key={i} style={{
-        width: 16,
-        height: 16,
+        width: 12,
+        height: 12,
         borderRadius: '50%',
         background: i < current ? THEME.apGold : THEME.apEmpty,
         border: `2px solid ${i < current ? '#c4a35a' : '#555'}`,
@@ -114,8 +114,8 @@ function APPips({ current, max }: { current: number; max: number }) {
     );
   }
   return (
-    <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 2 }}>
-      <span style={{ fontWeight: 600, marginRight: 4 }}>AP</span>
+    <div style={{ display: 'flex', gap: 4, alignItems: 'center', marginTop: 2 }}>
+      <span style={{ fontWeight: 600, marginRight: 2, fontSize: 10 }}>AP</span>
       {pips}
     </div>
   );
@@ -173,16 +173,16 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
   return (
     <div style={panelStyle}>
       {/* Header: Name & class */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
         <div style={{
-          width: 32,
-          height: 32,
+          width: 24,
+          height: 24,
           borderRadius: '50%',
           background: def.color,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          fontSize: 16,
+          fontSize: 12,
           flexShrink: 0,
           border: player.teamId ? `2px solid ${THEME.teamColors[player.teamId] ?? def.color}` : undefined,
         }}>
@@ -192,7 +192,7 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
            player.classType === 'rogue' ? '🗡️' : '🪓'}
         </div>
         <div>
-          <div style={{ fontWeight: 700, fontSize: 14, color: THEME.goldLight, display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div style={{ fontWeight: 700, fontSize: 12, color: THEME.goldLight, display: 'flex', alignItems: 'center', gap: 4 }}>
             {player.name}
             {player.teamId && (
               <span style={{
@@ -206,7 +206,7 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
               </span>
             )}
           </div>
-          <div style={{ fontSize: 10, color: def.color }}>{def.name}</div>
+          <div style={{ fontSize: 9, color: def.color }}>{def.name}</div>
         </div>
       </div>
 
@@ -244,21 +244,25 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
         </span>
       </div>
 
-      {/* Base stats */}
-      <div style={sectionTitle}>Base Stats</div>
-      <StatRow label="Strength" value={player.str} color="#cc6633" tooltip="Physical power. Increases melee attack bonus and melee damage." />
-      <StatRow label="Dexterity" value={player.dex} color="#33aa66" tooltip="Agility and reflexes. Improves armor class, initiative, ranged attacks, and movement range." />
-      <StatRow label="Constitution" value={player.con} color="#aa6633" tooltip="Endurance and vitality. Increases maximum hit points." />
-      <StatRow label="Intelligence" value={player.int} color="#6666cc" tooltip="Mental acuity. Increases magic attack bonus and spell damage." />
+      {/* Base Stats — compact 2×2 grid */}
+      <div style={sectionTitle}>Stats</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 8px', fontSize: 10 }}>
+        <StatRow label="STR" value={player.str} color="#cc6633" />
+        <StatRow label="DEX" value={player.dex} color="#33aa66" />
+        <StatRow label="CON" value={player.con} color="#aa6633" />
+        <StatRow label="INT" value={player.int} color="#6666cc" />
+      </div>
 
-      {/* Derived stats */}
+      {/* Derived — compact 2×3 grid */}
       <div style={sectionTitle}>Derived</div>
-      <StatRow label="Armor Class" value={ac} tooltip="Defense rating. Attackers must roll above this value (d20 + bonus) to land a hit." />
-      <StatRow label="Initiative" value={init >= 0 ? `+${init}` : `${init}`} tooltip="Turn order bonus. Higher initiative means you act earlier each round." />
-      <StatRow label="Movement" value={mov} tooltip="Maximum cells you can travel per move action. Only orthogonal (no diagonal)." />
-      <StatRow label="Melee ATK" value={meleeAtk >= 0 ? `+${meleeAtk}` : `${meleeAtk}`} tooltip="Bonus added to your d20 roll for melee (close-range) attacks." />
-      <StatRow label="Ranged ATK" value={rangedAtk >= 0 ? `+${rangedAtk}` : `${rangedAtk}`} tooltip="Bonus added to your d20 roll for ranged (long-distance) attacks." />
-      <StatRow label="Magic ATK" value={magicAtk >= 0 ? `+${magicAtk}` : `${magicAtk}`} tooltip="Bonus added to your d20 roll for magic-based attacks." />
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 8px', fontSize: 10 }}>
+        <StatRow label="AC" value={ac} />
+        <StatRow label="Init" value={init >= 0 ? `+${init}` : `${init}`} />
+        <StatRow label="Mov" value={mov} />
+        <StatRow label="Melee" value={meleeAtk >= 0 ? `+${meleeAtk}` : `${meleeAtk}`} />
+        <StatRow label="Range" value={rangedAtk >= 0 ? `+${rangedAtk}` : `${rangedAtk}`} />
+        <StatRow label="Magic" value={magicAtk >= 0 ? `+${magicAtk}` : `${magicAtk}`} />
+      </div>
 
       {/* Weapon */}
       <div style={sectionTitle}>Weapon</div>
@@ -329,8 +333,8 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
       )}
 
       {/* Position */}
-      <div style={{ marginTop: 10, fontSize: 10, color: THEME.textMuted, textAlign: 'center' }}>
-        Position: ({player.position.x}, {player.position.y})
+      <div style={{ marginTop: 4, fontSize: 9, color: THEME.textMuted, textAlign: 'center' }}>
+        Pos: ({player.position.x}, {player.position.y})
       </div>
     </div>
   );

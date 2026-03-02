@@ -45,6 +45,7 @@ install-local:
 	@echo "📦 Instalando dependencias locales para VS Code..."
 	@cd frontend && npm install --silent 2>/dev/null || npm install
 	@cd backend/gateway && npm install --silent 2>/dev/null || npm install
+	@cd backend/game-service && npm install --silent 2>/dev/null || npm install
 	@echo "✅ Dependencias locales instaladas"
 
 # ── Parar contenedores (sin borrar imágenes ni volúmenes) ────────────────────

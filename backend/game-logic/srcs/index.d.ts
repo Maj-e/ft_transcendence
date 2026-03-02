@@ -1,6 +1,6 @@
 // game-logic/src/index.d.ts
 export class TurnManager {
-    constructor(players?: any[], map?: any, gameMode: any);
+    constructor(players?: any[], map?: any, gameMode?: any);
     activePlayer: any;
     players: any[];
     currentIndex: number;
@@ -122,6 +122,7 @@ export function loadTalentsFromData(talentsData: Record<string, any[]>): void;
 
 // Spell System
 export function getSpell(spellId: string): any;
+export function getAllSpells(): any;
 
 // Weapon System
 export function getWeapon(id: string): any;

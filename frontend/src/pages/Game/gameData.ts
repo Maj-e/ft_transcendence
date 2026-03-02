@@ -97,7 +97,7 @@ export const CLASS_DEFS: Record<CharacterClass, ClassDefinition> = {
     defaultWeapons: ['two_handed_axe', 'dagger'],
     defaultTalent: 'barbarian_rage',
     color: '#c47a30',
-    modelFile: 'Barbarian.glb',
+    modelFile: 'Barbarian_Large.glb',
   },
 };
 
@@ -173,6 +173,7 @@ export const WEAPONS: Record<string, Weapon> = {
 
 /** Permanent passive talents (one per class). From data/talents.json. */
 export const TALENTS: Record<string, Talent> = {
+  /* ── Fighter ── */
   fighter_power_strike: {
     id: 'fighter_power_strike',
     name: 'Power Strike',
@@ -180,20 +181,56 @@ export const TALENTS: Record<string, Talent> = {
     type: 'passive',
     effects: { melee: 2 },
   },
-  ranger_marksman: {
-    id: 'ranger_marksman',
-    name: 'Marksman',
-    class: 'ranger',
+  fighter_defender: {
+    id: 'fighter_defender',
+    name: 'Defender',
+    class: 'fighter',
     type: 'passive',
-    effects: { ranged: 2 },
+    effects: { armor: 1 },
   },
-  rogue_backstab: {
-    id: 'rogue_backstab',
-    name: 'Backstab',
-    class: 'rogue',
+  fighter_toughness: {
+    id: 'fighter_toughness',
+    name: 'Toughness',
+    class: 'fighter',
     type: 'passive',
-    effects: { melee: 2 },
+    effects: { hp: 5 },
   },
+  fighter_whirlwind_attack: {
+    id: 'fighter_whirlwind_attack',
+    name: 'Whirlwind Attack',
+    class: 'fighter',
+    type: 'active',
+    effects: { melee_aoe: 2 },
+  },
+  fighter_shield_bash: {
+    id: 'fighter_shield_bash',
+    name: 'Shield Bash',
+    class: 'fighter',
+    type: 'active',
+    effects: { stun: 1 },
+  },
+  fighter_battle_cry: {
+    id: 'fighter_battle_cry',
+    name: 'Battle Cry',
+    class: 'fighter',
+    type: 'active',
+    effects: { melee: 1, ranged: 1 },
+  },
+  fighter_parry: {
+    id: 'fighter_parry',
+    name: 'Parry',
+    class: 'fighter',
+    type: 'active',
+    effects: { armor: 2 },
+  },
+  fighter_second_wind: {
+    id: 'fighter_second_wind',
+    name: 'Second Wind',
+    class: 'fighter',
+    type: 'active',
+    effects: { heal: 5 },
+  },
+  /* ── Mage ── */
   mage_spell_focus: {
     id: 'mage_spell_focus',
     name: 'Spell Focus',
@@ -201,12 +238,85 @@ export const TALENTS: Record<string, Talent> = {
     type: 'passive',
     effects: { magic: 2 },
   },
+  mage_mana_boost: {
+    id: 'mage_mana_boost',
+    name: 'Mana Boost',
+    class: 'mage',
+    type: 'passive',
+    effects: { mana: 3 },
+  },
+  mage_arcane_resistance: {
+    id: 'mage_arcane_resistance',
+    name: 'Arcane Resistance',
+    class: 'mage',
+    type: 'passive',
+    effects: { armor: 1 },
+  },
+  /* ── Rogue ── */
+  rogue_backstab: {
+    id: 'rogue_backstab',
+    name: 'Backstab',
+    class: 'rogue',
+    type: 'passive',
+    effects: { melee: 2 },
+  },
+  rogue_evasion: {
+    id: 'rogue_evasion',
+    name: 'Evasion',
+    class: 'rogue',
+    type: 'passive',
+    effects: { armor: 1 },
+  },
+  rogue_agility: {
+    id: 'rogue_agility',
+    name: 'Agility',
+    class: 'rogue',
+    type: 'passive',
+    effects: { dexterity: 1 },
+  },
+  /* ── Ranger ── */
+  ranger_marksman: {
+    id: 'ranger_marksman',
+    name: 'Marksman',
+    class: 'ranger',
+    type: 'passive',
+    effects: { ranged: 2 },
+  },
+  ranger_scout: {
+    id: 'ranger_scout',
+    name: 'Scout',
+    class: 'ranger',
+    type: 'passive',
+    effects: { dexterity: 1 },
+  },
+  ranger_hardiness: {
+    id: 'ranger_hardiness',
+    name: 'Hardiness',
+    class: 'ranger',
+    type: 'passive',
+    effects: { hp: 3 },
+  },
+  /* ── Barbarian ── */
   barbarian_rage: {
     id: 'barbarian_rage',
     name: 'Rage',
     class: 'barbarian',
     type: 'passive',
     effects: { str: 2 },
+  },
+  barbarian_toughness: {
+    id: 'barbarian_toughness',
+    name: 'Toughness',
+    class: 'barbarian',
+    type: 'passive',
+    effects: { hp: 5 },
+  },
+  barbarian_resilience: {
+    id: 'barbarian_resilience',
+    name: 'Resilience',
+    class: 'barbarian',
+    type: 'passive',
+    effects: { armor: 1 },
   },
 };
 

@@ -19,7 +19,7 @@ interface TurnBannerProps {
   isPlayerTurn: boolean;
   isGameOver: boolean;
   winner: GamePlayer | null;
-  humanPlayerId?: number | null;
+  humanPlayerId?: string | null;
   isSpectator?: boolean;
   /** Winning team name (teams mode) */
   winningTeam?: string | null;
@@ -106,7 +106,7 @@ interface ActionBarProps {
   onEndTurn: () => void;
   onRestart: () => void;
   onBackToMenu?: () => void;
-  selectedPlayerId: number | null;
+  selectedPlayerId: string | null;
   humanPlayer: GamePlayer | null;
 }
 
@@ -262,7 +262,7 @@ function HUDButton({
 
 interface TurnOrderProps {
   players: GamePlayer[];
-  currentPlayerId: number | null;
+  currentPlayerId: string | null;
 }
 
 export function TurnOrder({ players, currentPlayerId }: TurnOrderProps) {

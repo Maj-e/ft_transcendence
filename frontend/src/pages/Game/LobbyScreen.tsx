@@ -25,7 +25,7 @@ import { LobbyButton, ModeButton } from './LobbyButtons';
 export type GameModeType = 'ffa' | 'teams';
 
 interface LobbyPlayer {
-  id: string | number;
+  id: string;
   name: string;
   classType: string;
   team?: string;
@@ -41,13 +41,13 @@ interface LobbyScreenProps {
   status: string;
   error: string | null;
   isHost: boolean;
-  hostPlayerId: string | number | null;
+  hostPlayerId: string | null;
   serverGameMode: 'ffa' | 'teams' | null;
   isSpectator: boolean;
-  spectators: Array<{ id: string | number; name: string; classType: string }>;
+  spectators: Array<{ id: string; name: string; classType: string }>;
   onCreateRoom: (mode: GameModeType) => void;
   onJoinRoom: () => void;
-  onStartGame: (mode: GameModeType, teams: Record<number, string> | null) => void;
+  onStartGame: (mode: GameModeType, teams: Record<string, string> | null) => void;
   onSetGameMode: (mode: GameModeType) => void;
   onSpectate: () => void;
   onBack: () => void;
@@ -66,11 +66,11 @@ interface LobbyScreenProps {
  * Acceptable splits: N/2 vs N/2, or ceil(N/2) vs floor(N/2).
  * NOT acceptable: 1 vs 3+ (minimum 2 per team when total >= 4).
  */
-export function balanceTeams(playerIds: number[]): Record<number, string> {
+export function balanceTeams(playerIds: string[]): Record<string, string> {
   const shuffled = [...playerIds].sort(() => Math.random() - 0.5);
   const total = shuffled.length;
   const half = Math.ceil(total / 2);
-  const teams: Record<number, string> = {};
+  const teams: Record<string, string> = {};
   shuffled.forEach((id, i) => {
     teams[id] = i < half ? 'red' : 'blue';
   });
@@ -170,7 +170,7 @@ export default function LobbyScreen({
 
   const handleStartGame = () => {
     if (gameMode === 'teams') {
-      const ids = lobbyPlayers.map((p) => typeof p.id === 'number' ? p.id : parseInt(String(p.id), 10));
+      const ids = lobbyPlayers.map((p) => String(p.id));
       const teams = balanceTeams(ids);
       onStartGame(gameMode, teams);
     } else {
@@ -183,12 +183,35 @@ export default function LobbyScreen({
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
-      justifyContent: 'center',
+      justifyContent: 'flex-start',
       minHeight: '100vh',
+      maxHeight: '100vh',
+      overflowY: 'auto',
       background: THEME.bgGradient,
       padding: 24,
       fontFamily: "'Segoe UI', sans-serif",
+      position: 'relative',
     }}>
+      {/* Back button - top left corner */}
+      <button
+        onClick={() => {
+          /* Always disconnect (leave/abandon) and go back to class select */
+          onBack();
+        }}
+        style={{
+          position: 'absolute', top: 24, left: 24,
+          background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(196,163,90,0.3)',
+          borderRadius: 8, color: '#d4c5a0', fontSize: 14, fontWeight: 600,
+          cursor: 'pointer', padding: '8px 16px',
+          display: 'flex', alignItems: 'center', gap: 6,
+          transition: 'background 0.15s', zIndex: 10,
+        }}
+        onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(196,163,90,0.25)')}
+        onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(0,0,0,0.4)')}
+      >
+        ← Back
+      </button>
+
       <h1 style={{
         color: THEME.gold,
         fontSize: 28,
@@ -553,29 +576,6 @@ export default function LobbyScreen({
           />
         </div>
       )}
-
-      {/* Back button */}
-      <button
-        onClick={() => {
-          /* Always disconnect (leave/abandon) and go back to class select */
-          onBack();
-        }}
-        style={{
-          marginTop: 20,
-          padding: '8px 24px',
-          background: 'none',
-          border: `1px solid ${THEME.panelBorder}`,
-          borderRadius: 8,
-          color: THEME.textSecondary,
-          fontSize: 12,
-          cursor: 'pointer',
-          transition: 'all 0.15s',
-        }}
-        onMouseEnter={(e) => { e.currentTarget.style.borderColor = THEME.gold; e.currentTarget.style.color = THEME.gold; }}
-        onMouseLeave={(e) => { e.currentTarget.style.borderColor = THEME.panelBorder; e.currentTarget.style.color = THEME.textSecondary; }}
-      >
-        ← Back
-      </button>
     </div>
   );
 }

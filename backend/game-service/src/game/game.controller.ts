@@ -76,7 +76,7 @@ export class GameController {
 
     return {
       ...result,
-      gameState: this.game.getGameState(gameId),
+      gameState: this.game.getGameState(gameId) ?? result.gameState,
     };
   }
 
@@ -93,9 +93,9 @@ export class GameController {
   }
 
   @Post(':gameId/spectate')
-  spectate(@Param('gameId') gameId: string, @Body() body: { name: string }, @Headers() headers: any) {
+  spectate(@Param('gameId') gameId: string, @Body() body: { name: string; classType?: string }, @Headers() headers: any) {
     const userId = this.getTempUserId(headers);
-    return this.game.spectate(gameId, userId, body.name);
+    return this.game.spectate(gameId, userId, body.name, body.classType);
   }
 
   @Post(':gameId/spectate/leave')
@@ -104,5 +104,28 @@ export class GameController {
     return this.game.leaveSpectator(gameId, userId);
   }
 
+  @Post(':gameId/updateClass')
+  updateClass(
+    @Param('gameId') gameId: string,
+    @Body() body: { classType: string },
+    @Headers() headers: any
+  ) {
+    const userId = this.getTempUserId(headers);
+    return this.game.updatePlayerClass(gameId, userId, body.classType);
+  }
+
+  @Post(':gameId/setMode')
+  setMode(
+    @Param('gameId') gameId: string,
+    @Body() body: { gameMode: 'ffa' | 'teams' }
+  ) {
+    return this.game.setGameMode(gameId, body.gameMode);
+  }
+
+  @Post(':gameId/abandon')
+  abandon(@Param('gameId') gameId: string, @Headers() headers: any) {
+    const userId = this.getTempUserId(headers);
+    return this.game.leaveGame(gameId, userId);
+  }
 
 }

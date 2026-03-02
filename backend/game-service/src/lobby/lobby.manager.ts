@@ -4,7 +4,6 @@ import { GameInstance } from "../game/game.instance";
 import { randomUUID } from "crypto";
 import { LobbyPlayer } from "./lobby.types";
 import { GameService } from "../game/game.service";
-import { CharacterService } from "../character/character.service";
 
 
 
@@ -15,7 +14,6 @@ export class LobbyManager implements OnModuleInit {
 
     constructor(
         @Inject(GameService) private gameService: GameService,
-        @Inject(CharacterService) private characterService: CharacterService
     ) {}
 
     // Lobby creation upon server start
@@ -37,26 +35,18 @@ export class LobbyManager implements OnModuleInit {
 
     //Auto join for users with created characters
     async autoJoinLobby(userId: string, name: string) {
-        const characters = await this.characterService.findByUserId(userId);
-
-        if (characters.length === 0) {
-            throw new Error("User must create a character first");
-        }
-
+        // Character selection is now handled by the frontend/game flow directly
         const lobby = this.getGlobalLobby();
 
         const player: LobbyPlayer = {
             id: userId,
             name: name,
             ready: false,
-            selectedCharacterId: characters[0].id, // Autoselected by default
+            selectedCharacterId: undefined as any,
         };
 
         lobby.addPlayer(player);
-        return {
-            ...lobby.serialize(),
-            character: characters[0]
-        };
+        return lobby.serialize();
     }
 
     createLobby(hostId: string) {

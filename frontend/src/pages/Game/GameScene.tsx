@@ -33,8 +33,8 @@ export interface GameSceneProps {
   /** Only render player meshes when initiative overlay is dismissed. */
   showPlayers: boolean;
   visiblePlayers: GamePlayer[];
-  playerAnims: Record<number, PlayerAnim>;
-  dyingIds: Set<number>;
+  playerAnims: Record<string, PlayerAnim>;
+  dyingIds: Set<string>;
   humanPlayer: GamePlayer | null;
   currentPlayer: GamePlayer | null;
   onPlayerMeshClick: (player: GamePlayer) => void;
@@ -71,9 +71,18 @@ export default function GameScene({
       shadows
       style={{ background: '#0d0a06', flex: 1 }}
       onCreated={({ gl }) => {
-        /* Suppress noisy "Context Lost" errors from Three.js on unmount / tab switch */
+        /* Handle WebGL context loss/restore gracefully.
+         * Context can be lost when GPU resources are exhausted (large GLB models),
+         * tab switches, or driver resets. preventDefault() tells the browser we
+         * want to attempt restoration. */
         const canvas = gl.domElement;
-        canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); });
+        canvas.addEventListener('webglcontextlost', (e) => {
+          e.preventDefault();
+          console.warn('[GameScene] WebGL context lost — attempting restore');
+        });
+        canvas.addEventListener('webglcontextrestored', () => {
+          console.info('[GameScene] WebGL context restored');
+        });
       }}
     >
       <ambientLight intensity={0.4} />
