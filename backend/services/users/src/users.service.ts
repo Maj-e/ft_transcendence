@@ -45,6 +45,11 @@ const LOCKOUT_DURATION_MS = Math.max(
   Number(process.env.LOCKOUT_DURATION_MS) || 15 * 60 * 1000,
 );
 
+type CustomizationPointsData = {
+  total: number;
+  breakdown: Record<string, number>;
+};
+
 @Injectable()
 export class AccountsService {
   private readonly logger = new Logger(AccountsService.name);
@@ -203,7 +208,12 @@ export class AccountsService {
    */
   async getPublicProfile(id: string): Promise<PublicProfileResponseDto> {
     const account = await this.findById(id);
-    return PublicProfileResponseDto.fromEntity(account, this.isOnline(account));
+    const cp = this.resolveCustomizationPoints(account.profileData?.approvedProjects);
+    return PublicProfileResponseDto.fromEntity(
+      { ...account, customizationPoints: cp.total },
+      this.isOnline(account),
+      cp.breakdown,
+    );
   }
 
   /**
@@ -463,6 +473,7 @@ export class AccountsService {
     dto: CreateAccountDto,
   ): Promise<UserAccountEntity> {
     try {
+      const cp = this.resolveCustomizationPoints(dto.profileData?.approvedProjects);
       const account = this.accountRepo.create({
         ftId: dto.ftId,
         login: dto.login,
@@ -470,9 +481,7 @@ export class AccountsService {
         imageUrl: dto.imageUrl ?? null,
         profileData: dto.profileData,
         lastLoginAt: new Date(),
-        customizationPoints: calculateCustomizationPoints(
-          dto.profileData?.approvedProjects ?? [],
-        ),
+        customizationPoints: cp.total,
       });
 
       const saved = await this.accountRepo.save(account);
@@ -503,10 +512,24 @@ export class AccountsService {
     account.lastLoginAt = new Date();
 
     const approvedProjects = dto.profileData?.approvedProjects ?? [];
-    account.customizationPoints = calculateCustomizationPoints(approvedProjects);
+    account.customizationPoints =
+      this.resolveCustomizationPoints(approvedProjects).total;
     
     const saved = await this.accountRepo.save(account);
     this.logger.log(`Updated login for: ${saved.login} (${saved.id})`);
     return saved;
+  }
+
+  private resolveCustomizationPoints(
+    approvedProjects: Array<{ name: string; finalMark: number | null }> = [],
+  ): CustomizationPointsData {
+    const points = calculateCustomizationPoints(approvedProjects);
+    if (typeof points === "number") {
+      return { total: points, breakdown: {} };
+    }
+    return {
+      total: points?.total ?? 0,
+      breakdown: points?.breakdown ?? {},
+    };
   }
 }

@@ -22,6 +22,7 @@ export class PublicProfileResponseDto {
   lastSeenAt!: Date | null;
   profileData!: ProfileDataJson;
   customizationPoints!: number;
+  customizationPointsBreakdown!: Record<string, number>;
   createdAt!: Date;
   privacySettings!: PrivacySettingsJson;
 
@@ -39,6 +40,7 @@ export class PublicProfileResponseDto {
       privacySettings?: PrivacySettingsJson;
     },
     online: boolean,
+    customizationPointsBreakdown: Record<string, number> = {},
   ): PublicProfileResponseDto {
     const dto = new PublicProfileResponseDto();
     dto.id = account.id;
@@ -52,6 +54,7 @@ export class PublicProfileResponseDto {
     dto.lastSeenAt = account.lastSeenAt;
     dto.profileData = account.profileData;
     dto.customizationPoints = account.customizationPoints;
+    dto.customizationPointsBreakdown = customizationPointsBreakdown;
     dto.createdAt = account.createdAt;
     dto.privacySettings = account.privacySettings ?? DEFAULT_PRIVACY_SETTINGS;
     return dto;

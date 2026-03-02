@@ -21,6 +21,7 @@ export default function ProfileInfo({ profile, isOwn, isFriend }: Props) {
   const [showAllProjects, setShowAllProjects] = useState(false);
 
   const projects = pd.approvedProjects ?? [];
+  const pointsBreakdown = profile.customizationPointsBreakdown ?? {};
 
   // Sort by markedAt descending (most recent first), fallback to array order
   const sortedProjects = [...projects].sort((a, b) => {
@@ -111,32 +112,42 @@ export default function ProfileInfo({ profile, isOwn, isFriend }: Props) {
       {showProjects && projects.length > 0 && (
         <Card title={`Approved Projects (${projects.length})`}>
           <div className="divide-y divide-gray-700/50">
-            {visibleProjects.map((p) => (
-              <div
-                key={p.id}
-                className="flex items-center justify-between px-4 py-2.5"
-              >
-                <div className="flex flex-col">
-                  <span className="text-sm text-gray-300">{p.name}</span>
-                  {p.markedAt && (
-                    <span className="text-[10px] text-gray-600">
-                      {new Date(p.markedAt).toLocaleDateString()}
-                    </span>
-                  )}
-                </div>
-                <span
-                  className={`rounded px-2 py-0.5 text-xs font-bold ${
-                    p.finalMark != null && p.finalMark >= 100
-                      ? "bg-green-900/40 text-green-400"
-                      : p.finalMark != null && p.finalMark >= 75
-                        ? "bg-blue-900/40 text-blue-400"
-                        : "bg-gray-700 text-gray-400"
-                  }`}
+            {visibleProjects.map((p) => {
+              const projectPoints = pointsBreakdown[p.name] ?? 0;
+              return (
+                <div
+                  key={p.id}
+                  className="flex items-center justify-between px-4 py-2.5"
                 >
-                  {p.finalMark ?? "—"}
-                </span>
-              </div>
-            ))}
+                  <div className="flex flex-col">
+                    <span className="text-sm text-gray-300">{p.name}</span>
+                    {p.markedAt && (
+                      <span className="text-[10px] text-gray-600">
+                        {new Date(p.markedAt).toLocaleDateString()}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {projectPoints > 0 && (
+                      <span className="rounded bg-amber-900/40 px-2 py-0.5 text-xs font-semibold text-amber-300">
+                        +{projectPoints} CP
+                      </span>
+                    )}
+                    <span
+                      className={`rounded px-2 py-0.5 text-xs font-bold ${
+                        p.finalMark != null && p.finalMark >= 100
+                          ? "bg-green-900/40 text-green-400"
+                          : p.finalMark != null && p.finalMark >= 75
+                            ? "bg-blue-900/40 text-blue-400"
+                            : "bg-gray-700 text-gray-400"
+                      }`}
+                    >
+                      {p.finalMark ?? "—"}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {projects.length > 5 && (
