@@ -27,7 +27,7 @@ export default function Heroes() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white font-mono pt-16">
+    <div className="min-h-screen bg-gradient-radial from-[#10101a]/80 via-[#0a0a16]/70 to-[#050510]/90 text-white font-mono pt-16">
       <Navbar />
       <div className="max-w-7xl mx-auto mt-16">
         <div className="flex justify-end mb-8">

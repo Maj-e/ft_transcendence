@@ -12,7 +12,6 @@ export default function Navbar() {
     { path: "/heroes", label: "Heroes", icon: "Heroes" },
     { path: "/profile", label: "Profile", icon: "Profile" },
     // { path: "/stats", label: "Stats", icon: "Stats" },
-    { path: "/monitor", label: "Monitor", icon: "Monitor" },
   ];
 
   const handleLogout = async () => {

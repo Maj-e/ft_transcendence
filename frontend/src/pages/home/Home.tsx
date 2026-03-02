@@ -5,7 +5,7 @@ import "./Home.css";
 import HealthButton from "../../components/HealthButton/HealthButton";
 import UserInfo from "../../components/UserInfo/UserInfo";
 import Navbar from "../../components/Navbar/Navbar";
-import { createMonitorEvent, getHealth } from "../../lib/api";
+import { getHealth } from "../../lib/api";
 import FirefliesBackground from "../../FirefliesBackground";
 
 
@@ -19,13 +19,7 @@ export default function Home()
 			? new Date(result.timestamp).toISOString()
 			: result.timestamp;
 
-		// Send an event to the monitor to log the action
-		await createMonitorEvent({
-			type: "info",
-			source: "frontend",
-			message: "Health check solicitado desde Home",
-			payload: { status: result.status, timestamp },
-		});
+		// (monitor supprimé) 
 
 		// Show a message with status and timestamp
 		alert(`Status: ${result.status}\nTimestamp: ${timestamp}`);
@@ -33,23 +27,17 @@ export default function Home()
 
 	/*Render the Home component*/
 	  return (
-		<div className="home-container">
-			<Navbar />
-			
-			<h1>Welcome to the Home Page</h1>
-
-			<div className="home-buttons">
-				{/* Botón que usa nuestra función handleHealthClick al hacer clic */}
-				<HealthButton 
-					text="Check API Health" 
-					variant="default" 
-					onClick={handleHealthClick} 
-				/>
-
-				{/* Botón para ver la info del usuario */}
-				<UserInfo />
-			</div>
-
-		</div>
-	);
+	<div className="flex flex-col justify-center items-center min-h-screen w-full bg-gradient-radial from-[#10101a] via-[#0a0a16] to-[#050510] text-[#e8d5b0] font-sans gap-8 p-6 pt-16">
+      <Navbar />
+      <h1 className="mb-8 text-3xl font-bold text-center">Welcome to the Home Page</h1>
+      <div className="flex gap-4 flex-wrap justify-center">
+        <HealthButton 
+          text="Check API Health" 
+          variant="default" 
+          onClick={handleHealthClick} 
+        />
+        <UserInfo />
+      </div>
+    </div>
+  );
 }

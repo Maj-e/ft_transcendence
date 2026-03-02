@@ -127,7 +127,7 @@ export default function LoginLocal() {
   );
 }
 
-// ── Inline styles (mismo estilo monitor-monospace) ──
+// ── Inline styles ──
 
 const styles: Record<string, React.CSSProperties> = {
   overlay: {
