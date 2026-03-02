@@ -276,7 +276,7 @@ class   TurnManager {
             return { victory: true, message: 'Game already ended' };
         }
         
-        if (this.gameMode === 'teams') {
+        if (this.gameMode === 'teams' || this.gameMode === 'coalitions') {
             const victoryResult = checkTeamVictory(this.players);
             if (victoryResult.victory) {
                 this.gameOver = true;
@@ -318,6 +318,8 @@ class   TurnManager {
                 int: this.activePlayer.int,
                 con: this.activePlayer.con,
                 teamId: this.activePlayer.teamId,
+                coalition: this.activePlayer.coalition ?? null,
+                coalitionColor: this.activePlayer.coalitionColor ?? null,
             } : null,
             players: this.players.map(p => ({
                 id: p.id,
@@ -351,6 +353,8 @@ class   TurnManager {
                 talents: p.talents || [],
                 buffs: p.buffs || [],
                 teamId: p.teamId,
+                coalition: p.coalition ?? null,
+                coalitionColor: p.coalitionColor ?? null,
                 leftGame: p.leftGame || false,
             })),
             actionLog: this.actionLog,

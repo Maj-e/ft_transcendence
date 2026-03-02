@@ -6,16 +6,17 @@
 
 ## Description
 
-**ft_transcendence** is a full-stack social web platform combined with a multiplayer 3D RPG game, designed for 42 school students. The platform allows students to authenticate with their 42 Intra accounts, manage their profiles, communicate through real-time chat, build a friends network, and engage in strategic turn-based combat as RPG characters.
+**ft_transcendence** is a full-stack multiplayer RPG centered on progression at 42: your academic progress drives character customization and power. The social web layer is intentionally minimal, focused on identity, friends, and lightweight communication to support the game experience. Players authenticate with their 42 Intra accounts and use their project progress to build and personalize characters across two game modes.
 
 ### Key Features
 
 - **42 OAuth2 + Local Authentication** — Log in via 42 Intra OAuth2; once validated, a local email/password can also be set. Protected with JWT (HttpOnly cookies), CSRF tokens, rate limiting, and account lockout.
-- **User Profiles & Accounts** — Full profile management linked to 42 Intra data (login, avatar, cursus level, coalition, approved projects).
-- **Friends System** — Send, accept, and manage friend requests between users.
-- **Real-time Chat** — WebSocket-powered messaging with private channels and friend integration.
-- **3D RPG Game Engine** — Turn-based RPG with five character classes (Knight, Ranger, Rogue, Mage, Barbarian), stat system (STR/DEX/CON/INT), skill system (Melee/Ranged/Magic), a talent tree, spell casting with cooldowns and buffs, and a weapon system.
-- **Character Progression** — Character stats improve through real 42 project scores, tying academic progress to in-game power.
+- **User Profiles & Accounts** — Lightweight profile management linked to 42 Intra data (login, avatar, cursus level, coalition, approved projects).
+- **Friends System** — Core social layer for connecting players.
+- **Real-time Chat** — WebSocket-powered messaging for basic coordination.
+- **Multiplayer RPG Core** — Turn-based RPG with five character classes (Fighter, Ranger, Rogue, Mage, Barbarian), stat system (STR/DEX/CON/INT), skill system (Melee/Ranged/Magic), a talent tree, spell casting with cooldowns and buffs, and a weapon system.
+- **Three Game Modes** — Local PvE (player vs AI), plus multiplayer in two variants: free-for-all and team-based.
+- **Progress-Driven Customization** — 42 project scores become customization points, making school progress the engine of character growth.
 - **Real-time Monitoring Dashboard** — Live event stream (SSE) visualizing system activity across all microservices.
 - **Microservices Architecture** — Fully containerized, each domain in its own service with an isolated database.
 - **Nginx Reverse Proxy** — SSL/TLS termination on port 8443, routing HTTP and WebSocket traffic.
@@ -288,10 +289,13 @@ cp env_example .env
 
 Open `.env` and fill in every value:
 
+***IMPORTANT: for all the features to work, use your IP and NOT localhost***
+
 ```dotenv
 # 42 OAuth2 — obtain from https://profile.intra.42.fr/oauth/applications
 FT_CLIENT_ID=<your_client_id>
 FT_CLIENT_SECRET=<your_client_secret>
+
 FT_REDIRECT_URI=https://<YOUR_IP_OR_HOSTNAME>:8443/api/auth/callback
 
 # JWT — generate with:  openssl rand -base64 128
