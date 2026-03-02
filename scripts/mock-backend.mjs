@@ -926,6 +926,25 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === "/api/player/classes/base-stats" && req.method === "GET") {
+      const out = Object.entries(CLASS_DEFAULTS).map(([className, stats]) => ({
+        className,
+        stats: {
+          str: stats.str,
+          dex: stats.dex,
+          int: stats.int,
+          con: stats.con,
+          melee: stats.melee,
+          ranged: stats.ranged,
+          magic: stats.magic,
+        },
+        maxHP: 15 + stats.con * 2,
+        magicPoints: 10,
+      }));
+      sendJson(res, 200, out, corsHeaders);
+      return;
+    }
+
     const catalogOneMatch = routeMatch(pathname, /^\/api\/player\/catalog\/(talent|spell|weapon|item)\/([^/]+)$/);
     if (catalogOneMatch && req.method === "GET") {
       const [, type, elementId] = catalogOneMatch;

@@ -206,6 +206,11 @@ export class PlayerController {
     return this.playerService.getCatalogElement(type, id);
   }
 
+  @Get("classes/base-stats")
+  getClassBaseStats() {
+    return this.playerService.getClassBaseStats();
+  }
+
   @Get("characters/:id/progression")
   @UseGuards(ServiceAuthGuard)
   getProgression(@Param("id", ParseUUIDPipe) id: string) {
