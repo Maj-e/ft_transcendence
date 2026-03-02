@@ -358,6 +358,7 @@ Open **https://localhost:8443** in your browser.
 
 ### Known Limitations
 
+LIMITACIONES INCORRECTAS, LAS DEJO COMO EJEMPLO, PERO LAS DEBE ESTAR SACANDO DE UN DOCUMENTO ANTIGUO
 - **Multiplayer rooms** — The game service currently uses a single shared `TurnManager` instance. Concurrent separate game rooms are not yet supported.
 - **WebSocket game events** — The game service is REST-only; the frontend polls every 1.5 s as a workaround until a WebSocket gateway is added to `game-service`.
 - **Spell cooldown ticks** — `cooldownTick.js` and `buffTick.js` exist in `game-logic` but must be wired into `TurnManager.nextTurn()`.
@@ -393,15 +394,13 @@ Open **https://localhost:8443** in your browser.
 
 ### AI Usage
 
-> Describe honestly how AI tools (GitHub Copilot, ChatGPT, Claude, etc.) were used. Be specific about which tasks and which parts of the project.
-
 AI assistance was used throughout the project for the following purposes:
 
 | Task | Tool used | Parts of the project |
 |------|-----------|---------------------|
-| \<e.g., Scaffolding NestJS service boilerplate\> | \<Claude / Copilot / ChatGPT\> | \<e.g., auth service, player service\> |
-| \<e.g., Drafting technical documentation\> | \<Claude\> | \<e.g., ARCHITECTURE_AND_DB.md, this README\> |
-| \<e.g., Debugging TypeORM query issues\> | \<Copilot\> | \<e.g., users service repository layer\> |
-| \<e.g., Generating game balance numbers\> | \<ChatGPT\> | \<e.g., GAME_DESIGN.md stat formulas\> |
+| Test scripts | Copilot | Game-logic |
+| Drafting technical documentation | Copilot | Use guides for API endpoints to share across the team |
+| Code checks | Copilot | Backend |
+| Generating game balance numbers | ChatGPT | Game design |
 
 > AI was **not** used as a black box: all generated code was reviewed, tested, and integrated by team members who understand it fully.
