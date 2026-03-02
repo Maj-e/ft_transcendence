@@ -32,7 +32,7 @@ export default function Heroes() {
       <div className="max-w-7xl mx-auto mt-16">
         <div className="flex justify-end mb-8">
           <button
-            className="px-6 py-2 bg-green-500 hover:bg-green-600 text-white font-bold rounded transition shadow"
+              className="px-6 py-2 bg-yellow-400 hover:bg-yellow-300 text-white font-bold rounded transition shadow-sm shadow-yellow-400/70"
             onClick={handleShowBaseClasses}
           >
             {showBaseClasses ? "Show characters" : "Add a new Hero"}
