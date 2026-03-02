@@ -23,7 +23,7 @@ export default function Landing() {
         style={{ filter }}
       >
         {/* Title and subtitle at top */}
-        <div className="absolute max-w-full px-4 text-center w-full" style={{ top: '6%', transform: 'translateX(6%)' }}>
+        <div className="absolute max-w-full px-4 text-center w-full" style={{ top: '60%', transform: 'translateX(6%)' }}>
           <h1 
             className="mb-4 tracking-widest drop-shadow-[0_0_10px_white] font-light"
             style={{
@@ -37,6 +37,22 @@ export default function Landing() {
           >
             42RPG
           </h1>
+          <h2
+            className="text-center"
+            style={{
+              fontSize: 'clamp(1.4rem, 3.2vw, 2.4rem)',
+              letterSpacing: '0.28em',
+              fontWeight: 300,
+              lineHeight: 1.2,
+              marginTop: '0.25rem',
+              position: 'relative',
+              left: '45%',
+              transform: 'translateX(-50%)',
+              width: 'fit-content',
+            }}
+          >
+            ft_transcendence
+          </h2>
         </div>
         
         {/* Login button centered */}
