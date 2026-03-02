@@ -1,14 +1,15 @@
-// import "./Heroes.css";
 import { useEffect, useState } from "react";
-// import heroes from './heroes.json'
 import Navbar from "../../components/Navbar/Navbar";
 import HeroCard from "./HeroCard";
 import { apiFetch } from "../../lib/api";
+import BaseClassSelector from "./BaseClassSelector";
 
 
 export default function Heroes() {
   const [heroes, setHeroes] = useState<any[]>([]);
   const [visibleCount, setVisibleCount] = useState(6);
+  const [showBaseClasses, setShowBaseClasses] = useState(false);
+  const [baseClasses, setBaseClasses] = useState<any[]>([]);
   useEffect(() => {
     apiFetch('/api/player/me/characters')
       .then(res => res.ok ? res.json() : [])
@@ -16,27 +17,51 @@ export default function Heroes() {
       .catch(() => setHeroes([]));
   }, []);
 
+  const handleShowBaseClasses = () => {
+    if (!showBaseClasses && baseClasses.length === 0) {
+      fetch('/src/pages/Heroes/characterClasses.json')
+        .then(res => res.json())
+        .then(setBaseClasses)
+        .catch(() => setBaseClasses([]));
+    }
+    setShowBaseClasses(v => !v);
+  };
+
   return (
-    <div className="min-h-screen bg-black text-white font-mono pt-16">
+    <div className="min-h-screen bg-gradient-radial from-[#10101a]/80 via-[#0a0a16]/70 to-[#050510]/90 text-white font-mono pt-16">
       <Navbar />
       <div className="max-w-7xl mx-auto mt-16">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-20 justify-center">
-          {heroes.length === 0 && (
-            <div className="text-gray-400 col-span-3">No heroes found.</div>
-          )}
-          {heroes.slice(0, visibleCount).map((hero: any) => (
-            <HeroCard key={hero.id} hero={hero} />
-          ))}
+        <div className="flex justify-end mb-8">
+          <button
+              className="px-6 py-2 bg-yellow-400 drop-shadow-[0_0_5px_yellow] hover:bg-yellow-300 text-black font-bold rounded transition shadow-sm shadow-yellow-400/70"
+            onClick={handleShowBaseClasses}
+          >
+            {showBaseClasses ? "Show characters" : "Add a new Hero"}
+          </button>
         </div>
-        {visibleCount < heroes.length && (
-          <div className="flex justify-center mt-20">
-            <button
-              className="px-6 py-2 bg-yellow-500 hover:bg-yellow-600 text-black font-bold rounded transition"
-              onClick={() => setVisibleCount(v => v + 6)}
-            >
-              Show more
-            </button>
-          </div>
+        {showBaseClasses ? (
+          <BaseClassSelector />
+        ) : (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-20 justify-center">
+              {heroes.length === 0 && (
+                <div className="text-gray-400 col-span-3">No heroes found.</div>
+              )}
+              {heroes.slice(0, visibleCount).map((hero: any) => (
+                <HeroCard key={hero.id} hero={hero} />
+              ))}
+            </div>
+            {visibleCount < heroes.length && (
+                <div className="flex justify-center mt-10 mb-16">
+                  <button
+                  className="px-6 py-2 drop-shadow-[0_0_5px_yellow] bg-yellow-400 hover:bg-yellow-300 text-black font-bold rounded transition shadow-lg shadow-yellow-400/70"
+                  onClick={() => setVisibleCount(v => v + 6)}
+                >
+                  Show more
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

@@ -83,3 +83,25 @@
   margin-top: 8px;
   color: #ddd;
 }
+
+.shimmer-gold {
+  box-shadow: 0 0 24px 8px #ffd700cc, 0 0 48px 16px #fff8dc88;
+  position: relative;
+}
+.shimmer-gold::before {
+  content: "";
+  position: absolute;
+  top: -30%; left: -30%; right: -30%; bottom: -30%;
+  background: radial-gradient(circle, #fffbe6 0%, #ffd700 40%, transparent 80%);
+  opacity: 0.5;
+  pointer-events: none;
+  z-index: 1;
+  border-radius: inherit;
+  filter: blur(8px);
+  animation: shimmerGold 2.2s linear infinite;
+}
+@keyframes shimmerGold {
+  0% { opacity: 0.5; }
+  50% { opacity: 0.9; }
+  100% { opacity: 0.5; }
+}
