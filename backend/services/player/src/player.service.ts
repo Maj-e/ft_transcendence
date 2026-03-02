@@ -388,7 +388,12 @@ export class PlayerService {
 
   async unequipElement(id: string, dto: UnequipElementDto): Promise<CharacterProgressionSnapshot> {
     const character = await this.findById(id);
+    const element = this.catalog.get(dto.type, dto.elementId);
     this.applyUnequip(character, dto.type, dto.elementId, dto.slot);
+    character.currentCustomizationPoints = Math.min(
+      character.maxCustomizationPoints,
+      character.currentCustomizationPoints + element.cost,
+    );
     const saved = await this.charRepo.save(character);
     return this.toProgressionSnapshot(saved);
   }

@@ -7,6 +7,8 @@ export type Item = {
   type: string;
   description: string;
   stats: Record<string, number>;
+  cost?: number;
+  className?: string;
 };
 
 export function ItemSlot({ item }: { item: Item }) {

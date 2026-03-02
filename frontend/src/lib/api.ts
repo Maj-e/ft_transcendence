@@ -120,50 +120,6 @@ export async function getHealth(): Promise<HealthResponse>
   	}
 }
 
-/*Definir el tipo de entrada para crear eventos de monitor*/
-export type StreamStatus = "connecting" | "open" | "error";
-
-/*Definir tipos para los datos del monitor*/
-export type MonitorEvent = {
-	id: number;
-	type: string;
-	source: string;
-	message: string;
-	payload: unknown | null;
-	createdAt: number;
-};
-
-/*Definir el tipo de entrada para crear eventos del monitor*/
-export type MonitorEventInput = {
-	type: string;
-	source?: string;
-	message: string;
-	payload?: unknown;
-};
-
-/*Definir el tipo de estadísticas del monitor*/
-export type MonitorStats = {
-	total: number;
-	byType: Array<{ type: string; count: number }>;
-};
-
-
-export async function getMonitorEvents(limit = 100): Promise<MonitorEvent[]>
-{
-	const res = await fetch(buildUrl(`/api/monitor/events?limit=${limit}`));
-	if (!res.ok)
-		throw new Error("Monitor events fetch failed");
-	const data = (await res.json()) as { events: MonitorEvent[] };
-	return data.events ?? [];
-}
-
-export async function getMonitorStats(): Promise<MonitorStats>
-{
-	const res = await fetch(buildUrl("/api/monitor/stats"));
-	if (!res.ok)
-		throw new Error("Monitor stats fetch failed");
-	return (await res.json()) as MonitorStats;
-}
 
 /* Game API helpers — will connect to real game backend when available */
 export type GameCreateResponse = { gameId: string; map: number[][] };
@@ -188,21 +144,4 @@ export async function joinGame(gameId: string, input: { name: string; class?: st
 	return (await res.json()) as JoinGameResponse;
 }
 
-export async function createMonitorEvent(input: MonitorEventInput): Promise<MonitorEvent>
-{
-	const res = await fetch(buildUrl("/api/monitor/events"), {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(input),
-	});
-	if (!res.ok)
-		throw new Error("Monitor event create failed");
-	const data = (await res.json()) as { event: MonitorEvent };
-	return data.event;
-}
-
-export function createMonitorStream(): EventSource
-{
-	return new EventSource(buildUrl("/api/monitor/stream"));
-}
 

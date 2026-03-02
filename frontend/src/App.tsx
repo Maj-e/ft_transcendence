@@ -6,8 +6,6 @@ import AuthSuccess from "./pages/auth/AuthSuccess";
 import AuthError from "./pages/auth/AuthError";
 import SetPassword from "./pages/auth/SetPassword";
 import LoginLocal from "./pages/auth/LoginLocal";
-import Monitor from "./pages/monitor/Monitor";
-import Stats from "./pages/stats/Stats";
 import Web from "./pages/web/Web";
 import Game from "./pages/Game/Game";
 import Heroes from "./pages/Heroes/Heroes";
@@ -61,8 +59,6 @@ function App() {
 				<Route path="/profile/:userId" element={<Profile />} />
 				<Route path="/auth/set-password" element={<SetPassword />} />
 				<Route path="/auth/login-local" element={<LoginLocal />} />
-				<Route path="/stats" element={<Stats />} />
-				<Route path="/monitor" element={<Monitor />} />
 				<Route path="/web" element={<Web />} />
 				<Route path="/game" element={<Game />} />
 			</Routes>
