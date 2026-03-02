@@ -10,7 +10,7 @@ export default function LoginButton() {
   };
 
   const handleLoginClick = () => {
-    setShowOptions(true);
+    setShowOptions((prev) => !prev);
   };
 
   const handleEmailLogin = () => {
@@ -38,7 +38,7 @@ export default function LoginButton() {
             with 42
           </button>
           <button
-            className="px-6 py-3 text-base text-white cursor-pointer transition-all font-mono hover:bg-white hover:text-black"
+            className="px-6 py-3 text-base text-white uppercase cursor-pointer transition-all font-mono hover:bg-white hover:text-black"
             onClick={handleEmailLogin}
           >
             with Email
