@@ -23,7 +23,7 @@ export default function Landing() {
         style={{ filter }}
       >
         {/* Title and subtitle at top */}
-        <div className="absolute max-w-full px-4 text-center w-full" style={{ top: '60%', transform: 'translateX(6%)' }}>
+        <div className="absolute max-w-full px-4 text-center w-full" style={{ top: '65%', transform: 'translateX(6%)' }}>
           <h1 
             className="mb-4 tracking-widest drop-shadow-[0_0_10px_white] font-light"
             style={{
@@ -56,7 +56,7 @@ export default function Landing() {
         </div>
         
         {/* Login button centered */}
-        <div className="absolute left-1/2 top-1/2 z-20" style={{ transform: 'translate(-50%, -50%)' }}>
+        <div className="absolute left-1/2 top-1/2 z-20" style={{ transform: 'translate(-48%, -50%)' }}>
           <LoginButton />
         </div>
         {/* Dev mode button */}
