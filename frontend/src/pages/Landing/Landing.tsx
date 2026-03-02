@@ -25,10 +25,10 @@ export default function Landing() {
         <div className="max-w-4xl mx-auto px-4 text-center w-full">
           <h1 className="text-5xl mb-4 tracking-widest drop-shadow-[0_0_10px_white]">42RPG</h1>
           <p className="text-xl mb-12 opacity-80">ft_transcendence</p>
-          <div className="relative z-10">
-            <LoginButton />
-
-          </div>
+        </div>
+        {/* Centrage absolu du bouton Login */}
+        <div className="absolute left-1/2 top-1/2 z-20" style={{ transform: 'translate(-50%, -50%)' }}>
+          <LoginButton />
         </div>
         {/* Dev mode button */}
         <button

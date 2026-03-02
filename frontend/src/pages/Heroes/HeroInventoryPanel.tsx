@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Item, ItemSlotRow } from "./ItemSlot";
 
 interface HeroInventoryPanelProps {
@@ -12,33 +12,57 @@ interface HeroInventoryPanelProps {
 export default function HeroInventoryPanel({ hero, items, availableTab, setAvailableTab, setSelectedItem }: HeroInventoryPanelProps) {
   // Helper to check if an item is in available
   const isItemAvailable = (itemId: string) => hero.available && hero.available.includes(itemId);
+
+  // Spells state for equipped spells
+  const [spells, setSpells] = useState<Item[]>([]);
+
+  useEffect(() => {
+    async function fetchSpells() {
+      // Replace with backend endpoint when ready
+      if (hero?.equipped?.spells && hero.equipped.spells.length > 0) {
+        // Simulate fetch, using local items.json
+        const fetched = hero.equipped.spells
+          .map((spellId: string) => items.find(i => i.id === spellId))
+          .filter(Boolean);
+        setSpells(fetched);
+      } else {
+        setSpells([]);
+      }
+    }
+    fetchSpells();
+  }, [hero, items]);
+
   return (
     <div className="ml-[50%] h-screen">
       <div className="flex items-baseline gap-4 mb-4">
-          <h2 className="text-white font-bold text-[44px]">{hero.name}</h2>
-          <div className="text-[#c4a35a] text-[26px]">{hero.class}</div>
+        <h2 className="text-white font-bold text-[44px]">{hero.name}</h2>
+        <div className="text-[#c4a35a] text-[26px]">{hero.class}</div>
       </div>
       <div className="mt-[20px]">
-        <h3 className="text-white font-bold text-[28px] mb-[16px]">Equipped Items</h3>
+        <h3 className="text-white font-bold text-[28px] mb-[16px]">Weapon</h3>
         <ItemSlotRow
-          items={
-            hero.equipped && hero.equipped.equipment.length > 0
-              ? hero.equipped.equipment
-                  .map((itemId: string) => items.find(i => i.id === itemId))
-                  .filter(Boolean)
-              : []
-          }
+          items={hero.equipped?.equipment
+            ?.map((itemId: string) => items.find(i => i.id === itemId))
+            .filter(item => item && item.type === 'weapon') || []}
           onItemClick={item => setSelectedItem(item ? { ...item, _source: 'equipped' } : null)}
         />
-        <div className="my-[18px] mb-[10px] text-white font-semibold text-[22px]">Abilities</div>
+        <h3 className="text-white font-bold text-[28px] mb-[16px]">Armor</h3>
         <ItemSlotRow
-          items={
-            hero.equipped && hero.equipped.actions.length > 0
-              ? hero.equipped.actions
-                  .map((itemId: string) => items.find(i => i.id === itemId))
-                  .filter(Boolean)
-              : []
-          }
+          items={hero.equipped?.equipment
+            ?.map((itemId: string) => items.find(i => i.id === itemId))
+            .filter(item => item && item.type === 'armor') || []}
+          onItemClick={item => setSelectedItem(item ? { ...item, _source: 'equipped' } : null)}
+        />
+        <h3 className="text-white font-bold text-[28px] mb-[16px]">Spells</h3>
+        <ItemSlotRow
+          items={spells}
+          onItemClick={item => setSelectedItem(item ? { ...item, _source: 'equipped' } : null)}
+        />
+        <h3 className="text-white font-bold text-[28px] mb-[16px]">Extra Item</h3>
+        <ItemSlotRow
+          items={hero.equipped?.equipment
+            ?.map((itemId: string) => items.find(i => i.id === itemId))
+            .filter(item => item && item.type !== 'weapon' && item.type !== 'armor') || []}
           onItemClick={item => setSelectedItem(item ? { ...item, _source: 'equipped' } : null)}
         />
         <h3 className="text-white font-bold text-[28px] mt-[40px] mb-[16px]">Available Items</h3>
@@ -56,25 +80,23 @@ export default function HeroInventoryPanel({ hero, items, availableTab, setAvail
           ))}
         </div>
         <ItemSlotRow
-          items={
-            hero.available && hero.available.length > 0
-              ? hero.available
-                  .map((itemId: string) => items.find(i => i.id === itemId))
-                  .filter((item) => {
-                    if (!item) return false;
-                    if (availableTab === 'All') return true;
-                    if (availableTab === 'other') {
-                      return (
-                        item.type !== 'weapon' &&
-                        item.type !== 'armor' &&
-                        item.type !== 'shield' &&
-                        item.type !== 'accessory'
-                      );
-                    }
-                    return item.type === availableTab;
-                  })
-              : []
-          }
+          items={hero.available && hero.available.length > 0
+            ? hero.available
+                .map((itemId: string) => items.find(i => i.id === itemId))
+                .filter((item) => {
+                  if (!item) return false;
+                  if (availableTab === 'All') return true;
+                  if (availableTab === 'other') {
+                    return (
+                      item.type !== 'weapon' &&
+                      item.type !== 'armor' &&
+                      item.type !== 'shield' &&
+                      item.type !== 'accessory'
+                    );
+                  }
+                  return item.type === availableTab;
+                })
+            : []}
           onItemClick={item => setSelectedItem(item ? { ...item, _source: 'available' } : null)}
         />
       </div>
