@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import HeroModelViewer from "./HeroModelViewer";
 import { useNavigate } from "react-router-dom";
+import { apiFetch } from "../../lib/api";
+import { getCurrentUser } from "../../lib/auth";
 
 export default function BaseClassSelector() {
   const [baseClasses, setBaseClasses] = useState<any[]>([]);
@@ -10,7 +12,12 @@ export default function BaseClassSelector() {
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    getCurrentUser().then(u => setUserId(u?.id ?? null));
+  }, []);
 
   useEffect(() => {
     fetch('/src/pages/Heroes/characterClasses.json')
@@ -37,15 +44,16 @@ export default function BaseClassSelector() {
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const res = await fetch("/api/player/me/characters", {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (userId) headers["x-user-id"] = userId;
+      const res = await apiFetch("/api/player/me/characters", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers,
         body: JSON.stringify({ name, className: selectedClass })
       });
       if (!res.ok) throw new Error("Failed to create character");
       const data = await res.json();
+      console.log("Character created:", data);
       // Redirect to HeroDetails page for the new character
       navigate(`/heroes/${data.id}`);
     } catch (err: any) {

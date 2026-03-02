@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Navbar from "../../components/Navbar/Navbar";
 import HeroCard from "./HeroCard";
 import { apiFetch } from "../../lib/api";
+import { getCurrentUser } from "../../lib/auth";
 import BaseClassSelector from "./BaseClassSelector";
 
 
@@ -11,10 +12,18 @@ export default function Heroes() {
   const [showBaseClasses, setShowBaseClasses] = useState(false);
   const [baseClasses, setBaseClasses] = useState<any[]>([]);
   useEffect(() => {
-    apiFetch('/api/player/me/characters')
-      .then(res => res.ok ? res.json() : [])
-      .then(setHeroes)
-      .catch(() => setHeroes([]));
+    getCurrentUser().then(u => {
+      const headers: Record<string, string> = {};
+      if (u?.id) headers["x-user-id"] = u.id;
+      apiFetch('/api/player/me/characters', { headers })
+        .then(res => res.ok ? res.json() : [])
+        .then((data: any[]) => setHeroes(data.map(h => ({
+          ...h,
+          class: h.className,
+          stats: { STR: h.str, DEX: h.dex, CON: h.con, INT: h.int, Melee: h.melee, Ranged: h.ranged, Magic: h.magic },
+        }))))
+        .catch(() => setHeroes([]));
+    });
   }, []);
 
   const handleShowBaseClasses = () => {

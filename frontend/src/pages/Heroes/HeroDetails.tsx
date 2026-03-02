@@ -7,6 +7,8 @@ import HeroInventoryPanel from "./HeroInventoryPanel";
 import Navbar from "../../components/Navbar/Navbar";
 import FirefliesBackground from "../../FirefliesBackground";
 import { ItemSlot, ItemSlotRow, Item } from "./ItemSlot";
+import { apiFetch } from "../../lib/api";
+import { getCurrentUser } from "../../lib/auth";
 
 export default function HeroDetails() {
   const { id } = useParams<{ id: string }>();
@@ -16,10 +18,19 @@ export default function HeroDetails() {
   const [availableTab, setAvailableTab] = useState<string>('All');
 
   useEffect(() => {
-    fetch('/src/pages/Heroes/heroes.json')
-      .then(res => res.json())
-      .then(data => setHero(data.find((h: any) => h.id === id)))
-      .catch(() => setHero(null));
+    if (!id) return;
+    getCurrentUser().then(u => {
+      const headers: Record<string, string> = {};
+      if (u?.id) headers["x-user-id"] = u.id;
+      apiFetch(`/api/player/characters/${id}`, { headers })
+        .then(res => res.ok ? res.json() : Promise.reject())
+        .then((h: any) => setHero({
+          ...h,
+          class: h.className,
+          stats: { STR: h.str, DEX: h.dex, CON: h.con, INT: h.int, Melee: h.melee, Ranged: h.ranged, Magic: h.magic },
+        }))
+        .catch(() => setHero(null));
+    });
     fetch('/src/pages/Heroes/items.json')
       .then(res => res.json())
       .then(setItems)
