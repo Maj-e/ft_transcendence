@@ -18,29 +18,33 @@ export default function LoginButton() {
   };
 
   return (
-    <div>
-      <button
-        className="px-6 py-3 text-xl bg-black border-2 border-white text-white cursor-pointer transition-all uppercase font-mono hover:bg-white hover:text-black hover:shadow-lg"
-        onClick={handleLoginClick}
-      >
-        Login
-      </button>
-      {showOptions && (
-        <div className="mt-2 flex flex-col gap-2">
-          <button
-            className="px-6 py-3 text-lg bg-black border-2 border-white text-white cursor-pointer transition-all uppercase font-mono hover:bg-white hover:text-black hover:shadow-lg"
-            onClick={handleLogin}
-          >
-            Login with 42
-          </button>
-          <button
-            className="px-6 py-3 text-base bg-transparent border border-white/40 text-white cursor-pointer transition-all font-mono hover:bg-white hover:text-black"
-            onClick={handleEmailLogin}
-          >
-            Login with Email
-          </button>
-        </div>
-      )}
+    <div className="flex flex-col items-center">
+      <div className={`flex flex-col transition-all duration-300 border-2 border-white bg-black ${showOptions ? '' : ''} w-fit`}>
+        <button
+          className={`px-6 py-3 text-xl text-white cursor-pointer transition-all uppercase font-mono hover:bg-white hover:text-black hover:shadow-lg ${showOptions ? '' : ''}`}
+          onClick={handleLoginClick}
+          style={{ borderBottom: showOptions ? '1px solid white' : undefined }}
+        >
+          Login
+        </button>
+        {showOptions && (
+          <div className="flex flex-col">
+            <button
+              className="px-6 py-3 text-lg text-white cursor-pointer transition-all uppercase font-mono hover:bg-white hover:text-black hover:shadow-lg border-t border-white"
+              onClick={handleLogin}
+              style={{ borderBottom: '1px solid white' }}
+            >
+              with 42
+            </button>
+            <button
+              className="px-6 py-3 text-base text-white cursor-pointer transition-all font-mono hover:bg-white hover:text-black"
+              onClick={handleEmailLogin}
+            >
+              with Email
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
