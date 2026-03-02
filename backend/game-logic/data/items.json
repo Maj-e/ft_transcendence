@@ -13,8 +13,9 @@
 
   "small_shield": {
     "id": "it02",
-    "category": "equipment",
+    "category": "shield",
     "name": "Small shield",
+    "class": "fighter",
     "type": "passive",
     "range": 0,
     "cost": 5,
@@ -37,6 +38,7 @@
     "id": "it04",
     "category": "equipment",
     "name": "Full armor",
+    "class": "fighter",
     "type": "passive",
     "range": 0,
     "cost": 15,
@@ -69,7 +71,8 @@
 
   "large_shield": {
     "id": "it07",
-    "category": "equipment",
+    "category": "shield",
+    "class": "fighter",
     "name": "Large shield",
     "type": "passive",
     "range": 0,

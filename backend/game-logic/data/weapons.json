@@ -68,8 +68,8 @@
   "two_handed_axe": {
     "id": "we06",
     "name": "Two-Handed Axe",
-    "type": "barbarian",
-    "class": "any",
+    "type": "melee",
+    "class": "barbarian",
     "handedness": "two",
     "range": 2,
     "cost": 0,

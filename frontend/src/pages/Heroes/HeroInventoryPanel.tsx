@@ -57,23 +57,21 @@ export default function HeroInventoryPanel({ hero, items, availableTab, setAvail
         </div>
         <ItemSlotRow
           items={
-            hero.available && hero.available.length > 0
-              ? hero.available
-                  .map((itemId: string) => items.find(i => i.id === itemId))
-                  .filter((item) => {
-                    if (!item) return false;
-                    if (availableTab === 'All') return true;
-                    if (availableTab === 'other') {
-                      return (
-                        item.type !== 'weapon' &&
-                        item.type !== 'armor' &&
-                        item.type !== 'shield' &&
-                        item.type !== 'accessory'
-                      );
-                    }
-                    return item.type === availableTab;
-                  })
-              : []
+            items.filter(item => {
+              if (item.className && item.className !== 'any' && item.className !== (hero.class ?? '').toLowerCase()) return false;
+              if (hero.available && hero.available.includes(item.id)) return false;
+              if (availableTab === 'All') return true;
+              if (availableTab === 'other') {
+                return (
+                  item.type !== 'weapon' &&
+                  item.type !== 'armor' &&
+                  item.type !== 'shield' &&
+                  item.type !== 'spell' &&
+                  item.type !== 'talent'
+                );
+              }
+              return item.type === availableTab;
+            })
           }
           onItemClick={item => setSelectedItem(item ? { ...item, _source: 'available' } : null)}
         />

@@ -14,10 +14,10 @@ export class CharacterEntity {
   @Column()
   userId: string;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', nullable: true })
   coalition: string | null;
 
-  @Column({ nullable: true })
+  @Column({ type: 'varchar', nullable: true })
   coalitionColor: string | null;
 
   @Column()

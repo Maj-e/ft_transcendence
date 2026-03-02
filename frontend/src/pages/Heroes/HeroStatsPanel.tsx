@@ -7,9 +7,11 @@ interface HeroStatsPanelProps {
   hero: any;
   selectedItem: Item | null;
   setSelectedItem: (item: Item | null) => void;
+  onEquip: (item: Item) => void;
+  onUnequip: (item: Item) => void;
 }
 
-export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem }: HeroStatsPanelProps) {
+export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem, onEquip, onUnequip }: HeroStatsPanelProps) {
   return (
     <div className="ml-20 h-screen fixed left-0 z-10 flex flex-col items-stretch justify-start min-w-[340px] max-w-[600px] w-[38%] p-6">
       <div className="bg-gray-800/90 rounded-2xl shadow-lg flex flex-col gap-8 p-8 w-full">
@@ -27,11 +29,11 @@ export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem }: 
                 <div className="font-bold text-lg">{selectedItem.name}</div>
                 <div className="flex-1" />
                 {selectedItem._source === 'available' ? (
-                  <button className="w-24 h-10 flex items-center justify-center rounded-xl bg-green-500 hover:bg-green-600 text-white font-bold text-2xl focus:outline-none ml-2 transition-all duration-200" title="Plus">
+                  <button className="w-24 h-10 flex items-center justify-center rounded-xl bg-green-500 hover:bg-green-600 text-white font-bold text-2xl focus:outline-none ml-2 transition-all duration-200" title="Plus" onClick={() => onEquip(selectedItem!)}>
                     <span className="text-3xl">+</span>
                   </button>
                 ) : (
-                  <button className="w-24 h-10 flex items-center justify-center rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-2xl focus:outline-none ml-2 transition-all duration-200" title="Moins">
+                  <button className="w-24 h-10 flex items-center justify-center rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-2xl focus:outline-none ml-2 transition-all duration-200" title="Moins" onClick={() => onUnequip(selectedItem!)}>
                     <span className="text-3xl">-</span>
                   </button>
                 )}
