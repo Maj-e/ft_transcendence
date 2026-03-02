@@ -1,6 +1,6 @@
 [
   {
-    "id": "fighter 1",
+    "id": "fighter1",
     "name": "Fighter name",
     "class": "fighter",
     "stats": { "str": 8, "dex": 6, "con": 7, "int": 3, "melee": 9, "ranged": 4, "magic": 2 },
@@ -94,7 +94,7 @@
     ]
   },
   {
-    "id": "ranger",
+    "id": "ranger1",
     "name": "Ranger",
     "class": "ranger",
     "stats": { "str": 5, "dex": 9, "con": 5, "int": 4, "melee": 6, "ranged": 9, "magic": 1 },
@@ -149,7 +149,7 @@
     ]
   },
   {
-    "id": "ranger",
+    "id": "ranger2",
     "name": "Ranger",
     "class": "ranger",
     "stats": { "str": 5, "dex": 9, "con": 5, "int": 4, "melee": 6, "ranged": 9, "magic": 1 },
@@ -162,7 +162,7 @@
     ]
   },
     {
-    "id": "ranger",
+    "id": "ranger3",
     "name": "Ranger",
     "class": "ranger",
     "stats": { "str": 5, "dex": 9, "con": 5, "int": 4, "melee": 6, "ranged": 9, "magic": 1 },
@@ -175,7 +175,7 @@
     ]
   },
     {
-    "id": "ranger",
+    "id": "ranger4",
     "name": "Ranger",
     "class": "ranger",
     "stats": { "str": 5, "dex": 9, "con": 5, "int": 4, "melee": 6, "ranged": 9, "magic": 1 },
@@ -188,7 +188,7 @@
     ]
   },
     {
-    "id": "ranger",
+    "id": "ranger5",
     "name": "Ranger",
     "class": "ranger",
     "stats": { "str": 5, "dex": 9, "con": 5, "int": 4, "melee": 6, "ranged": 9, "magic": 1 },
@@ -201,7 +201,7 @@
     ]
   },
     {
-    "id": "ranger",
+    "id": "ranger6",
     "name": "Ranger",
     "class": "ranger",
     "stats": { "str": 5, "dex": 9, "con": 5, "int": 4, "melee": 6, "ranged": 9, "magic": 1 },
@@ -214,7 +214,7 @@
     ]
   },
     {
-    "id": "ranger",
+    "id": "ranger7",
     "name": "Ranger",
     "class": "ranger",
     "stats": { "str": 5, "dex": 9, "con": 5, "int": 4, "melee": 6, "ranged": 9, "magic": 1 },
@@ -227,7 +227,7 @@
     ]
   },
   {
-    "id": "mage",
+    "id": "mage1",
     "name": "Mage",
     "class": "mage",
     "stats": { "str": 2, "dex": 4, "con": 3, "int": 10, "melee": 2, "ranged": 5, "magic": 10 },
@@ -251,60 +251,67 @@
     "available": ["sword_iron", "bow_wooden"]
   },
     {
-    "id": "mage2",
-    "name": "Mage2",
+    "id": "mage3",
+    "name": "Mage3",
     "class": "mage",
     "stats": { "str": 2, "dex": 4, "con": 3, "int": 10, "melee": 2, "ranged": 5, "magic": 10 },
     "equipped": ["robe_apprentice", "amulet_health"],
     "available": ["sword_iron", "bow_wooden"]
   },
     {
-    "id": "mage2",
-    "name": "Mage2",
+    "id": "mage4",
+    "name": "Mage4",
     "class": "mage",
     "stats": { "str": 2, "dex": 4, "con": 3, "int": 10, "melee": 2, "ranged": 5, "magic": 10 },
     "equipped": ["robe_apprentice", "amulet_health"],
     "available": ["sword_iron", "bow_wooden"]
   },
     {
-    "id": "mage2",
-    "name": "Mage2",
+    "id": "mage5",
+    "name": "Mage5",
     "class": "mage",
     "stats": { "str": 2, "dex": 4, "con": 3, "int": 10, "melee": 2, "ranged": 5, "magic": 10 },
     "equipped": ["robe_apprentice", "amulet_health"],
     "available": ["sword_iron", "bow_wooden"]
   },
     {
-    "id": "mage2",
-    "name": "Mage2",
+    "id": "mage6",
+    "name": "Mage6",
     "class": "mage",
     "stats": { "str": 2, "dex": 4, "con": 3, "int": 10, "melee": 2, "ranged": 5, "magic": 10 },
     "equipped": ["robe_apprentice", "amulet_health"],
     "available": ["sword_iron", "bow_wooden"]
   },
     {
-    "id": "mage2",
-    "name": "Mage2",
+    "id": "mage7",
+    "name": "Mage7",
     "class": "mage",
     "stats": { "str": 2, "dex": 4, "con": 3, "int": 10, "melee": 2, "ranged": 5, "magic": 10 },
     "equipped": ["robe_apprentice", "amulet_health"],
     "available": ["sword_iron", "bow_wooden"]
   },
     {
-    "id": "mage2",
-    "name": "Mage2",
+    "id": "mage8",
+    "name": "Mage8",
     "class": "mage",
     "stats": { "str": 2, "dex": 4, "con": 3, "int": 10, "melee": 2, "ranged": 5, "magic": 10 },
     "equipped": ["robe_apprentice", "amulet_health"],
     "available": ["sword_iron", "bow_wooden"]
   },
     {
-    "id": "mage2",
-    "name": "Mage2",
+    "id": "mage9",
+    "name": "Mage9",
+    "class": "mage",
+    "stats": { "str": 2, "dex": 4, "con": 3, "int": 10, "melee": 2, "ranged": 5, "magic": 10 },
+    "equipped": ["robe_apprentice", "amulet_health"],
+    "available": ["sword_iron", "bow_wooden"]
+  },
+    {
+    "id": "mage10",
+    "name": "Mage10",
     "class": "mage",
     "stats": { "str": 2, "dex": 4, "con": 3, "int": 10, "melee": 2, "ranged": 5, "magic": 10 },
     "equipped": ["robe_apprentice", "amulet_health"],
     "available": ["sword_iron", "bow_wooden"]
   }
-
 ]
