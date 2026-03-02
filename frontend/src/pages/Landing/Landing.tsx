@@ -23,9 +23,20 @@ export default function Landing() {
         style={{ filter }}
       >
         {/* Title and subtitle at top */}
-        <div className="absolute max-w-4xl mx-auto px-4 text-center w-full" style={{ top: '10%' }}>
-          <h1 className="text-5xl mb-4 tracking-widest drop-shadow-[0_0_10px_white]">42RPG</h1>
-          <p className="text-xl opacity-80">ft_transcendence</p>
+        <div className="absolute max-w-full px-4 text-center w-full" style={{ top: '6%', transform: 'translateX(6%)' }}>
+          <h1 
+            className="mb-4 tracking-widest drop-shadow-[0_0_10px_white] font-light"
+            style={{
+              fontSize: 'clamp(3.4rem, 22vw, 9rem)',
+              letterSpacing: '1.2em',
+              lineHeight: 1.1,
+              textTransform: 'uppercase',
+              fontWeight: 300,
+              fontFamily: 'Georgia, serif',
+            }}
+          >
+            42RPG
+          </h1>
         </div>
         
         {/* Login button centered */}
@@ -64,14 +75,6 @@ export default function Landing() {
           <p className="max-w-2xl mx-auto mt-8 text-lg leading-relaxed opacity-95 text-gray-300">
             42RPG is a small multiplayer game built to fulfill the Transcendence project objectives. It showcases core gameplay mechanics, matchmaking, and real-time interactions implemented by the student team.
           </p>
-          <p className="mt-4 text-base opacity-80">If you're not from 42 you can</p>
-          <button
-            className="mt-4 inline-block cursor-pointer px-8 py-3 bg-yellow-500 hover:bg-yellow-600 text-black font-bold rounded transition text-lg"
-            onClick={() => navigate("/game")}
-            aria-label="Try the demo"
-          >
-            Try the demo
-          </button>
         </div>
       </div>
     </>
