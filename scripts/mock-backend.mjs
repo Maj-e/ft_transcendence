@@ -1227,6 +1227,220 @@ const server = createServer(async (req, res) => {
       return;
     }
 
+    // ── GET /api/player/me/characters/:id/name ────────────────────────────────
+    const myNameMatch = routeMatch(pathname, /^\/api\/player\/me\/characters\/([0-9a-fA-F-]+)\/name$/);
+    if (myNameMatch && req.method === "GET") {
+      const userId = extractUserIdFromRequest(req, sessions);
+      const character = db.characters.find((c) => c.id === myNameMatch[1]);
+      if (!character) { sendJson(res, 404, { message: "Character not found" }, corsHeaders); return; }
+      if (!userId || character.userId !== userId) { sendJson(res, 403, { message: "Cannot access another user's character" }, corsHeaders); return; }
+      sendJson(res, 200, { characterId: character.id, name: character.name }, corsHeaders);
+      return;
+    }
+
+    // ── GET /api/player/characters/by-user/:userId/class/:className ───────────
+    const byUserClassMatch = routeMatch(pathname, /^\/api\/player\/characters\/by-user\/([0-9a-fA-F-]+)\/class\/([^/]+)$/);
+    if (byUserClassMatch && req.method === "GET") {
+      const [, userId, rawClass] = byUserClassMatch;
+      const norm = normalizeClassName(rawClass);
+      sendJson(res, 200, db.characters.filter((c) => c.userId === userId && (norm === "any" || c.className === norm)), corsHeaders);
+      return;
+    }
+
+    // ── PATCH /api/player/characters/by-user/:userId/customization-points ─────
+    const cpByUserMatch = routeMatch(pathname, /^\/api\/player\/characters\/by-user\/([0-9a-fA-F-]+)\/customization-points$/);
+    if (cpByUserMatch && req.method === "PATCH") {
+      const userId = cpByUserMatch[1];
+      const body = await readBody(req);
+      const points = Number(body.customizationPoints ?? body.points);
+      if (!Number.isFinite(points)) { sendJson(res, 400, { message: "customizationPoints must be a number" }, corsHeaders); return; }
+      const updated = db.characters.filter((c) => c.userId === userId);
+      for (const c of updated) { c.maxCustomizationPoints = points; c.updatedAt = nowIso(); }
+      const owner = getUserById(db, userId);
+      if (owner) { owner.customizationPoints = points; owner.updatedAt = nowIso(); }
+      persistDb(db);
+      sendJson(res, 200, { updated: updated.length, customizationPoints: points }, corsHeaders);
+      return;
+    }
+
+    // ── DELETE /api/player/by-user/:userId ────────────────────────────────────
+    const deleteByUserMatch = routeMatch(pathname, /^\/api\/player\/by-user\/([0-9a-fA-F-]+)$/);
+    if (deleteByUserMatch && req.method === "DELETE") {
+      const userId = deleteByUserMatch[1];
+      const before = db.characters.length;
+      db.characters = db.characters.filter((c) => c.userId !== userId);
+      persistDb(db);
+      sendJson(res, 200, { deleted: before - db.characters.length }, corsHeaders);
+      return;
+    }
+
+    // ── POST /api/player/characters (service — accepts x-user-id) ────────────
+    if (pathname === "/api/player/characters" && req.method === "POST") {
+      const body = await readBody(req);
+      const userId = String(body.userId || req.headers["x-user-id"] || "").trim();
+      const name = String(body.name || "").trim();
+      const className = normalizeClassName(body.className || "fighter");
+      const owner = getUserById(db, userId);
+      if (!owner) { sendJson(res, 404, { message: "User not found" }, corsHeaders); return; }
+      if (name.length < 2) { sendJson(res, 400, { message: "name must have at least 2 characters" }, corsHeaders); return; }
+      const maxCP = Number(body.maxCustomizationPoints ?? owner.customizationPoints ?? 20);
+      const character = createCharacter({ userId, name, className, maxCustomizationPoints: Number.isFinite(maxCP) ? maxCP : 20 });
+      db.characters.push(character);
+      persistDb(db);
+      sendJson(res, 201, character, corsHeaders);
+      return;
+    }
+
+    // ── GET /api/player/characters (all — service) ────────────────────────────
+    if (pathname === "/api/player/characters" && req.method === "GET") {
+      sendJson(res, 200, db.characters, corsHeaders);
+      return;
+    }
+
+    // ── GET|PATCH|DELETE /api/player/characters/:id/progression ──────────────
+    const charProgressMatch = routeMatch(pathname, /^\/api\/player\/characters\/([0-9a-fA-F-]+)\/progression$/);
+    if (charProgressMatch && req.method === "GET") {
+      const character = db.characters.find((c) => c.id === charProgressMatch[1]);
+      if (!character) { sendJson(res, 404, { message: "Character not found" }, corsHeaders); return; }
+      sendJson(res, 200, progressionSnapshot(character), corsHeaders);
+      return;
+    }
+
+    // ── GET /api/player/characters/:id/stats/:stat ────────────────────────────
+    const charOneStatMatch = routeMatch(pathname, /^\/api\/player\/characters\/([0-9a-fA-F-]+)\/stats\/([a-zA-Z_]+)$/);
+    if (charOneStatMatch && req.method === "GET") {
+      const character = db.characters.find((c) => c.id === charOneStatMatch[1]);
+      if (!character) { sendJson(res, 404, { message: "Character not found" }, corsHeaders); return; }
+      const stat = parseStatName(charOneStatMatch[2]);
+      if (!stat) { sendJson(res, 400, { message: `Unsupported stat "${charOneStatMatch[2]}"` }, corsHeaders); return; }
+      const computed = computeStatContext(character, catalog);
+      const base = computed.base[stat] || 0;
+      const mods = computed.mods[stat] || 0;
+      sendJson(res, 200, { characterId: character.id, stat, base, mods, total: base + mods }, corsHeaders);
+      return;
+    }
+
+    // ── GET /api/player/characters/:id/stats ──────────────────────────────────
+    const charStatsMatch = routeMatch(pathname, /^\/api\/player\/characters\/([0-9a-fA-F-]+)\/stats$/);
+    if (charStatsMatch && req.method === "GET") {
+      const character = db.characters.find((c) => c.id === charStatsMatch[1]);
+      if (!character) { sendJson(res, 404, { message: "Character not found" }, corsHeaders); return; }
+      const computed = computeStatContext(character, catalog);
+      const tracked = ["str", "dex", "int", "con", "melee", "ranged", "magic", "maxHP"];
+      const stats = {};
+      const flat = {};
+      for (const key of tracked) {
+        const base = computed.base[key] || 0;
+        const mods = computed.mods[key] || 0;
+        stats[key] = { base, mods, total: base + mods };
+        flat[`${key}_base`] = base;
+        flat[`${key}_mods`] = mods;
+        flat[`${key}_total`] = base + mods;
+      }
+      sendJson(res, 200, { characterId: character.id, className: character.className, stats, flat, sources: { passiveTalents: computed.passiveTalentIds, equipped: computed.equippedIds } }, corsHeaders);
+      return;
+    }
+
+    // ── POST /api/player/characters/:id/unlock ────────────────────────────────
+    const svcUnlockMatch = routeMatch(pathname, /^\/api\/player\/characters\/([0-9a-fA-F-]+)\/unlock$/);
+    if (svcUnlockMatch && req.method === "POST") {
+      const character = db.characters.find((c) => c.id === svcUnlockMatch[1]);
+      if (!character) { sendJson(res, 404, { message: "Character not found" }, corsHeaders); return; }
+      const body = await readBody(req);
+      const type = String(body.type || "").toLowerCase();
+      const elementId = String(body.elementId || "").trim();
+      const element = getCatalogElement(catalog, type, elementId);
+      if (!element) { sendJson(res, 404, { message: "Catalog element not found" }, corsHeaders); return; }
+      if (!isCompatible(element, character.className)) { sendJson(res, 400, { message: `Element not compatible with class ${character.className}` }, corsHeaders); return; }
+      if (isOwned(character, type, elementId)) { sendJson(res, 409, { message: "Already owned" }, corsHeaders); return; }
+      if (character.currentCustomizationPoints < element.cost) { sendJson(res, 409, { message: "Not enough customization points" }, corsHeaders); return; }
+      character.currentCustomizationPoints -= element.cost;
+      addOwned(character, type, elementId);
+      character.updatedAt = nowIso();
+      persistDb(db);
+      sendJson(res, 200, progressionSnapshot(character), corsHeaders);
+      return;
+    }
+
+    // ── POST /api/player/characters/:id/equip ─────────────────────────────────
+    const svcEquipMatch = routeMatch(pathname, /^\/api\/player\/characters\/([0-9a-fA-F-]+)\/equip$/);
+    if (svcEquipMatch && req.method === "POST") {
+      const character = db.characters.find((c) => c.id === svcEquipMatch[1]);
+      if (!character) { sendJson(res, 404, { message: "Character not found" }, corsHeaders); return; }
+      const body = await readBody(req);
+      const type = String(body.type || "").toLowerCase();
+      const elementId = String(body.elementId || "").trim();
+      const slot = typeof body.slot === "number" ? body.slot : undefined;
+      const element = getCatalogElement(catalog, type, elementId);
+      if (!element) { sendJson(res, 404, { message: "Catalog element not found" }, corsHeaders); return; }
+      if (!isCompatible(element, character.className)) { sendJson(res, 400, { message: `Element not compatible with class ${character.className}` }, corsHeaders); return; }
+      if (!isOwned(character, type, elementId)) { sendJson(res, 400, { message: "Cannot equip non-owned element" }, corsHeaders); return; }
+      if (type === "item" && String(element.raw?.category || "") === "potion") {
+        character.equippedPotion = elementId;
+      } else {
+        const limit = equipLimit(character.className, type);
+        if (limit <= 0) { sendJson(res, 400, { message: `Class ${character.className} cannot equip ${type}s` }, corsHeaders); return; }
+        if (type === "talent") character.equippedTalents = assignSlot(character.equippedTalents, elementId, slot, limit);
+        else if (type === "spell") character.equippedSpells = assignSlot(character.equippedSpells, elementId, slot, limit);
+        else if (type === "weapon") character.equippedWeapons = assignSlot(character.equippedWeapons, elementId, slot, limit);
+        else if (type === "item") character.equippedItems = assignSlot(character.equippedItems, elementId, slot, limit);
+      }
+      character.updatedAt = nowIso();
+      persistDb(db);
+      sendJson(res, 200, progressionSnapshot(character), corsHeaders);
+      return;
+    }
+
+    // ── POST /api/player/characters/:id/unequip ───────────────────────────────
+    const svcUnequipMatch = routeMatch(pathname, /^\/api\/player\/characters\/([0-9a-fA-F-]+)\/unequip$/);
+    if (svcUnequipMatch && req.method === "POST") {
+      const character = db.characters.find((c) => c.id === svcUnequipMatch[1]);
+      if (!character) { sendJson(res, 404, { message: "Character not found" }, corsHeaders); return; }
+      const body = await readBody(req);
+      const type = String(body.type || "").toLowerCase();
+      const elementId = typeof body.elementId === "string" ? body.elementId : undefined;
+      const slot = typeof body.slot === "number" ? body.slot : undefined;
+      if (type === "talent") character.equippedTalents = removeFromEquipped(character.equippedTalents, elementId, slot);
+      else if (type === "spell") character.equippedSpells = removeFromEquipped(character.equippedSpells, elementId, slot);
+      else if (type === "weapon") character.equippedWeapons = removeFromEquipped(character.equippedWeapons, elementId, slot);
+      else if (type === "item") {
+        if (elementId && character.equippedPotion === elementId) character.equippedPotion = null;
+        character.equippedItems = removeFromEquipped(character.equippedItems, elementId, slot);
+      }
+      character.updatedAt = nowIso();
+      persistDb(db);
+      sendJson(res, 200, progressionSnapshot(character), corsHeaders);
+      return;
+    }
+
+    // ── GET|PATCH|DELETE /api/player/characters/:id ───────────────────────────
+    const charByIdMatch = routeMatch(pathname, /^\/api\/player\/characters\/([0-9a-fA-F-]+)$/);
+    if (charByIdMatch && req.method === "GET") {
+      const character = db.characters.find((c) => c.id === charByIdMatch[1]);
+      if (!character) { sendJson(res, 404, { message: "Character not found" }, corsHeaders); return; }
+      sendJson(res, 200, character, corsHeaders);
+      return;
+    }
+    if (charByIdMatch && req.method === "PATCH") {
+      const character = db.characters.find((c) => c.id === charByIdMatch[1]);
+      if (!character) { sendJson(res, 404, { message: "Character not found" }, corsHeaders); return; }
+      const body = await readBody(req);
+      const allowed = ["name", "str", "dex", "int", "con", "melee", "ranged", "magic", "currentHP", "magicPoints", "statusMessage"];
+      for (const key of allowed) { if (key in body) character[key] = body[key]; }
+      character.updatedAt = nowIso();
+      persistDb(db);
+      sendJson(res, 200, character, corsHeaders);
+      return;
+    }
+    if (charByIdMatch && req.method === "DELETE") {
+      const idx = db.characters.findIndex((c) => c.id === charByIdMatch[1]);
+      if (idx < 0) { sendJson(res, 404, { message: "Character not found" }, corsHeaders); return; }
+      db.characters.splice(idx, 1);
+      persistDb(db);
+      sendNoContent(res, corsHeaders);
+      return;
+    }
+
     const friendsUserMatch = routeMatch(pathname, /^\/api\/friends\/user\/([0-9a-fA-F-]+)$/);
     if (friendsUserMatch && req.method === "GET") {
       const userId = friendsUserMatch[1];

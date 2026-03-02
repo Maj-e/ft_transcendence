@@ -3,14 +3,15 @@ import { useEffect, useState } from "react";
 // import heroes from './heroes.json'
 import Navbar from "../../components/Navbar/Navbar";
 import HeroCard from "./HeroCard";
+import { apiFetch } from "../../lib/api";
 
 
 export default function Heroes() {
   const [heroes, setHeroes] = useState<any[]>([]);
   const [visibleCount, setVisibleCount] = useState(6);
   useEffect(() => {
-    fetch('/src/pages/Heroes/heroes.json')
-      .then(res => res.json())
+    apiFetch('/api/player/me/characters')
+      .then(res => res.ok ? res.json() : [])
       .then(setHeroes)
       .catch(() => setHeroes([]));
   }, []);
