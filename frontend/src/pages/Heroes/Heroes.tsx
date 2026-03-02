@@ -32,7 +32,7 @@ export default function Heroes() {
       <div className="max-w-7xl mx-auto mt-16">
         <div className="flex justify-end mb-8">
           <button
-              className="px-6 py-2 bg-yellow-400 hover:bg-yellow-300 text-black font-bold rounded transition shadow-sm shadow-yellow-400/70"
+              className="px-6 py-2 bg-yellow-400 drop-shadow-[0_0_5px_yellow] hover:bg-yellow-300 text-black font-bold rounded transition shadow-sm shadow-yellow-400/70"
             onClick={handleShowBaseClasses}
           >
             {showBaseClasses ? "Show characters" : "Add a new Hero"}
@@ -51,9 +51,9 @@ export default function Heroes() {
               ))}
             </div>
             {visibleCount < heroes.length && (
-              <div className="flex justify-center mt-20">
-                <button
-                  className="px-6 py-2 bg-yellow-400 hover:bg-yellow-300 text-black font-bold rounded transition shadow-lg shadow-yellow-400/70"
+                <div className="flex justify-center mt-10 mb-16">
+                  <button
+                  className="px-6 py-2 drop-shadow-[0_0_5px_yellow] bg-yellow-400 hover:bg-yellow-300 text-black font-bold rounded transition shadow-lg shadow-yellow-400/70"
                   onClick={() => setVisibleCount(v => v + 6)}
                 >
                   Show more
