@@ -289,10 +289,13 @@ cp env_example .env
 
 Open `.env` and fill in every value:
 
+***IMPORTANT: for all the features to work, use your IP and NOT localhost***
+
 ```dotenv
 # 42 OAuth2 — obtain from https://profile.intra.42.fr/oauth/applications
 FT_CLIENT_ID=<your_client_id>
 FT_CLIENT_SECRET=<your_client_secret>
+
 FT_REDIRECT_URI=https://<YOUR_IP_OR_HOSTNAME>:8443/api/auth/callback
 
 # JWT — generate with:  openssl rand -base64 128

@@ -77,6 +77,8 @@ export default class BaseClass {
 		this.equippedPotion = null;
 
 		this.teamId;
+		this.coalition = null;
+		this.coalitionColor = null;
 	}
 
 	//	Modifiers

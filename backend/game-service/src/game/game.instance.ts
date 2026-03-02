@@ -1,4 +1,5 @@
 import { TurnManager, CharacterFactory, map } from "@game/logic";
+import { CoalitionInfo, normalizeCoalitionName, resolveCoalitionColor } from "../shared/coalitions";
 
 const TEAMS = ['red', 'blue'];
 
@@ -12,15 +13,15 @@ export class GameInstance {
     createdAt = Date.now();
     lastActivityAt = Date.now();
     spectators: { id: string; name: string }[] = [];
-    gameMode: 'ffa' | 'teams' = 'ffa';
+    gameMode: 'ffa' | 'teams' | 'coalitions' = 'ffa';
 
-    constructor(id: string, mapSize: number, gameMode: 'ffa' | 'teams' = 'ffa') {
+    constructor(id: string, mapSize: number, gameMode: 'ffa' | 'teams' | 'coalitions' = 'ffa') {
         this.id = id;
         this.gameMode = gameMode;
         this.turnManager = new TurnManager([], map, gameMode);
     }
 
-    addPlayer(userId:string, name:string, classType:string) {
+    addPlayer(userId:string, name:string, classType:string, coalitionInfo?: CoalitionInfo | null) {
         const existing = this.getPlayer(userId);
         if (existing) return { success: true, playerId: userId, state: this.state() };
 
@@ -33,8 +34,15 @@ export class GameInstance {
         const char = CharacterFactory.create(classType, name);
         char.id = userId;
         char.position = this.turnManager.generateRandomPosition();
+        if (coalitionInfo) {
+            char.coalition = normalizeCoalitionName(coalitionInfo.coalition);
+            char.coalitionColor =
+                coalitionInfo.coalitionColor ?? resolveCoalitionColor(char.coalition);
+        }
         if (this.gameMode === 'teams') {
             char.teamId = this.assignTeam();
+        } else if (this.gameMode === 'coalitions') {
+            char.teamId = normalizeCoalitionName(coalitionInfo?.coalition) ?? null;
         }
 
         this.players.push(char);

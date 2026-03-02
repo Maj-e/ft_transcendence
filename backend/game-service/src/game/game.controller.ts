@@ -25,7 +25,7 @@ export class GameController {
   }
 
   @Post('create')
-  create(@Body() body: { mapSize?: number; gameMode?: 'ffa' | 'teams' }) {
+  create(@Body() body: { mapSize?: number; gameMode?: 'ffa' | 'teams' | 'coalitions' }) {
     const mapSize = body?.mapSize ?? 20;
     const gameMode = body?.gameMode ?? 'ffa';
 
@@ -38,7 +38,7 @@ export class GameController {
   }
 
   @Post(':gameId/join')
-  join(
+  async join(
     @Param('gameId') gameId: string,
     @Body() body: { name: string; classType: string },
     @Headers() headers: any

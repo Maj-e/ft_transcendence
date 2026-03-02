@@ -64,6 +64,8 @@ export class BaseClass {
     id?: number | string;
     position?: { x: number; y: number };
     teamId?: string;
+    coalition?: string | null;
+    coalitionColor?: string | null;
 
     maxCustomizationPoints: number;
     currentCustomizationPoints: number;

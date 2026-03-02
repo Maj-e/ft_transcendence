@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { TurnManager, CharacterFactory, getSpell } from '@game/logic';
 import { map } from '@game/logic';
 import { GameInstance } from './game.instance';
+import { CharacterService } from '../character/character.service';
 
 //  Temporary TEAMS
 const TEAMS = ['red', 'blue'];
@@ -22,13 +23,13 @@ export class GameService {
   // private spectators: Array<{ id: number; name: string; classType: string }> = [];
   // private nextSpectatorId = 10000;
 
-  constructor() {}
+  constructor(private readonly characterService: CharacterService) {}
 
   private generateId(): string {
     return Math.random().toString(36).substring(2, 8).toUpperCase();
   }
 
-  createGame(mapSize: number = 20, gameMode: 'ffa' | 'teams' = 'ffa') {
+  createGame(mapSize: number = 20, gameMode: 'ffa' | 'teams' | 'coalitions' = 'ffa') {
     const gameId = this.generateId();
 
     const game = new GameInstance(gameId, mapSize, gameMode);
@@ -42,9 +43,10 @@ export class GameService {
     };
   }
 
-  joinGame(gameId: string, userId: string, name: string, classType: string) {
+  async joinGame(gameId: string, userId: string, name: string, classType: string) {
     const game = this.getGame(gameId);
-    return game.addPlayer(userId, name, classType);
+    const coalitionInfo = await this.characterService.resolveUserCoalition(userId);
+    return game.addPlayer(userId, name, classType, coalitionInfo);
   }
 
   startGame(gameId: string) {

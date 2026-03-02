@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CharacterEntity } from './character.entity';
+import { CoalitionInfo, normalizeCoalitionName, resolveCoalitionColor } from '../shared/coalitions';
 
 import { 
   BaseClass, 
@@ -29,10 +30,77 @@ interface CharacterInstanceInput {
 
 @Injectable()
 export class CharacterService {
+  private readonly logger = new Logger(CharacterService.name);
+  private readonly accountsServiceUrl =
+    process.env.ACCOUNTS_SERVICE_URL ?? 'http://users:3000';
+  private readonly serviceSecret =
+    process.env.INTERNAL_SERVICE_SECRET ?? '';
+
   constructor(
     @InjectRepository(CharacterEntity)
     private readonly characterRepo: Repository<CharacterEntity>,
   ) {}
+
+  private async fetchUserCoalition(userId: string): Promise<CoalitionInfo | null> {
+    const url = `${this.accountsServiceUrl}/${userId}`;
+    const headers: Record<string, string> = {};
+    if (this.serviceSecret) {
+      headers['x-service-secret'] = this.serviceSecret;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+
+    try {
+      const response = await fetch(url, { headers, signal: controller.signal });
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        this.logger.warn(
+          `Accounts service responded ${response.status} for user ${userId}`,
+        );
+        return null;
+      }
+
+      const account = await response.json();
+      const coalition = normalizeCoalitionName(account?.profileData?.coalition ?? null);
+      const coalitionColor = resolveCoalitionColor(coalition);
+      return { coalition, coalitionColor };
+    } catch (error: any) {
+      clearTimeout(timeout);
+      this.logger.warn(
+        `Unable to fetch coalition for user ${userId}: ${error?.message ?? error}`,
+      );
+      return null;
+    }
+  }
+
+  async resolveUserCoalition(userId: string): Promise<CoalitionInfo | null> {
+    return this.fetchUserCoalition(userId);
+  }
+
+  private async syncCoalitionForUser(userId: string): Promise<void> {
+    const coalitionData = await this.fetchUserCoalition(userId);
+    if (!coalitionData) return;
+
+    const existing = await this.characterRepo.find({ where: { userId } });
+    if (!existing.length) return;
+
+    const needsUpdate = existing.some(
+      (c) =>
+        c.coalition !== coalitionData.coalition ||
+        c.coalitionColor !== coalitionData.coalitionColor,
+    );
+    if (!needsUpdate) return;
+
+    await this.characterRepo.update(
+      { userId },
+      {
+        coalition: coalitionData.coalition,
+        coalitionColor: coalitionData.coalitionColor,
+      },
+    );
+  }
 
   createCharacterInstance(input: CharacterInstanceInput): BaseClass {
     let character: BaseClass;
@@ -61,6 +129,8 @@ export class CharacterService {
       name: character.name,
       className: character.className,
       userId,
+      coalition: character.coalition ?? null,
+      coalitionColor: character.coalitionColor ?? null,
       str: character.str,
       dex: character.dex,
       int: character.int,
@@ -83,14 +153,23 @@ export class CharacterService {
 
   async create(input: CreateCharacterInput): Promise<CharacterEntity> {
       const character = this.createCharacterInstance(input);
+      const coalitionData = await this.fetchUserCoalition(input.userId);
+      if (coalitionData) {
+        character.coalition = coalitionData.coalition;
+        character.coalitionColor = coalitionData.coalitionColor;
+      }
       return this.saveCharacter(character, input.userId);
   }
 
   async findOne(id: string): Promise<CharacterEntity | null> {
+    const character = await this.characterRepo.findOneBy({ id });
+    if (!character) return null;
+    await this.syncCoalitionForUser(character.userId);
     return this.characterRepo.findOneBy({ id });
   }
 
   async findByUserId(userId: string): Promise<CharacterEntity[]> {
+    await this.syncCoalitionForUser(userId);
     return this.characterRepo.find({ where: { userId } });
   }
 
@@ -123,6 +202,8 @@ export class CharacterService {
     character.spells = entity.spells || [];
     character.maxCustomizationPoints = entity.maxCustomizationPoints;
     character.currentCustomizationPoints = entity.currentCustomizationPoints;
+    character.coalition = entity.coalition ?? null;
+    character.coalitionColor = entity.coalitionColor ?? null;
 
     return character;
   }

@@ -14,6 +14,12 @@ export class CharacterEntity {
   @Column()
   userId: string;
 
+  @Column({ nullable: true })
+  coalition: string | null;
+
+  @Column({ nullable: true })
+  coalitionColor: string | null;
+
   @Column()
   str: number;
 
