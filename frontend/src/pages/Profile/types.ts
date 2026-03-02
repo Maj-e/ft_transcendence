@@ -15,6 +15,7 @@ export interface ProfileData {
   lastSeenAt: string | null;
   profileData: IntraData;
   customizationPoints: number;
+  customizationPointsBreakdown: Record<string, number>;
   createdAt: string;
   privacySettings: PrivacySettings;
 }

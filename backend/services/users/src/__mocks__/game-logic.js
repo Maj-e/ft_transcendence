@@ -3,7 +3,7 @@
 
 module.exports = {
   calculateCustomizationPoints: (approvedProjects) => {
-    if (!Array.isArray(approvedProjects)) return 0;
-    return approvedProjects.length;
+    if (!Array.isArray(approvedProjects)) return { total: 0, breakdown: {} };
+    return { total: approvedProjects.length, breakdown: {} };
   },
 };

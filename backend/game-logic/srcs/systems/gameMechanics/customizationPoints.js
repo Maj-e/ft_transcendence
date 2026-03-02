@@ -62,6 +62,7 @@ export function calculateCustomizationPoints(approvedProjects) {
 	}
 
 	let customizationPoints = 0;
+	let pointBreakDown = {};
 	
 	approvedProjects.forEach((project) => {
 		if (!ELIGIBLE_PROJECTS.includes(project.name)) {
@@ -70,19 +71,24 @@ export function calculateCustomizationPoints(approvedProjects) {
 
 		/* CPP projects give 1-2 points */
 		if (isCPPProject(project.name)) {
-			customizationPoints += Math.min(2, Math.floor((project.finalMark - 80) / 10) + 1);
+			const points = Math.min(2, Math.floor((project.finalMark - 80) / 10) + 1);
+			pointBreakDown[project.name] = points;
+			customizationPoints += points;
 		}
 		/* Python projects 1 point */
 		else if (isPythonProject(project.name)) {
+			pointBreakDown[project.name] = 1;
 			customizationPoints += 1;
 		}
 		/* Rest of the projects between 2 and 6 */
 		else {
-			customizationPoints += 2 + Math.floor((project.finalMark - 80) / 10);
+			const points = 2 + Math.floor((project.finalMark - 80) / 10);
+			pointBreakDown[project.name] = points;
+			customizationPoints += points;
 		}
 	});
 	
-	return customizationPoints;
+	return { total: customizationPoints, breakdown: pointBreakDown };
 }
 
 function isCPPProject(name) {
