@@ -19,7 +19,7 @@ export const CLASS_DEFAULT_WEAPON: Record<CharacterClass, string> = {
   ranger:    'we03', // bow
   mage:      'we05', // staff
   rogue:     'we04', // dagger
-  barbarian: 'we06', // 2-hand axe
+  barbarian: 'we06_large', // 2-hand axe (Large rig variant)
 };
 
 /* ──────────────────────────────────────────────
@@ -69,6 +69,10 @@ export const WEAPON_DEFS: Record<string, WeaponDef> = {
     url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/crossbow_1handed.gltf', import.meta.url).href,
     scale: 0.45, position: [0, 0.08, 0], rotation: [0, 0, 0],
   },
+  we06_large: { /* 2-hand axe — Large rig variant (EXTRA pack, for Barbarian_Large) */
+    url: new URL('./KayKit_Adventurers_2.0_EXTRA/Assets/gltf/axe_2handed_Large.gltf', import.meta.url).href,
+    scale: 0.45, position: [0, 0.05, 0], rotation: [0, 0, 0],
+  },
 };
 
 /* ──────────────────────────────────────────────
@@ -82,6 +86,7 @@ const WEAPON_NAME_TO_ID: Record<string, string> = {
   dagger:           'we04',
   staff:            'we05',
   two_handed_axe:   'we06',
+  two_handed_axe_large: 'we06_large',
   long_bow:         'we07',
   precision_bow:    'we08',
 };
@@ -89,6 +94,10 @@ const WEAPON_NAME_TO_ID: Record<string, string> = {
 /** Resolve any weapon identifier (we0X or text name) to a valid WEAPON_DEFS key. */
 export function resolveWeaponDefId(rawId: string | null, classType: CharacterClass): string {
   if (!rawId) return CLASS_DEFAULT_WEAPON[classType];
+  /* For barbarian, always prefer the Large rig weapon variant */
+  if (classType === 'barbarian') {
+    if (rawId === 'we06' || rawId === 'two_handed_axe') return 'we06_large';
+  }
   if (WEAPON_DEFS[rawId]) return rawId;
   if (WEAPON_NAME_TO_ID[rawId]) return WEAPON_NAME_TO_ID[rawId];
   console.warn(`[weaponLoader] Unknown weapon id "${rawId}", using class default`);

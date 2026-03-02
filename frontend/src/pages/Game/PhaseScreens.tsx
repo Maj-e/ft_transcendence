@@ -221,10 +221,11 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
         if ((err as Error).name === 'AbortError') return;
         setServerStatus('no-room');
         setRooms([]);
-      }
-      /* Schedule next poll only after current one finishes */
-      if (!controller.signal.aborted) {
-        timerId = setTimeout(checkStatus, 800);
+      } finally {
+        /* Always schedule next poll (unless unmounted) */
+        if (!controller.signal.aborted) {
+          timerId = setTimeout(checkStatus, 800);
+        }
       }
     };
     checkStatus();

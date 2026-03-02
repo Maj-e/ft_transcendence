@@ -59,12 +59,15 @@ export default function LeftSidebar({
   onAreaSpellSelect,
 }: LeftSidebarProps) {
   return (
-    <div style={{
+    <div
+      onWheel={(e) => e.stopPropagation()}
+      style={{
       position: 'absolute', top: 52, left: 12, zIndex: 20,
       display: 'flex', flexDirection: 'column', gap: 8,
       width: 'clamp(170px, 16vw, 230px)',
       maxHeight: 'calc(100vh - 120px)', overflowY: 'auto',
       scrollbarWidth: 'thin', scrollbarColor: `${THEME.panelBorder} transparent`,
+      pointerEvents: 'auto',
     }}>
       {/* Hide player-specific panels for spectators (no humanPlayer) */}
       {!isSpectator && humanPlayer && (

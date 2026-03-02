@@ -76,7 +76,7 @@ export class GameController {
 
     return {
       ...result,
-      gameState: this.game.getGameState(gameId),
+      gameState: this.game.getGameState(gameId) ?? result.gameState,
     };
   }
 

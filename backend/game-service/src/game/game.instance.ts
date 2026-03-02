@@ -61,11 +61,10 @@ export class GameInstance {
             return { success: false, message: "Player not in this game" };
         }
 
-        /* Only revive if the player abandoned (leftGame) — not if killed in combat */
-        if (player.leftGame) {
-            player.leftGame = false;
-            player.isDead = false;
-        }
+        /* Never revive a player who abandoned (leftGame) or was killed.
+           Reconnect only returns current state for network recovery
+           (e.g. page refresh while the game is still running and the
+           player is still alive). */
 
         return {
             success: true,
@@ -166,6 +165,18 @@ export class GameInstance {
     private _checkGameOver() {
         const alive = this.turnManager.players.filter(p => !p.isDead);
 
+        /* If ALL players have left/died, game is over regardless of mode */
+        const allDead = this.turnManager.players.length > 0 && alive.length === 0;
+        if (allDead) {
+            this.status = 'finished';
+            this.turnManager.gameOver = true;
+            this.gameOverAt = Date.now();
+            if (this.gameMode === 'teams') {
+                (this.turnManager as any).winningTeam = null; // draw
+            }
+            return;
+        }
+
         // Team mode: check if only one team remains
         if (this.gameMode === 'teams') {
             const aliveTeams = new Set(alive.filter(p => p.teamId).map(p => p.teamId));
@@ -197,7 +208,9 @@ export class GameInstance {
         const existing = this.spectators.find(s => s.id === userId);
         if (existing) return { success: true, spectatorId: userId, state: this.state() };
 
-        if (this.players.find(p => p.id === userId)) {
+        /* Allow ex-players (dead or abandoned) to re-enter as spectators */
+        const asPlayer = this.players.find(p => p.id === userId);
+        if (asPlayer && !asPlayer.isDead && !asPlayer.leftGame) {
             return { success: false, message: "Already a player" };
         }
 

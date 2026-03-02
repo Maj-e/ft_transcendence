@@ -185,15 +185,15 @@ export function playSound(event: SoundEvent, volumeOverride?: number) {
 
   try {
     const audio = getAudio();
-    audio.pause();               // stop previous playback on reused element
+    /* Reset: pause + reassign src avoids "play() interrupted by pause()" errors
+     * by letting the browser abort the previous load rather than the play promise. */
+    audio.src = '';              // abort any pending load/play
     audio.src = url;
     audio.volume = volumeOverride ?? masterVolume;
     audio.currentTime = 0;
-    audio.play().catch((e) => {
-      // Only warn for non-autoplay errors (autoplay blocks are expected on first interaction)
-      if (e.name !== 'NotAllowedError') {
-        console.warn('[SFX] play() error:', e.message, url);
-      }
+    audio.play().catch(() => {
+      /* Swallow all play() errors — autoplay blocks, interrupted loads, etc.
+       * These are expected when sounds fire rapidly. */
     });
   } catch (e) {
     console.warn('[SFX] Error creating sound:', e);

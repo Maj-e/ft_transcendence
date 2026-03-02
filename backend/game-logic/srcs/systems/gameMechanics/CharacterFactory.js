@@ -45,6 +45,18 @@ export default class CharacterFactory {
         const firstWeaponData = getWeapon(character.inventory[0]);
         character.weapon = firstWeaponData;
 
+        // Assign default talent per class (matches frontend CLASS_DEFS)
+        const defaultTalents = {
+            fighter:   'fighter_power_strike',
+            mage:      'mage_spell_focus',
+            rogue:     'rogue_backstab',
+            ranger:    'ranger_marksman',
+            barbarian: 'barbarian_rage',
+        };
+        if (defaultTalents[classType]) {
+            character.talents = [defaultTalents[classType]];
+        }
+
         // Assign starting spells for mage class
         if (classType === 'mage') {
             character.spells = [

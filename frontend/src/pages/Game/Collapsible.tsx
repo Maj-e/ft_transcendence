@@ -56,7 +56,9 @@ export default function Collapsible({ title, defaultOpen = true, children }: Col
       </button>
 
       {/* Collapsible content */}
-      <div style={{
+      <div
+        onWheel={(e) => e.stopPropagation()}
+        style={{
         maxHeight: open ? 400 : 0,
         opacity: open ? 1 : 0,
         overflowY: open ? 'auto' : 'hidden',
@@ -64,6 +66,7 @@ export default function Collapsible({ title, defaultOpen = true, children }: Col
         transition: 'max-height 0.3s ease, opacity 0.2s ease',
         scrollbarWidth: 'thin' as any,
         scrollbarColor: `${THEME.panelBorder} transparent`,
+        pointerEvents: open ? 'auto' : 'none',
       }}>
         {children}
       </div>

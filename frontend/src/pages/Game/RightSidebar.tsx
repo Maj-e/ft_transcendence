@@ -28,12 +28,15 @@ export default function RightSidebar({
   onSendChatMessage,
 }: RightSidebarProps) {
   return (
-    <div style={{
+    <div
+      onWheel={(e) => e.stopPropagation()}
+      style={{
       position: 'absolute', top: 52, right: 12, zIndex: 20,
       width: 'clamp(170px, 16vw, 230px)',
       display: 'flex', flexDirection: 'column', gap: 8,
       maxHeight: 'calc(100vh - 120px)', overflowY: 'auto',
       scrollbarWidth: 'thin', scrollbarColor: `${THEME.panelBorder} transparent`,
+      pointerEvents: 'auto',
     }}>
       <Collapsible title="Combat Log" defaultOpen>
         <CombatLog entries={combatLog} />

@@ -107,7 +107,15 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
       if (!statePath) return;
       const versionAtSend = stateVersionRef.current;
       fetch(buildUrl(statePath))
-        .then((r) => (r.ok ? r.json() : null))
+        .then((r) => {
+          if (r.ok) return r.json();
+          /* Game was deleted / not found — stop polling to avoid 404 spam */
+          if (r.status === 404) {
+            if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+            setState((s) => ({ ...s, status: 'disconnected' }));
+          }
+          return null;
+        })
         .then((data) => {
           if (!data) return;
           /* Skip if a fresher action response arrived while we were fetching */
@@ -144,16 +152,24 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
       if (cur.spectatorId != null) {
         if (!encodedGameId) return;
         const url = buildUrl(`/api/game/${encodedGameId}/spectate/leave`);
-        const body = JSON.stringify({ spectatorId: cur.spectatorId });
-        navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }));
+        fetch(url, {
+          method: 'POST',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json', 'X-User-Id': TEMP_USER_ID },
+          body: JSON.stringify({ spectatorId: cur.spectatorId }),
+        }).catch(() => {});
       } else if (cur.playerId != null) {
         if (!encodedGameId) return;
         /* Use /leave for lobby (clean removal) or /abandon for active game */
         const isPlaying = cur.status === 'playing';
         const endpoint = isPlaying ? 'abandon' : 'leave';
         const url = buildUrl(`/api/game/${encodedGameId}/${endpoint}`);
-        const body = JSON.stringify({ playerId: cur.playerId });
-        navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }));
+        fetch(url, {
+          method: 'POST',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json', 'X-User-Id': TEMP_USER_ID },
+          body: JSON.stringify({ playerId: cur.playerId }),
+        }).catch(() => {});
       }
     };
     window.addEventListener('beforeunload', handleBeforeUnload);

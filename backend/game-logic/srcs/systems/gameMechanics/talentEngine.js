@@ -24,6 +24,14 @@ export function applyTalents(character){
     recalcDerivedStats(character);
 }
 
+export function activateTalent(activeCharacter, players, action) {
+    if (!activeCharacter.talents.includes(action.talentId))
+        return { success: false, message: "The character doesn't have talent " + action.talentId };
+
+    // TODO - Talent activation mechanics, need to define effect types
+    return { success: true, message: `Talent ${action.talentId} activated` };
+}
+
 function resetTalentBonuses(character) {
     for (const stat in character.bonuses) {
         const key = stat;

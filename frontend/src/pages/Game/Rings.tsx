@@ -45,9 +45,9 @@ export function TeamRing({ teamId }: { teamId: string }) {
     }
   });
   return (
-    <mesh ref={ref} position={[0, 0.008, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[0.38, 0.48, 32]} />
-      <meshBasicMaterial color={color} transparent opacity={0.6} side={THREE.DoubleSide} />
+    <mesh ref={ref} position={[0, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[0.20, 0.28, 32]} />
+      <meshBasicMaterial color={color} transparent opacity={0.55} side={THREE.DoubleSide} />
     </mesh>
   );
 }

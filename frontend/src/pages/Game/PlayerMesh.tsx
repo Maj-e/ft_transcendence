@@ -42,11 +42,16 @@ const MODEL_URLS: Record<CharacterClass, string> = {
   ranger:    new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Ranger.glb',        import.meta.url).href,
   mage:      new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Mage.glb',          import.meta.url).href,
   rogue:     new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Rogue_Hooded.glb',  import.meta.url).href,
-  barbarian: new URL('./KayKit_Adventurers_2.0_FREE/Characters/gltf/Barbarian_Large.glb',     import.meta.url).href,
+  barbarian: new URL('./KayKit_Adventurers_2.0_EXTRA/Characters/gltf/Barbarian_Large.glb', import.meta.url).href,
 };
 
+/* Medium rig animations (used by most classes) */
 const ANIM_GENERAL_URL   = new URL('./KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_General.glb',       import.meta.url).href;
 const ANIM_MOVEMENT_URL  = new URL('./KayKit_Adventurers_2.0_FREE/Animations/gltf/Rig_Medium/Rig_Medium_MovementBasic.glb', import.meta.url).href;
+
+/* Large rig animations (used by barbarian) */
+const ANIM_GENERAL_LARGE_URL   = new URL('./KayKit_Adventurers_2.0_EXTRA/Animations/gltf/Rig_Large/Rig_Large_General.glb',       import.meta.url).href;
+const ANIM_MOVEMENT_LARGE_URL  = new URL('./KayKit_Adventurers_2.0_EXTRA/Animations/gltf/Rig_Large/Rig_Large_MovementBasic.glb', import.meta.url).href;
 
 /* Map from our AnimState to clip names in the GLBs.
  * We use the best matching clip from KayKit:
@@ -82,8 +87,11 @@ interface CharacterModelProps {
 
 export function CharacterModel({ classType, isEnemy, animState, weaponId, onAnimDone }: CharacterModelProps) {
   const { scene } = useGLTF(MODEL_URLS[classType]);
-  const { animations: generalAnims } = useGLTF(ANIM_GENERAL_URL);
-  const { animations: moveAnims }    = useGLTF(ANIM_MOVEMENT_URL);
+
+  /* Pick rig-matched animations: Large rig for barbarian, Medium for the rest */
+  const isLargeRig = classType === 'barbarian';
+  const { animations: generalAnims } = useGLTF(isLargeRig ? ANIM_GENERAL_LARGE_URL : ANIM_GENERAL_URL);
+  const { animations: moveAnims }    = useGLTF(isLargeRig ? ANIM_MOVEMENT_LARGE_URL : ANIM_MOVEMENT_URL);
 
   /* All available clips merged */
   const allClips = useMemo(() => [...generalAnims, ...moveAnims], [generalAnims, moveAnims]);

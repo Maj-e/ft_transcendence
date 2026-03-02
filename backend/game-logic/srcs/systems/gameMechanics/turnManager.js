@@ -4,6 +4,7 @@ import { attackPlayer } from './combat.js'
 import { castSpell } from './castSpell.js';
 import { getSpell } from './spellSystem.js';
 import { tickBuffs } from './tickBuffs.js';
+import { activateTalent } from './talentEngine.js';
 
 class   TurnManager {
     constructor(players = [], map, gameMode) {
@@ -234,7 +235,6 @@ class   TurnManager {
 
     //  Next player's turn
     nextTurn() {
-        console.log(`player ${this.activePlayer} team: ${this.activePlayer.teamId}`);
         this._addLog(`${this.activePlayer.name} ends their turn`, 'turnEnd');
         
         // Tick down buffs for the player whose turn just ended

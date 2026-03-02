@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { TurnManager, CharacterFactory, getSpell } from '@game/logic';
 import { map } from '@game/logic';
 import { GameInstance } from './game.instance';
@@ -23,7 +23,29 @@ export class GameService {
   // private spectators: Array<{ id: number; name: string; classType: string }> = [];
   // private nextSpectatorId = 10000;
 
-  constructor() {}
+  constructor() {
+    /* Sweep idle/abandoned games every 60s.
+     * - Waiting rooms with no activity for 5min → delete
+     * - Finished games older than 2min → delete
+     * - In-game with no activity for 15min → delete (all players likely disconnected)
+     */
+    setInterval(() => {
+      const now = Date.now();
+      for (const [gid, game] of this.games) {
+        const idle = now - (game.lastActivityAt ?? game.createdAt ?? now);
+        if (game.status === 'waiting' && idle > 5 * 60_000) {
+          this.games.delete(gid);
+          this.cancelCleanup(gid);
+        } else if (game.status === 'finished' && idle > 2 * 60_000) {
+          this.games.delete(gid);
+          this.cancelCleanup(gid);
+        } else if (game.status === 'in-game' && idle > 15 * 60_000) {
+          this.games.delete(gid);
+          this.cancelCleanup(gid);
+        }
+      }
+    }, 60_000);
+  }
 
   private generateId(): string {
     return Math.random().toString(36).substring(2, 8).toUpperCase();
@@ -65,7 +87,7 @@ export class GameService {
   getGame(gameId: string): GameInstance {
     const game = this.games.get(gameId);
     if (!game) {
-      throw new Error(`Game ${gameId} not found`);
+      throw new NotFoundException(`Game ${gameId} not found`);
     }
     return game;
   }
@@ -116,8 +138,13 @@ export class GameService {
   leaveGame(gameId: string, playerId: string) {
     const game = this.getGame(gameId);
     const result = game.leave(playerId);
+
+    /* Check if all players are dead (everyone abandoned in a started game) */
+    const allDead = game.started && game.players.length > 0 &&
+      game.players.every((p: any) => p.isDead);
+
     // Clean up empty games immediately; finished games after a delay
-    if (game.players.length === 0) {
+    if (game.players.length === 0 || (allDead && game.spectators.length === 0)) {
       this.games.delete(gameId);
       this.cancelCleanup(gameId);
     } else if (game.status === 'finished' && !this.cleanupTimers.has(gameId)) {

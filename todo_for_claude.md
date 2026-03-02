@@ -1,3 +1,5 @@
+02/02/2026 (1)
+
 # TODO FOR CLAUDE — Exhaustive Game Code Review
 
 > **Context**: This file documents every bug, inconsistency, and issue found after an exhaustive
@@ -514,3 +516,143 @@ This file mixes game type definitions with UI theme constants. Consider extracti
 9. **Issue #13** — Fix reconnect validation
 10. **Issue #7** — Team cell range filtering
 11. Remaining moderate/minor issues
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+02/02/2026 (2)
+
+
+los paneles no tienen todos acceso a la ruedita, asi que no puedo ver entero lo que proponen...
+
+cuando player 1 y 2 estan en modo online y el 1 crea una sala, el 2 no ve esa sala creada, solo la ve si sale del modo online y vuelve a entrar, yo quiero que se actualice directo...
+
+cuando una partida en multi teams esta terminada y un jugador sale, no puede volver a entrar como espectador, deberia poder
+
+te voy a pasar mas archivos para el barbarian, aqui parece que esta su pecho pero lo demas no, y que el barbarian antiguo esta alli por debajo, mira en el nuevo kaykit
+
+
+todavia hay un problem en la terminal que corregir
+
+parece que ha cambiado el tamano del circulillo pequeno con color del equipo en multi teams, ahora se superpone con el grande amarillo propio, esta mal
+
+en modo online, el mago sigue sin poder usar sus spells. no me aparecen cuando quiero atacar, no se si es problema del back o del front , estoy hablando de los directos. los de area no me aparece la area en morado como en la ia. problema
+
+y los spells normales tampoco
+
+tampoco veo los ataques especiales o talentos especiales de los demas personajes y deja el panel del player mas chiquito, asi hay espacio para los demas paneles
+
+acabo de abandonar con mi perso en multi teams, pero mi perso sigue vivo...
+
+vuelve a mirar los 25 errores que piensas que corregiste antes y verifica que estan bien. vuelve a ver todos los errores que te mande antes. tambien mira todo el backend del juego y adapta el front del juego por si falta algo. el chat ya esta bien, no hay que mirarlo. si hay que hacer un cambio en algun lugar, verifica que funciona para vs ia, vs ffa y vs teams, hay cosas que son para los 3...
+
+
+
+
+
+
+
+
+
+
+
+02/02/2026 (3)
+
+cuando estamos en la sala, entro de espectador, y luego salgo, sigo apareciendo como espectador, hay que quitara los que salen
+
+lo mismo pasa como player. entre, sali, y sigo apareciendo alli
+
+el barbarian grande en modo espectador sigue feo mal hecho, como jugador ya esta bien. aunque sus armas ya no se ven, no hay una arma especial para el barbarian grande ? en el back o front o en el kaykit ? 
+
+en modo multi teams, cuando abandone con el utlimo poayer de un equipo, no parece que la partida esta terminada, para los demas jugadores sigue apareciendo como vivo, y al abandonar con todo el mundo, la partida sigue apareciendo en los games in progress
+
+se necesita un scroll para todos los paneles, quedan paneles sin scrolls...
+
+la animacion del barbarian grande esta mal, no se que le pasa, parece que ataca despues que el otro recibe el dano
+
+he vuelto como espectador a una partida ya terminada, y en vez de tener el mismo contador que los demas que seguian a dentro, se reinicio en 20
+mira en ffa y en teams
+
+hay acciones que lo espectadores no pueden ver, otras que si, esta mal, tienen que ver todo, igual que los jugadores
+
+ [SFX] play() error: The play() request was interrupted by a call to pause(). https://goo.gl/LdLk22 /src/pages/Game/sounds/kenney_impact-sounds/Audio/impactGlass_heavy_002.ogg
+(anonymous) @ src/pages/Game/useSound.ts:144Understand this warning
+api/game/HITZKJ/state:1  Failed to load resource: the server responded with a status of 404 (Not Found)Understand this error
+api/game/HITZKJ/spectate/leave:1  Failed to load resource: the server responded with a status of 404 (Not Found)Understand this error
+2 THREE.WebGLRenderer: Context Lost.
+
+Failed to load resource: the server responded with a status of 502 (Bad Gateway)Understand this error
+api/auth/me:1  Failed to load resource: the server responded with a status of 502 (Bad Gateway)Understand this error
+5chunk-C7FTFSQ7.js?v=587fe29d:712 THREE.WebGLRenderer: Context Lost.
+useSound.ts:195 [SFX] play() error: The play() request was interrupted by a call to pause(). https://goo.gl/LdLk22 /src/pages/Game/sounds/kenney_impact-sounds/Audio/impactGlass_heavy_000.ogg
+(anonymous) @ useSound.ts:195Understand this warning
+api/game/HITZKJ/state:1  Failed to load resource: the server responded with a status of 404 (Not Found)Understand this error
+api/game/HITZKJ/spectate/leave:1  Failed to load resource: the server responded with a status of 404 (Not Found)Understand this error
+chunk-C7FTFSQ7.js?v=587fe29d:712 THREE.WebGLRenderer: Context Lost.
+chunk-WUJ5LHKX.js?v=587fe29d:17705 Warning: Each child in a list should have a unique "key" prop.
+
+Check the render method of `PanelPlayer`. See https://reactjs.org/link/warning-keys for more information.
+    at div
+    at PanelPlayer (https://localhost:8443/src/pages/Game/PanelPlayer.tsx:204:39)
+    at div
+    at div
+    at Collapsible (https://localhost:8443/src/pages/Game/Collapsible.tsx:4:39)
+    at div
+    at LeftSidebar (https://localhost:8443/src/pages/Game/LeftSidebar.tsx:8:3)
+    at div
+    at Game (https://localhost:8443/src/pages/Game/Game.tsx:78:29)
+    at RenderedRoute (https://localhost:8443/node_modules/.vite/deps/react-router-dom.js?v=70cd6e17:6355:26)
+    at Routes (https://localhost:8443/node_modules/.vite/deps/react-router-dom.js?v=70cd6e17:7222:3)
+    at Router (https://localhost:8443/node_modules/.vite/deps/react-router-dom.js?v=70cd6e17:7152:13)
+    at BrowserRouter (https://localhost:8443/node_modules/.vite/deps/react-router-dom.js?v=70cd6e17:10363:3)
+    at App
+console.error @ chunk-WUJ5LHKX.js?v=587fe29d:17705Understand this error
+3chunk-C7FTFSQ7.js?v=587fe29d:712 THREE.WebGLRenderer: Context Lost.
+api/game/8YMF0H/state:1  Failed to load resource: the server responded with a status of 404 (Not Found)Understand this error
+api/game/8YMF0H/spectate/leave:1  Failed to load resource: the server responded with a status of 404 (Not Found)Understand this error
+chunk-C7FTFSQ7.js?v=587fe29d:712 THREE.WebGLRenderer: Context Lost.
+
+Creating React root and rendering App
+api/auth/me:1  Failed to load resource: the server responded with a status of 502 (Bad Gateway)Understand this error
+api/auth/me:1  Failed to load resource: the server responded with a status of 502 (Bad Gateway)Understand this error
+chunk-C7FTFSQ7.js?v=587fe29d:712 THREE.WebGLRenderer: Context Lost.
+chunk-WUJ5LHKX.js?v=587fe29d:17705 Warning: Each child in a list should have a unique "key" prop.
+
+Check the render method of `PanelPlayer`. See https://reactjs.org/link/warning-keys for more information.
+    at div
+    at PanelPlayer (https://localhost:8443/src/pages/Game/PanelPlayer.tsx:204:39)
+    at div
+    at div
+    at Collapsible (https://localhost:8443/src/pages/Game/Collapsible.tsx:4:39)
+    at div
+    at LeftSidebar (https://localhost:8443/src/pages/Game/LeftSidebar.tsx:8:3)
+    at div
+    at Game (https://localhost:8443/src/pages/Game/Game.tsx:78:29)
+    at RenderedRoute (https://localhost:8443/node_modules/.vite/deps/react-router-dom.js?v=70cd6e17:6355:26)
+    at Routes (https://localhost:8443/node_modules/.vite/deps/react-router-dom.js?v=70cd6e17:7222:3)
+    at Router (https://localhost:8443/node_modules/.vite/deps/react-router-dom.js?v=70cd6e17:7152:13)
+    at BrowserRouter (https://localhost:8443/node_modules/.vite/deps/react-router-dom.js?v=70cd6e17:10363:3)
+    at App
+console.error @ chunk-WUJ5LHKX.js?v=587fe29d:17705Understand this error
+4chunk-C7FTFSQ7.js?v=587fe29d:712 THREE.WebGLRenderer: Context Lost.
+api/game/8YMF0H/state:1  Failed to load resource: the server responded with a status of 404 (Not Found)Understand this error
+api/game/8YMF0H/spectate/leave:1  Failed to load resource: the server responded with a status of 404 (Not Found)Understand this error
+chunk-C7FTFSQ7.js?v=587fe29d:712 THREE.WebGLRenderer: Context Lost.
+
+varios errores todavia
+
+tambien quiero que resuelvas el problema de la terminal. que cuando se haga make all, este el visual feliz con el codigo
+
+
+
+
