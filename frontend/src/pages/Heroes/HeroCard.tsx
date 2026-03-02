@@ -15,7 +15,7 @@ export default function HeroCard({ hero }: { hero: Hero }) {
   if (!hero) return null;
   return (
     <div
-      className="cursor-pointer w-96 bg-transparent rounded-xl shadow-lg p-6 flex flex-col items-center transition hover:scale-105"
+      className="cursor-pointer w-96 bg-transparent rounded-xl p-6 flex flex-col items-center transition hover:scale-105"
     >
       <div className="w-full flex flex-col items-center">
         <HeroModelViewer classType={hero.class} />

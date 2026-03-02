@@ -59,7 +59,7 @@ function fmt(iso: string | null): string {
 
 function Block({ title, rows }: { title: string; rows: Row[] }) {
   return (
-    <div className="m-block">
+    <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)] m-block">
       <div className="m-block-title">{title}</div>
       <table className="m-table">
         <tbody>

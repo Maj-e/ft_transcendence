@@ -84,7 +84,7 @@ export default function Profile() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-900 text-white">
+      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)] text-white">
         <Navbar />
         <FirefliesBackground />
         <div className="relative z-10 flex min-h-screen items-center justify-center">
@@ -102,7 +102,7 @@ export default function Profile() {
 
   if (!profile) {
     return (
-      <div className="min-h-screen bg-gray-900 text-white">
+      <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)] text-white">
         <Navbar />
         <FirefliesBackground />
         <div className="relative z-10 mx-auto mt-24 max-w-md px-4 text-center">
@@ -128,7 +128,7 @@ export default function Profile() {
   // ── Main layout ─────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-gray-900 text-white">
+    <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)] text-white">
       <Navbar />
       <FirefliesBackground />
       <div className="relative z-10 mx-auto mt-20 max-w-6xl px-4 pb-12" style={cssVars}>
