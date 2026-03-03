@@ -11,6 +11,8 @@ export type Item = {
   className?: string;
   subtype?: string;   // talents: 'active' | 'passive'
   category?: string;  // items: 'potion' | etc
+  /** runtime tag: 'available' = not owned, 'unequipped' = owned but not equipped, 'equipped' = currently equipped */
+  _source?: 'available' | 'unequipped' | 'equipped';
 };
 
 export function ItemSlot({ item }: { item: Item }) {

@@ -6,11 +6,12 @@
     "type": "active",
     "range": 0,
     "uses": 1,
-    "cost": 2,
-    "effect": { "hp": 10 },
+    "cost": 4,
+    "effect": {
+      "hp": 10
+    },
     "description": "Recover 10 hit points"
   },
-
   "small_shield": {
     "id": "it02",
     "category": "shield",
@@ -18,11 +19,12 @@
     "class": "fighter",
     "type": "passive",
     "range": 0,
-    "cost": 5,
-    "effect": { "armor": 2 },
+    "cost": 8,
+    "effect": {
+      "armor": 2
+    },
     "description": "+2 Armor class"
   },
-
   "leather_armor": {
     "id": "it03",
     "category": "equipment",
@@ -30,10 +32,11 @@
     "type": "passive",
     "range": 0,
     "cost": 10,
-    "effect": { "armor": 3 },
+    "effect": {
+      "armor": 3
+    },
     "description": "+3 Armor class"
   },
-
   "full_armor": {
     "id": "it04",
     "category": "equipment",
@@ -41,22 +44,25 @@
     "class": "fighter",
     "type": "passive",
     "range": 0,
-    "cost": 15,
-    "effect": { "armor": 4, "movement": -2 },
+    "cost": 24,
+    "effect": {
+      "armor": 4,
+      "movement": -2
+    },
     "description": "+4 Armor class, -2 Movement"
   },
-
   "speed_boots": {
     "id": "it05",
     "category": "equipment",
     "name": "Speed boots",
     "type": "passive",
     "range": 0,
-    "cost": 10,
-    "effect": { "movement": 2 },
+    "cost": 6,
+    "effect": {
+      "movement": 2
+    },
     "description": "+2 Movement"
   },
-
   "small_mana_potion": {
     "id": "it06",
     "category": "potion",
@@ -64,11 +70,12 @@
     "type": "active",
     "range": 0,
     "uses": 1,
-    "cost": 10,
-    "effect": { "magicPoints": 5 },
+    "cost": 5,
+    "effect": {
+      "magicPoints": 5
+    },
     "description": "+5 magic points"
   },
-
   "large_shield": {
     "id": "it07",
     "category": "shield",
@@ -76,11 +83,13 @@
     "name": "Large shield",
     "type": "passive",
     "range": 0,
-    "cost": 10,
-    "effect": { "armor": 3, "movement": -1 },
+    "cost": 20,
+    "effect": {
+      "armor": 3,
+      "movement": -1
+    },
     "description": "+3 Armor class, -1 movement"
   },
-
   "large_healing_potion": {
     "id": "it08",
     "category": "potion",
@@ -88,11 +97,12 @@
     "type": "active",
     "range": 0,
     "uses": 1,
-    "cost": 4,
-    "effect": { "hp": 20 },
+    "cost": 15,
+    "effect": {
+      "hp": 20
+    },
     "description": "Recover 20 hit points"
   },
-  
   "large_mana_potion": {
     "id": "it09",
     "category": "potion",
@@ -100,18 +110,165 @@
     "type": "active",
     "range": 0,
     "uses": 1,
-    "cost": 15,
-    "effect": { "magicPoints": 10 },
+    "cost": 14,
+    "effect": {
+      "magicPoints": 10
+    },
     "description": "+10 magic points"
   },
-
   "leather_helmet": {
     "id": "it10",
     "category": "equipment",
     "name": "Leather helmet",
-    "type": "pasive",
-    "cost": 15,
-    "effect": { "armor": 1 },
-    "description": "+1 armor"
+    "type": "passive",
+    "cost": 5,
+    "effect": {
+      "armor": 1
+    },
+    "description": "+1 Armor class"
+  },
+  "ring_of_protection": {
+    "id": "it11",
+    "category": "equipment",
+    "name": "Ring of Protection",
+    "type": "passive",
+    "cost": 12,
+    "effect": {
+      "armor": 1
+    },
+    "description": "+1 Armor class"
+  },
+  "amulet_of_vitality": {
+    "id": "it12",
+    "category": "equipment",
+    "name": "Amulet of Vitality",
+    "type": "passive",
+    "cost": 14,
+    "effect": {
+      "hp": 8
+    },
+    "description": "+8 Max HP"
+  },
+  "chainmail": {
+    "id": "it13",
+    "category": "equipment",
+    "name": "Chainmail",
+    "class": "fighter",
+    "type": "passive",
+    "cost": 21,
+    "effect": {
+      "armor": 4
+    },
+    "description": "+4 Armor class"
+  },
+  "boots_of_haste": {
+    "id": "it14",
+    "category": "equipment",
+    "name": "Boots of Haste",
+    "type": "passive",
+    "cost": 22,
+    "effect": {
+      "movement": 3
+    },
+    "description": "+3 Movement"
+  },
+  "greater_healing_potion": {
+    "id": "it15",
+    "category": "potion",
+    "name": "Greater Healing Potion",
+    "type": "active",
+    "uses": 1,
+    "cost": 25,
+    "effect": {
+      "hp": 35
+    },
+    "description": "Recover 35 hit points"
+  },
+  "greater_mana_potion": {
+    "id": "it16",
+    "category": "potion",
+    "name": "Greater Mana Potion",
+    "type": "active",
+    "uses": 1,
+    "cost": 24,
+    "effect": {
+      "magicPoints": 20
+    },
+    "description": "+20 magic points"
+  },
+  "elven_cloak": {
+    "id": "it17",
+    "category": "equipment",
+    "name": "Elven Cloak",
+    "type": "passive",
+    "cost": 27,
+    "effect": {
+      "armor": 2,
+      "movement": 1
+    },
+    "description": "+2 Armor class, +1 Movement"
+  },
+  "wizards_robe": {
+    "id": "it18",
+    "category": "equipment",
+    "name": "Wizard's Robe",
+    "class": "mage",
+    "type": "passive",
+    "cost": 30,
+    "effect": {
+      "armor": 2,
+      "hp": 5
+    },
+    "description": "+2 Armor class, +5 Max HP"
+  },
+  "knights_plate": {
+    "id": "it19",
+    "category": "equipment",
+    "name": "Knight's Plate",
+    "class": "fighter",
+    "type": "passive",
+    "cost": 34,
+    "effect": {
+      "armor": 5,
+      "movement": -1
+    },
+    "description": "+5 Armor class, -1 Movement"
+  },
+  "supreme_healing_potion": {
+    "id": "it20",
+    "category": "potion",
+    "name": "Supreme Healing Potion",
+    "type": "active",
+    "uses": 1,
+    "cost": 37,
+    "effect": {
+      "hp": 50
+    },
+    "description": "Recover 50 hit points"
+  },
+  "supreme_mana_potion": {
+    "id": "it21",
+    "category": "potion",
+    "name": "Supreme Mana Potion",
+    "type": "active",
+    "uses": 1,
+    "cost": 35,
+    "effect": {
+      "magicPoints": 35
+    },
+    "description": "+35 magic points"
+  },
+  "dragon_scale_armor": {
+    "id": "it22",
+    "category": "equipment",
+    "name": "Dragon Scale Armor",
+    "class": "fighter",
+    "type": "passive",
+    "cost": 45,
+    "effect": {
+      "armor": 6,
+      "movement": -2
+    },
+    "description": "+6 Armor class, -2 Movement"
   }
 }

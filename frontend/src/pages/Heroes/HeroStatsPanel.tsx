@@ -1,7 +1,6 @@
 import HeroModelViewer from "./HeroModelViewer";
-import TotalStats from "./TotalStats";
-import { Item, ItemSlotRow } from "./ItemSlot";
-import React, { useState } from "react";
+import { Item } from "./ItemSlot";
+import { useState } from "react";
 
 interface HeroStatsPanelProps {
   hero: any;
@@ -13,7 +12,7 @@ interface HeroStatsPanelProps {
   onDelete?: () => void;
 }
 
-export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem, onEquip, onUnequip, atLimit, onDelete }: HeroStatsPanelProps) {
+export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem: _setSelectedItem, onEquip, onUnequip, atLimit, onDelete }: HeroStatsPanelProps) {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteInput, setDeleteInput] = useState('');
 
@@ -38,7 +37,7 @@ export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem, on
             {Object.entries(hero.stats).map(([key, value]) => (
               <li key={key} className="uppercase flex items-center justify-between ">
                 <span className="font-semibold">{key}</span>
-                <span>{value}</span>
+                <span>{String(value)}</span>
               </li>
             ))}
           </ul>
@@ -71,10 +70,11 @@ export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem, on
               </div>
               <div className="text-[#c4a35a] mb-2">{selectedItem.type}</div>
               <div className="mb-2">{selectedItem.description}</div>
+              <div className="mb-2">Cost: {selectedItem.cost}</div>
               {selectedItem.stats && Object.keys(selectedItem.stats).length > 0 && (
                 <ul className="list-none p-0 m-0">
                   {Object.entries(selectedItem.stats).map(([key, value]) => (
-                    <li key={key}><span className="font-semibold">{key}</span>: <span>{value}</span></li>
+                    <li key={key}><span className="font-semibold">{key}</span>: <span>{typeof value === 'object' ? JSON.stringify(value) : String(value)}</span></li>
                   ))}
                 </ul>
               )}
