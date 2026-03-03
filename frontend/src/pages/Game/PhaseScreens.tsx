@@ -159,7 +159,9 @@ interface RoomInfo {
   started: boolean;
   gameMode: 'ffa' | 'teams';
   playerCount: number;
+  maxPlayers: number;
   spectatorCount: number;
+  maxSpectators: number;
   hostId: string;
   createdAt: number;
   players: Array<{ id: string; name: string; classType: string; teamId?: string }>;
@@ -202,7 +204,9 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
             started: g.started ?? false,
             gameMode: g.gameMode ?? 'ffa',
             playerCount: g.playerCount ?? g.players?.length ?? 0,
+            maxPlayers: g.maxPlayers ?? 6,
             spectatorCount: g.spectatorCount ?? 0,
+            maxSpectators: g.maxSpectators ?? 7,
             hostId: g.hostId ?? '',
             createdAt: g.createdAt ?? Date.now(),
             players: g.players ?? [],
@@ -410,6 +414,8 @@ function RoomCard({ room, onJoin, onSpectate, showJoin, showSpectate = true }: {
   showJoin: boolean;
   showSpectate?: boolean;
 }) {
+  const playersFull    = room.playerCount >= room.maxPlayers;
+  const spectatorsFull = room.spectatorCount >= room.maxSpectators;
   const modeLabel = room.gameMode === 'teams' ? '⚔️ Teams' : '🗡️ FFA';
   const modeColor = room.gameMode === 'teams' ? '#5a7ac4' : THEME.gold;
   
@@ -444,8 +450,13 @@ function RoomCard({ room, onJoin, onSpectate, showJoin, showSpectate = true }: {
           Room {room.gameId}
         </div>
         <div style={{ fontSize: 11, color: THEME.textSecondary }}>
-          {room.playerCount} player{room.playerCount !== 1 ? 's' : ''}
-          {room.spectatorCount > 0 && ` • ${room.spectatorCount} spectator${room.spectatorCount !== 1 ? 's' : ''}`}
+          <span style={{ color: playersFull ? '#ff6666' : THEME.textSecondary }}>
+            {room.playerCount}/{room.maxPlayers} players
+          </span>
+          {' • '}
+          <span style={{ color: spectatorsFull ? '#ff6666' : THEME.textSecondary }}>
+            {room.spectatorCount}/{room.maxSpectators} spectators
+          </span>
         </div>
         {/* Show player names if in teams mode */}
         {room.gameMode === 'teams' && room.players && room.players.length > 0 && (
@@ -468,16 +479,20 @@ function RoomCard({ room, onJoin, onSpectate, showJoin, showSpectate = true }: {
       <div style={{ display: 'flex', gap: 8 }}>
         {showJoin && (
           <button
-            onClick={onJoin}
+            onClick={playersFull ? undefined : onJoin}
+            disabled={playersFull}
             style={{
               padding: '6px 16px',
-              background: `linear-gradient(135deg, ${THEME.gold}, ${THEME.goldLight})`,
+              background: playersFull ? '#444' : `linear-gradient(135deg, ${THEME.gold}, ${THEME.goldLight})`,
               border: 'none', borderRadius: 6,
-              color: THEME.bg,
-              fontSize: 12, fontWeight: 700, cursor: 'pointer',
+              color: playersFull ? '#888' : THEME.bg,
+              fontSize: 12, fontWeight: 700,
+              cursor: playersFull ? 'not-allowed' : 'pointer',
+              opacity: playersFull ? 0.6 : 1,
             }}
+            title={playersFull ? `Room full (${room.maxPlayers} players max)` : undefined}
           >
-            Join
+            {playersFull ? 'Full' : 'Join'}
           </button>
         )}
         {showSpectate && (

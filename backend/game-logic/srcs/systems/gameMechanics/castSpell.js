@@ -187,7 +187,7 @@ function resolveSpellTargets(spell, caster, players, action) {
                     .filter(p => p.id !== caster.id && !p.isDead)
                     .map(p => ({
                         player: p,
-                        dist: Math.abs(p.position.x - action.areaCenter.x) + Math.abs(p.position.y - action.areaCenter.y),
+                        dist: Math.max(Math.abs(p.position.x - action.areaCenter.x), Math.abs(p.position.y - action.areaCenter.y)),
                     }))
                     .sort((a, b) => a.dist - b.dist)
                     .slice(0, maxTargets)

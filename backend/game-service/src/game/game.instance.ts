@@ -3,6 +3,9 @@ import { CoalitionInfo, normalizeCoalitionName, resolveCoalitionColor } from "..
 
 const TEAMS = ['red', 'blue'];
 
+export const MAX_PLAYERS    = 6;
+export const MAX_SPECTATORS = 12;
+
 export class GameInstance {
     id: string;
     turnManager: TurnManager;
@@ -28,6 +31,9 @@ export class GameInstance {
 
         if (this.started)
             return { success:false, message:"Game already started" };
+
+        if (this.players.length >= MAX_PLAYERS)
+            return { success:false, message:`Room is full (max ${MAX_PLAYERS} players)` };
 
         if (!this.turnManager.isValidName(name))
             return { success:false, message:"Name taken" };
@@ -138,8 +144,10 @@ export class GameInstance {
             started: this.started,
             hostId: this.hostId,
             playerCount: this.players.length,
+            maxPlayers: MAX_PLAYERS,
             spectators: this.spectators,
             spectatorCount: this.spectators.length,
+            maxSpectators: MAX_SPECTATORS,
             spellCatalog: getAllSpells(),
             gameOver: this.turnManager.gameOver || this.status === 'finished',
             gameOverAt: this.gameOverAt,
@@ -242,6 +250,9 @@ export class GameInstance {
         const existing = this.spectators.find(s => s.id === userId);
         if (existing) return { success: true, spectatorId: userId, state: this.state() };
 
+        if (this.spectators.length >= MAX_SPECTATORS)
+            return { success: false, message: `Spectator slots full (max ${MAX_SPECTATORS})` };
+
         /* Allow ex-players (dead or abandoned) to re-enter as spectators */
         const asPlayer = this.players.find(p => p.id === userId);
         if (asPlayer && !asPlayer.isDead && !asPlayer.leftGame) {
@@ -265,7 +276,9 @@ export class GameInstance {
             started: this.started,
             gameMode: this.gameMode,
             playerCount: this.players.length,
+            maxPlayers: MAX_PLAYERS,
             spectatorCount: this.spectators?.length || 0,
+            maxSpectators: MAX_SPECTATORS,
             hostId: this.hostId,
             createdAt: this.createdAt,
             players: this.players.map(p => ({

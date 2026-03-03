@@ -158,6 +158,9 @@ export default function Game() {
   /* ── Area spell targeting mode (spellId when active, null otherwise) ── */
   const [areaSpellPending, setAreaSpellPending] = useState<string | null>(null);
 
+  /* ── Hovered cell for AoE impact preview ── */
+  const [hoveredCell, setHoveredCell] = useState<Position | null>(null);
+
   /* ── Per-player animation map ── */
   const [playerAnims, setPlayerAnims] = useState<Record<string, PlayerAnim>>({});
 
@@ -1229,6 +1232,30 @@ export default function Game() {
     return cells;
   }, [areaSpellPending, humanPlayer, gameMode, spellCatalog, gameState]);
 
+  /** Cells within the AoE radius of the hovered cell (orange impact preview). */
+  const aoePreviewCells = useMemo(() => {
+    if (!areaSpellPending || !hoveredCell || !humanPlayer) return [];
+    const spell = spellCatalog[areaSpellPending];
+    if (!spell || !spell.aoeRadius) return [];
+    // Only show preview if hovered cell is within casting range
+    if (chebyshev(humanPlayer.position, hoveredCell) > (spell.range ?? 6)) return [];
+    const radius = spell.aoeRadius;
+    const cells: Position[] = [];
+    for (let x = Math.max(0, hoveredCell.x - radius); x <= Math.min(GRID_SIZE - 1, hoveredCell.x + radius); x++) {
+      for (let y = Math.max(0, hoveredCell.y - radius); y <= Math.min(GRID_SIZE - 1, hoveredCell.y + radius); y++) {
+        if (chebyshev(hoveredCell, { x, y }) <= radius) {
+          cells.push({ x, y });
+        }
+      }
+    }
+    return cells;
+  }, [areaSpellPending, hoveredCell, humanPlayer, spellCatalog]);
+
+  /** Handle cell hover for AoE preview. */
+  const handleCellHover = useCallback((cell: Position | null) => {
+    setHoveredCell(cell);
+  }, []);
+
   /** Handle clicking an area spell button — activate targeting mode. */
   const handleAreaSpellSelect = useCallback((spellId: string) => {
     setAreaSpellPending((prev) => (prev === spellId ? null : spellId));
@@ -1520,8 +1547,10 @@ export default function Game() {
           moveCells={moveCells}
           attackCells={attackCells}
           areaTargetCells={areaTargetCells}
+          aoePreviewCells={aoePreviewCells}
           occupiedTeamCells={occupiedTeamCells}
           onCellClick={handleCellClick}
+          onCellHover={handleCellHover}
           showPlayers={!showInitiative}
           visiblePlayers={visiblePlayers}
           playerAnims={playerAnims}

@@ -4,13 +4,15 @@
 
 // el circulillo de color en modo multi teams, no se ve siempre dependiendo del zoom y del numero de jugadores parece
 
-cuando un espectardor se va, tiene que ser su propio personaje que desaparece. de momento sale siempre el ultimo que aparecio ultimo, pero no su propio personaje en la muralla, error
+// limitar numero de jugadores de online a 6, ffa y teams, y el numero de espectadores a 7. 
 
-mago impact area
+// cuando un espectardor se va, tiene que ser su propio personaje que desaparece. de momento sale siempre el ultimo que aparecio ultimo, pero no su propio personaje en la muralla, error
 
-active talents for other people
+// mago impact area
 
 scroll panels
+
+active talents for other people
 
 coalition back and front
 
@@ -28,8 +30,10 @@ resolver terminal
 quiero que se cambie la area de lanzamiento del mago con sus area spells. tiene que contarse en distancia chebyshev en el back y mostrarse en chebychev en el front
 tambien con esos area spell se vea la zona de impoacto en naranja para todos los modos
 
-fuera el mago, todos tienen talentos activos dademas de los pasivos, que al final son como spells para el mago. tiene que aparecer en un panel para todos, tambien debe estar la barra de talent points y todo lo que va con eso
+vamos con el mago. para todos los modos, quiero que se calcule la distancia en chebychev y no en manhattan. sus spells de area estan siendo calculado por el front o por el back o por los dos en manhattan en vez de chebychev, mal. entonces hay que actualizar eso para el color modado que muestra hasta donde puede lanzar. 
+luego, quiero tambien que cuando vaya viajandoi con el raton, habiendo seleccionado un spell de area, que se muestre en naranja la zona de impacto para ese spell. mira front y back para eso. y esa zona de impacto tambien tiene que ser calculada en chebyshev y no en manhattan
 
+fuera el mago, todos tienen talentos activos dademas de los pasivos, que al final son como spells para el mago. tiene que aparecer en un panel para todos, tambien debe estar la barra de talent points y todo lo que va con eso
 todos los panels tienen el mismo problema. po no tienen scroll, o lo tienen pero no hasta abajo, y al final nunca puedo ver entero lo que hay en el panel, hay que corregir eso
 
 vamos a anadir un modo en online. el modo coalition. eso recibe la coalition desde la base de datos y crea equipo en funcion de esto. da igual si hay 3 de hades, uno de olympus y 0 de vvoid. los equipos se crean con las coaliciones. el back puede que no este completo. el front no esta preparado para nada.
