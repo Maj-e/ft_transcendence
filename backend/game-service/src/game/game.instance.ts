@@ -18,6 +18,7 @@ export class GameInstance {
     gameOverAt: number | null = null;
     spectators: { id: string; name: string; classType?: string }[] = [];
     gameMode: 'ffa' | 'teams' | 'coalitions' = 'ffa';
+    initiativeRolls: any[] = [];
 
     constructor(id: string, mapSize: number, gameMode: 'ffa' | 'teams' | 'coalitions' = 'ffa') {
         this.id = id;
@@ -112,6 +113,7 @@ export class GameInstance {
         this.turnManager.currentIndex = 0;
         this.started = true;
         this.status = 'in-game';
+        this.initiativeRolls = init.rolls ?? [];
 
         return {
             success:true,
@@ -152,6 +154,7 @@ export class GameInstance {
             gameOver: this.turnManager.gameOver || this.status === 'finished',
             gameOverAt: this.gameOverAt,
             winningTeam: (this.turnManager as any).winningTeam ?? null,
+            initiativeRolls: this.initiativeRolls,
             ...this.turnManager.getGameState()
         };
     }

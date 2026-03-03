@@ -1441,7 +1441,7 @@ export default function Game() {
           setGameState({ players: fakePlayers, currentTurnIndex: 0, turnNumber: 1, phase: 'playing', log: [], winner: null } as any);
           initAnims(fakePlayers);
 
-          const rolls = data.initiativeRolls ?? gs.initiativeRolls ?? [];
+          const rolls = data.initiative ?? data.initiativeRolls ?? gs.initiativeRolls ?? [];
           if (rolls.length > 0) {
             setInitiativeRolls(rolls.map((r: any, idx: number) => ({
               id: r.id ?? idx,

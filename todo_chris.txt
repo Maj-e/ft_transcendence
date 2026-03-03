@@ -10,7 +10,7 @@
 
 // mago impact area
 
-scroll panels
+// scroll panels
 
 active talents for other people
 

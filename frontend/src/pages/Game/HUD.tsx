@@ -177,18 +177,6 @@ export function ActionBar({
           )}
 
           {/* Hint text */}
-          {isPlayerTurn && humanPlayer && !humanPlayer.hasCommitted && (
-            <span style={{
-              color: THEME.textSecondary,
-              fontSize: 11,
-              marginRight: 8,
-              fontStyle: 'italic',
-            }}>
-              {humanPlayer.hasMoved
-                ? 'Click enemy to attack · Switch weapon (free)'
-                : 'Move first (green cells) · Then attack'}
-            </span>
-          )}
           {isPlayerTurn && humanPlayer && humanPlayer.hasCommitted && (
             <span style={{
               color: THEME.hpYellow,
