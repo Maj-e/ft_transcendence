@@ -36,9 +36,12 @@
       "class": "fighter",
       "name": "Whirlwind Attack",
       "type": "active",
+      "target": "area",
+      "range": 1,
+      "cooldown": 2,
       "cost": 3,
-      "effects": { "melee_aoe": 2 },
-      "description": "Perform a spinning attack that deals +2 melee damage to all adjacent enemies. Usable once per battle."
+      "effects": { "meleeDamage": { "amount": 2 } },
+      "description": "Perform a spinning attack that deals +2 melee damage to all adjacent enemies."
     },
     {
       "id": "ta17",
@@ -46,9 +49,12 @@
       "class": "fighter",
       "name": "Shield Bash",
       "type": "active",
+      "target": "enemy",
+      "range": 1,
+      "cooldown": 2,
       "cost": 2,
-      "effects": { "stun": 1 },
-      "description": "Bash an enemy with your shield, dealing minor damage and stunning them for 1 turn. Requires a shield."
+      "effects": { "debuff": { "mov": -10, "duration": 1 } },
+      "description": "Bash an enemy with your shield, reducing their movement by 10 for 1 turn."
     },
     {
       "id": "ta18",
@@ -56,8 +62,10 @@
       "class": "fighter",
       "name": "Battle Cry",
       "type": "active",
+      "target": "aoe_ally",
+      "cooldown": 2,
       "cost": 2,
-      "effects": { "melee": 1, "ranged": 1 },
+      "effects": { "buff": { "melee": 1, "ranged": 1, "duration": 2 } },
       "description": "Inspire yourself and allies, granting +1 to melee and ranged attack modifiers for 2 turns."
     },
     {
@@ -66,8 +74,10 @@
       "class": "fighter",
       "name": "Parry",
       "type": "active",
+      "target": "self",
+      "cooldown": 2,
       "cost": 2,
-      "effects": { "armor": 2 },
+      "effects": { "buff": { "armor": 2, "duration": 2 } },
       "description": "Focus on defense, gaining +2 Armor Class until your next turn."
     },
     {
@@ -76,9 +86,11 @@
       "class": "fighter",
       "name": "Second Wind",
       "type": "active",
+      "target": "self",
+      "cooldown": 2,
       "cost": 3,
       "effects": { "heal": 5 },
-      "description": "Instantly recover 5 HP. Usable once per battle."
+      "description": "Instantly recover 5 HP."
     }
   ],
   "mage": [
@@ -143,6 +155,50 @@
       "cost": 2,
       "effects": { "dexterity": 1 },
       "description": "Increase your Dexterity by 1, improving ranged and melee modifiers."
+    },
+    {
+      "id": "ta21",
+      "talentId": "rogue_stunning_arrow",
+      "class": "rogue",
+      "name": "Stunning Arrow",
+      "type": "active",
+      "cooldown": 2,
+      "cost": 2,
+      "effects": { "movement": -10 },
+      "description": "Fire a stunning arrow at an enemy, dealing minor damage and stunning them for 1 turn."
+    },
+    {
+      "id": "ta22",
+      "talentId": "rogue_shadow_step",
+      "class": "rogue",
+      "name": "Shadow Step",
+      "type": "active",
+      "cooldown": 3,
+      "cost": 6,
+      "effects": { "teleport": 15 },
+      "description": "Teleport to a visible location within range, allowing you to bypass obstacles and reposition strategically."
+    },
+    {
+      "id": "ta23",
+      "talentId": "rogue_poison_dagger",
+      "class": "rogue",
+      "name": "Poison Dagger",
+      "type": "active",
+      "cooldown": 2,
+      "cost": 3,
+      "effects": { "melee": 1, "poison": 2 },
+      "description": "Coat your dagger with poison, dealing +1 melee damage and applying a poison effect that deals 2 damage over 3 turns."
+    },
+    {
+      "id": "ta24",
+      "talentId": "rogue_evasion",
+      "class": "rogue",
+      "name": "Evasion",
+      "type": "active",
+      "cooldown": 3,
+      "cost": 4,
+      "effects": { "armor": 2 },
+      "description": "Focus on evasion, gaining +2 Armor Class until your next turn."
     }
   ],
   "ranger": [
@@ -175,8 +231,41 @@
       "cost": 2,
       "effects": { "hp": 3 },
       "description": "Increase your maximum HP by 3 points."
+    },
+    {
+        "id": "ta25",
+        "talentId": "ranger_multi_shot",
+        "class": "ranger",
+        "name": "Multi-Shot",
+        "type": "active",
+        "cooldown": 2,
+        "cost": 3,
+        "effects": { "ranged_aoe": 1 },
+        "description": "Fire a volley of arrows that hits all enemies in a small area, dealing +1 ranged damage to each."
+    },
+    {
+        "id": "ta26",
+        "talentId": "ranger_trap_master",
+        "class": "ranger",
+        "name": "Trap Master",
+        "type": "active",
+        "cooldown": 3,
+        "cost": 4,
+        "effects": { "trap": 1 },
+        "description": "Set a trap in a target area that triggers when an enemy steps on it, dealing damage and applying a debuff."
+    },
+    {
+        "id": "ta27",
+        "talentId": "ranger_camouflage",
+        "class": "ranger",
+        "name": "Camouflage",
+        "type": "active",
+        "cooldown": 3,
+        "cost": 4,
+        "effects": { "stealth": 1 },
+        "description": "Blend into your surroundings, gaining stealth for 2 turns or until you attack."
     }
-  ],
+    ],
   "barbarian": [
     {
       "id": "ta13",
@@ -207,6 +296,61 @@
       "cost": 2,
       "effects": { "armor": 1 },
       "description": "Increase your Armor Class by 1, making it harder to be hit."
+    },
+    {
+        "id": "ta28",
+        "talentId": "barbarian_earth_shatter",
+        "class": "barbarian",
+        "name": "Earth Shatter",
+        "type": "active",
+        "cooldown": 3,
+        "cost": 4,
+        "effects": { "melee_aoe": 2 },
+        "description": "Smash the ground with your weapon, dealing +2 melee damage to all enemies in a small area and knocking them back."
+    },
+    {
+        "id": "ta29",
+        "talentId": "barbarian_berserk",
+        "class": "barbarian",
+        "name": "Berserk",
+        "type": "active",
+        "cooldown": 3,
+        "cost": 5,
+        "effects": { "str": 3, "hp_loss": 2 },
+        "description": "Enter a berserk state, gaining +3 Strength but losing 2 HP at the end of each turn for 3 turns."
+    },
+    {
+        "id": "ta30",
+        "talentId": "barbarian_frenzy",
+        "class": "barbarian",
+        "name": "Frenzy",
+        "type": "active",
+        "cooldown": 2,
+        "cost": 3,
+        "effects": { "melee": 2 },
+        "description": "Go into a frenzy, gaining +2 melee attack modifier for your next attack. Usable once per battle."
+    },
+    {
+        "id": "ta31",
+        "talentId": "barbarian_war_cry",
+        "class": "barbarian",
+        "name": "War Cry",
+        "type": "active",
+        "cooldown": 3,
+        "cost": 4,
+        "effects": { "str": 1, "armor": 1 },
+        "description": "Let out a powerful war cry, granting +1 Strength and +1 Armor Class to yourself and all allies for 2 turns."
+    },
+    {
+        "id": "ta32",
+        "talentId": "barbarian_iron_skin",
+        "class": "barbarian",
+        "name": "Iron Skin",
+        "type": "active",
+        "cooldown": 3,
+        "cost": 4,
+        "effects": { "armor": 3 },
+        "description": "Harden your skin, gaining +3 Armor Class for 2 turns."
     }
   ]
 }

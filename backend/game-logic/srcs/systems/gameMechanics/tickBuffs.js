@@ -17,10 +17,19 @@ export function tickBuffs(character) {
         if (buff.remaining <= 0) {
             // Revert stat changes when buff expires
             if (buff.ac && character.bonuses) {
-                character.bonuses.armor = (character.bonuses.armor || 0) - buff.ac;
+                character.bonuses.armor    = (character.bonuses.armor    || 0) - buff.ac;
+            }
+            if (buff.armor && character.bonuses) {
+                character.bonuses.armor    = (character.bonuses.armor    || 0) - buff.armor;
             }
             if (buff.mov && character.bonuses) {
                 character.bonuses.movement = (character.bonuses.movement || 0) - buff.mov;
+            }
+            if (buff.melee && character.bonuses) {
+                character.bonuses.melee    = (character.bonuses.melee    || 0) - buff.melee;
+            }
+            if (buff.ranged && character.bonuses) {
+                character.bonuses.ranged   = (character.bonuses.ranged   || 0) - buff.ranged;
             }
             return false;
         }
