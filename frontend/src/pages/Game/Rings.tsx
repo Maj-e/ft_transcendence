@@ -45,9 +45,12 @@ export function TeamRing({ teamId }: { teamId: string }) {
     }
   });
   return (
-    <mesh ref={ref} position={[0, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <ringGeometry args={[0.20, 0.28, 32]} />
-      <meshBasicMaterial color={color} transparent opacity={0.55} side={THREE.DoubleSide} />
-    </mesh>
+    <group>
+      {/* Ground ring — raised above floor to avoid z-fighting */}
+      <mesh ref={ref} position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.22, 0.32, 32]} />
+        <meshBasicMaterial color={color} transparent opacity={0.85} side={THREE.DoubleSide} depthWrite={false} />
+      </mesh>
+    </group>
   );
 }

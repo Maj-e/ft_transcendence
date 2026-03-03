@@ -136,11 +136,11 @@ export default function GameOverlays({
         </button>
       )}
 
-      {/* Camera recenter */}
+      {/* Camera recenter — placed left of the global chat button (bottom-right) */}
       <button
         onClick={() => { playSoundClick(); onRecenterCamera(); }} title="Recenter camera"
         style={{
-          position: 'absolute', bottom: 14, right: 14, zIndex: 30,
+          position: 'fixed', bottom: 22, right: 90, zIndex: 30,
           width: 40, height: 40, borderRadius: '50%',
           border: `1px solid ${THEME.panelBorder}`, background: THEME.panelBg,
           color: THEME.gold, fontSize: 20, cursor: 'pointer',

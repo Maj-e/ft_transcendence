@@ -5,6 +5,7 @@
  * Extracted from Game.tsx for modularity.
  */
 
+import { useState, useCallback } from 'react';
 import type { GamePlayer } from './types';
 import { THEME } from './types';
 import PanelPlayer from './PanelPlayer';
@@ -58,6 +59,12 @@ export default function LeftSidebar({
   areaSpellPending,
   onAreaSpellSelect,
 }: LeftSidebarProps) {
+  /* Accordion: only one panel open at a time (null = all closed). */
+  const [activePanel, setActivePanel] = useState<string | null>('stats');
+  const toggle = useCallback((id: string) => {
+    setActivePanel((prev) => (prev === id ? null : id));
+  }, []);
+
   return (
     <div
       onWheel={(e) => e.stopPropagation()}
@@ -72,11 +79,11 @@ export default function LeftSidebar({
       {/* Hide player-specific panels for spectators (no humanPlayer) */}
       {!isSpectator && humanPlayer && (
         <>
-          <Collapsible title="Player Stats" defaultOpen>
+          <Collapsible title="Player Stats" open={activePanel === 'stats'} onToggle={() => toggle('stats')} maxHeight={300}>
             <PanelPlayer player={humanPlayer} />
           </Collapsible>
 
-          <Collapsible title="Weapons" defaultOpen>
+          <Collapsible title="Weapons" open={activePanel === 'weapons'} onToggle={() => toggle('weapons')} maxHeight={220}>
             <WeaponsPanel
               player={humanPlayer}
               isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
@@ -89,7 +96,7 @@ export default function LeftSidebar({
       {!isSpectator && (
       <>
       <div style={{ display: selfSpells.length > 0 ? 'block' : 'none' }}>
-        <Collapsible title="Spells" defaultOpen>
+        <Collapsible title="Spells" open={activePanel === 'spells'} onToggle={() => toggle('spells')} maxHeight={160}>
           <div style={{ padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
             {selfSpells.map((s) => (
               <button
@@ -114,7 +121,7 @@ export default function LeftSidebar({
       </div>
 
       <div style={{ display: areaSpells.length > 0 ? 'block' : 'none' }}>
-        <Collapsible title="Area Spells" defaultOpen>
+        <Collapsible title="Area Spells" open={activePanel === 'area'} onToggle={() => toggle('area')} maxHeight={150}>
           <div style={{ padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
             {areaSpellPending && (
               <div style={{ fontSize: 9, color: '#d4a0ff', padding: '2px 4px', textAlign: 'center', opacity: 0.8 }}>
@@ -147,7 +154,7 @@ export default function LeftSidebar({
       </>
       )}
 
-      <Collapsible title="Turn Order" defaultOpen>
+      <Collapsible title="Turn Order" open={activePanel === 'turns'} onToggle={() => toggle('turns')} maxHeight={200}>
         <div style={{ padding: 6 }}>
           <TurnOrder players={players} currentPlayerId={currentPlayerId} />
         </div>

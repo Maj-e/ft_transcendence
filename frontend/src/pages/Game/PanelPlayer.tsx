@@ -320,10 +320,10 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
       {player.buffs.length > 0 && (
         <>
           <div style={sectionTitle}>Buffs</div>
-          {player.buffs.map((ab) => {
+          {player.buffs.map((ab, i) => {
             const tmpl = BUFFS[ab.id];
             return (
-              <div key={ab.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
+              <div key={`${ab.id}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
                 <span style={{ color: '#66ccff' }}>{tmpl?.name ?? ab.id}</span>
                 <span style={{ fontFamily: 'monospace', fontSize: 10 }}>{ab.remaining} turns</span>
               </div>

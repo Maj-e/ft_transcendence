@@ -158,6 +158,9 @@ export default function Game() {
   /* ── Area spell targeting mode (spellId when active, null otherwise) ── */
   const [areaSpellPending, setAreaSpellPending] = useState<string | null>(null);
 
+  /* ── Hovered cell for AoE impact preview ── */
+  const [hoveredCell, setHoveredCell] = useState<Position | null>(null);
+
   /* ── Per-player animation map ── */
   const [playerAnims, setPlayerAnims] = useState<Record<string, PlayerAnim>>({});
 
@@ -933,6 +936,7 @@ export default function Game() {
     setMpCombatLog([]);
     mpLogId.current = 0;
     setCountdown(null);
+    localGameOverRef.current = null;
     setAiTurnActive(false);
     setAnimBusy(false);
     setDyingIds(new Set());
@@ -946,16 +950,24 @@ export default function Game() {
   useEffect(() => {
     if (!isGameOver || gameMode !== 'online') {
       setCountdown(null);
-      /* Only clear localGameOverRef when game is truly not over (new game) */
-      if (!isGameOver) localGameOverRef.current = null;
+      /* Do NOT clear localGameOverRef here – a brief isGameOver=false flicker
+       * (e.g. winner disconnects and server list shrinks for one poll cycle)
+       * must not reset the base timestamp. Reset only happens in handleBackToMenu. */
       return;
     }
     const ss = mpState.serverState;
     const serverOverAt = ss?.gameOverAt;
-    /* Always prefer server timestamp so spectators joining late get the real countdown.
-     * Only use local fallback as last resort, and lock it once set. */
-    if (serverOverAt) localGameOverRef.current = serverOverAt;
-    const baseTime = serverOverAt ?? localGameOverRef.current ?? (localGameOverRef.current = Date.now());
+    /* Always prefer the server timestamp (it is immutable once set by the server).
+     * This covers spectators / winners who rejoin: their ref is null but the server
+     * already has the real gameOverAt, so we must use it even if we already stored a
+     * local Date.now() fallback in a previous cycle before the poll arrived.
+     * We only fall back to Date.now() when the server has truly not sent a timestamp yet. */
+    if (serverOverAt) {
+      localGameOverRef.current = serverOverAt;
+    } else if (!localGameOverRef.current) {
+      localGameOverRef.current = Date.now();
+    }
+    const baseTime = localGameOverRef.current!;
 
     const calcRemaining = () => {
       const elapsed = Math.floor((Date.now() - baseTime) / 1000);
@@ -988,6 +1000,18 @@ export default function Game() {
       handleBackToMenu();
     }
   }, [mpState.serverState, gameMode, phase, handleBackToMenu]);
+
+  /* ── Game deleted / 404 detection ──
+   * When polling gets a 404, useMultiplayer sets status='disconnected' and
+   * stops polling. Without this effect the client stays in the 3-D scene
+   * forever (leaking WebGL context) and tries to call /leave on a dead game.
+   * Detect it here and return to menu immediately. */
+  useEffect(() => {
+    if (gameMode !== 'online') return;
+    if (mpState.status === 'disconnected' && (phase === 'playing' || phase === 'lobby')) {
+      handleBackToMenu();
+    }
+  }, [mpState.status, gameMode, phase, handleBackToMenu]);
 
   /* ──────────────────────────────────────────
    * Computed: movement / attack cell ranges
@@ -1208,6 +1232,30 @@ export default function Game() {
     return cells;
   }, [areaSpellPending, humanPlayer, gameMode, spellCatalog, gameState]);
 
+  /** Cells within the AoE radius of the hovered cell (orange impact preview). */
+  const aoePreviewCells = useMemo(() => {
+    if (!areaSpellPending || !hoveredCell || !humanPlayer) return [];
+    const spell = spellCatalog[areaSpellPending];
+    if (!spell || !spell.aoeRadius) return [];
+    // Only show preview if hovered cell is within casting range
+    if (chebyshev(humanPlayer.position, hoveredCell) > (spell.range ?? 6)) return [];
+    const radius = spell.aoeRadius;
+    const cells: Position[] = [];
+    for (let x = Math.max(0, hoveredCell.x - radius); x <= Math.min(GRID_SIZE - 1, hoveredCell.x + radius); x++) {
+      for (let y = Math.max(0, hoveredCell.y - radius); y <= Math.min(GRID_SIZE - 1, hoveredCell.y + radius); y++) {
+        if (chebyshev(hoveredCell, { x, y }) <= radius) {
+          cells.push({ x, y });
+        }
+      }
+    }
+    return cells;
+  }, [areaSpellPending, hoveredCell, humanPlayer, spellCatalog]);
+
+  /** Handle cell hover for AoE preview. */
+  const handleCellHover = useCallback((cell: Position | null) => {
+    setHoveredCell(cell);
+  }, []);
+
   /** Handle clicking an area spell button — activate targeting mode. */
   const handleAreaSpellSelect = useCallback((spellId: string) => {
     setAreaSpellPending((prev) => (prev === spellId ? null : spellId));
@@ -1393,7 +1441,7 @@ export default function Game() {
           setGameState({ players: fakePlayers, currentTurnIndex: 0, turnNumber: 1, phase: 'playing', log: [], winner: null } as any);
           initAnims(fakePlayers);
 
-          const rolls = data.initiativeRolls ?? gs.initiativeRolls ?? [];
+          const rolls = data.initiative ?? data.initiativeRolls ?? gs.initiativeRolls ?? [];
           if (rolls.length > 0) {
             setInitiativeRolls(rolls.map((r: any, idx: number) => ({
               id: r.id ?? idx,
@@ -1499,8 +1547,10 @@ export default function Game() {
           moveCells={moveCells}
           attackCells={attackCells}
           areaTargetCells={areaTargetCells}
+          aoePreviewCells={aoePreviewCells}
           occupiedTeamCells={occupiedTeamCells}
           onCellClick={handleCellClick}
+          onCellHover={handleCellHover}
           showPlayers={!showInitiative}
           visiblePlayers={visiblePlayers}
           playerAnims={playerAnims}

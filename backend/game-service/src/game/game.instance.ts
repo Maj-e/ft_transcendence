@@ -3,6 +3,9 @@ import { CoalitionInfo, normalizeCoalitionName, resolveCoalitionColor } from "..
 
 const TEAMS = ['red', 'blue'];
 
+export const MAX_PLAYERS    = 6;
+export const MAX_SPECTATORS = 12;
+
 export class GameInstance {
     id: string;
     turnManager: TurnManager;
@@ -15,6 +18,7 @@ export class GameInstance {
     gameOverAt: number | null = null;
     spectators: { id: string; name: string; classType?: string }[] = [];
     gameMode: 'ffa' | 'teams' | 'coalitions' = 'ffa';
+    initiativeRolls: any[] = [];
 
     constructor(id: string, mapSize: number, gameMode: 'ffa' | 'teams' | 'coalitions' = 'ffa') {
         this.id = id;
@@ -28,6 +32,9 @@ export class GameInstance {
 
         if (this.started)
             return { success:false, message:"Game already started" };
+
+        if (this.players.length >= MAX_PLAYERS)
+            return { success:false, message:`Room is full (max ${MAX_PLAYERS} players)` };
 
         if (!this.turnManager.isValidName(name))
             return { success:false, message:"Name taken" };
@@ -106,6 +113,7 @@ export class GameInstance {
         this.turnManager.currentIndex = 0;
         this.started = true;
         this.status = 'in-game';
+        this.initiativeRolls = init.rolls ?? [];
 
         return {
             success:true,
@@ -138,12 +146,15 @@ export class GameInstance {
             started: this.started,
             hostId: this.hostId,
             playerCount: this.players.length,
+            maxPlayers: MAX_PLAYERS,
             spectators: this.spectators,
             spectatorCount: this.spectators.length,
+            maxSpectators: MAX_SPECTATORS,
             spellCatalog: getAllSpells(),
             gameOver: this.turnManager.gameOver || this.status === 'finished',
             gameOverAt: this.gameOverAt,
             winningTeam: (this.turnManager as any).winningTeam ?? null,
+            initiativeRolls: this.initiativeRolls,
             ...this.turnManager.getGameState()
         };
     }
@@ -171,6 +182,27 @@ export class GameInstance {
     }
 
     private _checkGameOver() {
+        /* Once gameOverAt is locked at the instance level, never recompute —
+         * this prevents it from being overwritten (e.g. when the winner leaves
+         * after the game is already finished). */
+        if (this.status === 'finished') return;
+
+        /* If TurnManager already detected game over internally (e.g. via
+         * nextTurn → checkTeamVictory), sync status/gameOverAt/winningTeam
+         * without re-running the full logic. */
+        if (this.turnManager.gameOver) {
+            this.status = 'finished';
+            if (!this.gameOverAt) this.gameOverAt = Date.now();
+            /* Derive winningTeam if not already set by an earlier _checkGameOver call */
+            if ((this.turnManager as any).winningTeam === undefined) {
+                const aliveNow = this.turnManager.players.filter(p => !p.isDead);
+                const aliveTeams = new Set(aliveNow.filter(p => p.teamId).map(p => p.teamId));
+                (this.turnManager as any).winningTeam =
+                    aliveTeams.size === 1 ? Array.from(aliveTeams)[0] : null;
+            }
+            return;
+        }
+
         const alive = this.turnManager.players.filter(p => !p.isDead);
 
         /* If ALL players have left/died, game is over regardless of mode */
@@ -213,8 +245,16 @@ export class GameInstance {
     }
 
     addSpectator(userId: string, name: string, classType?: string) {
+        /* Block entry to finished games — nobody can join/spectate once the game is over */
+        if (this.status === 'finished' || this.turnManager.gameOver) {
+            return { success: false, message: "Game already finished" };
+        }
+
         const existing = this.spectators.find(s => s.id === userId);
         if (existing) return { success: true, spectatorId: userId, state: this.state() };
+
+        if (this.spectators.length >= MAX_SPECTATORS)
+            return { success: false, message: `Spectator slots full (max ${MAX_SPECTATORS})` };
 
         /* Allow ex-players (dead or abandoned) to re-enter as spectators */
         const asPlayer = this.players.find(p => p.id === userId);
@@ -239,7 +279,9 @@ export class GameInstance {
             started: this.started,
             gameMode: this.gameMode,
             playerCount: this.players.length,
+            maxPlayers: MAX_PLAYERS,
             spectatorCount: this.spectators?.length || 0,
+            maxSpectators: MAX_SPECTATORS,
             hostId: this.hostId,
             createdAt: this.createdAt,
             players: this.players.map(p => ({
