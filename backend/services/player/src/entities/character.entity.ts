@@ -29,7 +29,7 @@ export const CLASS_DEFAULTS: Record<
   { str: number; dex: number; int: number; con: number; melee: number; ranged: number; magic: number }
 > = {
   [ClassName.FIGHTER]:   { str: 7, dex: 5, int: 4, con: 7, melee: 2, ranged: 0, magic: 0 },
-  [ClassName.MAGE]:      { str: 3, dex: 4, int: 8, con: 4, melee: 0, ranged: 0, magic: 3 },
+  [ClassName.MAGE]:      { str: 3, dex: 4, int: 8, con: 4, melee: 0, ranged: 0, magic: 2 },
   [ClassName.ROGUE]:     { str: 5, dex: 8, int: 5, con: 4, melee: 1, ranged: 1, magic: 0 },
   [ClassName.RANGER]:    { str: 5, dex: 7, int: 5, con: 5, melee: 0, ranged: 2, magic: 0 },
   [ClassName.BARBARIAN]: { str: 9, dex: 4, int: 3, con: 8, melee: 2, ranged: 0, magic: 0 },
@@ -88,11 +88,17 @@ export class CharacterEntity {
   @Column({ type: "int", default: 25 })
   maxHP!: number;
 
+  @Column({ type: "int", default: 10 })
+  movement!: number;
+
   @Column({ type: "int", default: 25 })
   currentHP!: number;
 
   @Column({ type: "int", default: 10 })
   magicPoints!: number;
+
+  @Column({ type: "int", default: 10 })
+  talentPoints!: number;
 
   @Column({ type: "int", default: 20 })
   maxCustomizationPoints!: number;

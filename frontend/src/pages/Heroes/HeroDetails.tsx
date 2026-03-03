@@ -4,7 +4,6 @@ import HeroStatsPanel from "./HeroStatsPanel";
 import HeroInventoryPanel from "./HeroInventoryPanel";
 
 import Navbar from "../../components/Navbar/Navbar";
-import FirefliesBackground from "../../FirefliesBackground";
 import { ItemSlot, ItemSlotRow, Item } from "./ItemSlot";
 import { apiFetch } from "../../lib/api";
 import { getCurrentUser } from "../../lib/auth";
@@ -24,7 +23,7 @@ export default function HeroDetails() {
       .then((h: any) => setHero({
         ...h,
         class: h.className,
-        stats: { STR: h.str, DEX: h.dex, CON: h.con, INT: h.int, Melee: h.melee, Ranged: h.ranged, Magic: h.magic },
+        stats: { STR: h.str, DEX: h.dex, CON: h.con, INT: h.int, Melee: h.melee, Ranged: h.ranged, Movement: h.movement, Magic: h.magic, Special: h.talentPoints ?? 0, Money: h.currentCustomizationPoints },
         available: [
           ...(h.inventory ?? []),
           ...(h.spells ?? []),
@@ -66,7 +65,7 @@ export default function HeroDetails() {
       .catch(() => setItems([]));
   }, [id]);
 
-  if (!hero) return <div style={{ color: '#999', textAlign: 'center', marginTop: 32 }}>Hero not found.</div>;
+  if (!hero) return <div className="text-gray-400 text-center mt-8">Hero not found.</div>;
 
   const handleUnlock = async (item: Item) => {
     if (!id || !userId) return;
@@ -99,16 +98,12 @@ export default function HeroDetails() {
   };
 
   return (
-    <div className="relative min-h-screen">
-      {/* Fireflies always in the background */}
-      <div className="fixed inset-0 z-9 pointer-events-none bg-black">
-        <FirefliesBackground />
-      </div>
+    <div className="relative min-h-screen w-full flex flex-col items-center justify-center">
       {/* All content in a relative z-10 wrapper */}
       <div className="relative z-2 min-h-screen">
         <div className="mt-[50px]">
           <Navbar />
-          <div className="mt-[100px] flex justify-start items-start gap-[200px] rounded-[18px] pt-0 pr-12 pb-12 pl-12 min-w-[600px] w-[98%] min-h-screen bg-opacity-95">
+          <div className="mt-[100px] flex justify-start items-start gap-[200px] rounded-[18px] pt-0 pr-12 pb-12 pl-12 min-w-[600px] w-[98%] min-h-screen ">
             {/* Stats Section */}
             <HeroStatsPanel hero={hero} selectedItem={selectedItem} setSelectedItem={setSelectedItem} onEquip={handleUnlock} onUnequip={handleUnequip} />
             {/* Inventory Section */}

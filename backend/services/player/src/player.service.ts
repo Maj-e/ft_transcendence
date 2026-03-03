@@ -68,17 +68,29 @@ export class PlayerService {
 
     // maxHP = 15 + (con * 2)  — fórmula del BaseClass.js
     const maxHP = 15 + defaults.con * 2;
+    
     const existingCharacters = await this.findByUserId(dto.userId);
     const inheritedMaxCustomizationPoints = existingCharacters?.[0]?.maxCustomizationPoints;
-
+    
     const resolvedMaxCustomizationPoints =
-      dto.maxCustomizationPoints ?? inheritedMaxCustomizationPoints ?? 20;
-
+    dto.maxCustomizationPoints ?? inheritedMaxCustomizationPoints ?? 20;
+    
     const safeMaxCustomizationPoints = Math.max(
       0,
       Math.floor(resolvedMaxCustomizationPoints),
     );
 
+    let magicPoints: number;
+    let talentPoints: number;
+    let movement: number;
+    if (className === "mage") {
+      magicPoints = 10;
+      talentPoints = 0;
+    } else {
+      magicPoints = 0;
+      talentPoints = 10;
+    }
+    movement = 6 + defaults.dex - 5;
     try {
       const character = this.charRepo.create({
         userId: dto.userId,
@@ -99,7 +111,9 @@ export class PlayerService {
         // Stats derivados
         maxHP,
         currentHP: maxHP,
-        magicPoints: 10,
+        magicPoints,
+        talentPoints,
+        movement,
 
         // Progresión — vacía al inicio
         maxCustomizationPoints: safeMaxCustomizationPoints,
@@ -260,6 +274,7 @@ export class PlayerService {
         },
         maxHP,
         magicPoints: 10,
+        talentPoints: 5,
       };
     });
   }

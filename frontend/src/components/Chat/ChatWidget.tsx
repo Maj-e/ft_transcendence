@@ -319,7 +319,7 @@ export default function ChatWidget({ currentUserId, userNames = {} }: ChatWidget
   // ── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <div className="chat-widget">
+    <div className="min-h-screen w-full flex flex-col items-center justify-center chat-widget">
       {/* Toggle Button */}
       <button className="chat-toggle-btn" onClick={() => setOpen(!open)}>
         {open ? <CloseIcon /> : <ChatIcon />}
