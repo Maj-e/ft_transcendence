@@ -24,7 +24,7 @@ export default function HeroDetails() {
       .catch(() => setItems([]));
   }, [id]);
 
-  if (!hero) return <div style={{ color: '#999', textAlign: 'center', marginTop: 32 }}>Hero not found.</div>;
+  if (!hero) return <div className="text-gray-400 text-center mt-8">Hero not found.</div>;
 
   return (
     <div className="relative min-h-screen w-full flex flex-col items-center justify-center">
