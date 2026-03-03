@@ -24,7 +24,7 @@ export default function HeroDetails() {
       .then((h: any) => setHero({
         ...h,
         class: h.className,
-        stats: { STR: h.str, DEX: h.dex, CON: h.con, INT: h.int, Melee: h.melee, Ranged: h.ranged, Magic: h.magic },
+        stats: { STR: h.str, DEX: h.dex, CON: h.con, INT: h.int, Melee: h.melee, Ranged: h.ranged, Movement: h.movement, Magic: h.magic, Special: h.talentPoints ?? 0, Money: h.currentCustomizationPoints },
         available: [
           ...(h.inventory ?? []),
           ...(h.spells ?? []),
