@@ -17,13 +17,13 @@ export default function HeroStatsRadar({ stats, width = 220, height = 180 }: Sta
 
   return (
     <div
-      style={{ width, height, minWidth: 120, minHeight: 120 }}
-      className="hero-stats-radar-container"
+      className="hero-stats-radar-container min-w-[120px] min-h-[120px] w-[220px] h-[180px]"
+      style={{ width, height }}
     >
       <ResponsiveContainer width="100%" aspect={1.2}>
         <RadarChart cx="50%" cy="50%" outerRadius="80%" data={data}>
           <PolarGrid />
-          <PolarAngleAxis dataKey="stat" style={{ fontSize: 12 }} />
+          <PolarAngleAxis dataKey="stat" tick={{ fontSize: 12 }} />
           {/* PolarRadiusAxis removed to hide segments and numbers */}
           <Radar name="Stats" dataKey="value" stroke="#ffffff" fill="#ffffff" fillOpacity={1} activeDot={false} />
         </RadarChart>
