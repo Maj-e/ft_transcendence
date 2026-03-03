@@ -3,7 +3,7 @@
  *
  * Faithfully implements ALL rules from game-logic/:
  *   • d20 combat (nat 1 = miss, nat 20 = crit, damage = d6 + stat_mod)
- *   • Chebyshev distance for movement/range
+ *   • Manhattan distance for movement/range
  *   • Buff tick-down + stat recomputation each turn
  *   • Talent passive application
  *   • AP system (2 per turn, 1 per move, 1 per attack)
@@ -26,7 +26,6 @@ import {
   getMeleeAttack,
   getRangedAttack,
   getMagicAttack,
-  manhattan,
   DEFAULT_GRID_SIZE,
   DEFAULT_AP,
 } from './types';
@@ -39,6 +38,7 @@ import {
   AI_PRESETS,
   SPELLS,
   MAGE_SPELLS,
+  getClassTalents,
 } from './gameData';
 
 /* ──────────────────────────────────────────────
@@ -53,13 +53,10 @@ function d6(): number {
   return Math.floor(Math.random() * 6) + 1;
 }
 
-/** Chebyshev (chessboard) distance. Used for attack/weapon range. */
-export function chebyshev(a: Position, b: Position): number {
-  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+/** Manhattan (taxicab) distance — |dx|+|dy|. Used for all range/movement. */
+export function manhattan(a: Position, b: Position): number {
+  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 }
-
-/** Manhattan (taxicab) distance. Used for movement range. */
-export { manhattan } from './types';
 
 /* ──────────────────────────────────────────────
  * Player factory
@@ -102,7 +99,7 @@ function createPlayer(
 
     weapon: primaryWeapon,
     inventory: [...def.defaultWeapons],
-    talents: [def.defaultTalent],
+    talents: getClassTalents(classType),
     buffs: [],
     hasMoved: false,
     hasCommitted: false,
@@ -140,8 +137,9 @@ function recomputeDerived(p: GamePlayer): void {
 function applyTalents(p: GamePlayer): void {
   for (const tid of p.talents) {
     const t = TALENTS[tid];
-    if (!t) continue;
+    if (!t || t.type === 'active') continue; // skip active talents — only passive stats
     for (const [stat, val] of Object.entries(t.effects)) {
+      if (typeof val !== 'number') continue; // skip nested objects (buff/debuff defs)
       (p as unknown as Record<string, number>)[stat] = ((p as unknown as Record<string, number>)[stat] ?? 0) + val;
     }
   }
@@ -321,7 +319,7 @@ export class GameEngine {
     return result;
   }
 
-  /** All cells within weapon range (Chebyshev, only if not already committed and actions remain). */
+  /** All cells within weapon range (Manhattan, only if not already committed and actions remain). */
   getAttackRange(playerId: string): Position[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || !p.weapon || p.hasCommitted || p.alreadyAttacked) return [];
@@ -332,7 +330,7 @@ export class GameEngine {
     for (let x = 0; x < this.gridSize; x++) {
       for (let y = 0; y < this.gridSize; y++) {
         if (x === p.position.x && y === p.position.y) continue;
-        if (chebyshev(p.position, { x, y }) <= range) {
+        if (manhattan(p.position, { x, y }) <= range) {
           result.push({ x, y });
         }
       }
@@ -348,7 +346,7 @@ export class GameEngine {
     if (moveCount >= 2) return []; // Both actions used for movement
     const range = p.weapon.range;
     return this.state.players.filter(
-      (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && chebyshev(p.position, t.position) <= range,
+      (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && manhattan(p.position, t.position) <= range,
     );
   }
 
@@ -393,8 +391,8 @@ export class GameEngine {
     if (attacker.hasCommitted || attacker.alreadyAttacked) return null;
     if (!attacker.weapon) return null;
 
-    /* Range check (Chebyshev — consistent with getValidTargets / getAttackRange). */
-    const dist = chebyshev(attacker.position, target.position);
+    /* Range check (Manhattan — consistent with getValidTargets / getAttackRange). */
+    const dist = manhattan(attacker.position, target.position);
     if (dist > attacker.weapon.range) return null;
 
     /* Resolve attack skill modifier. */
@@ -631,7 +629,7 @@ export class GameEngine {
     /* Find nearest enemy. */
     enemies.sort((a, b) => manhattan(ai.position, a.position) - manhattan(ai.position, b.position));
     const target = enemies[0];
-    const dist = chebyshev(ai.position, target.position);
+    const dist = manhattan(ai.position, target.position);
 
     /* If already adjacent (within weapon range), don't move. */
     if (ai.weapon && dist <= ai.weapon.range) return false;
@@ -721,15 +719,17 @@ export class GameEngine {
    */
   castSpell(casterId: string, spellId: string, targetId?: string, targetPos?: Position): boolean {
     const caster = this.state.players.find((pl) => pl.id === casterId);
-    if (!caster || !caster.alive) return false;
-    if (!this.isPlayerTurn(casterId)) return false;
+    if (!caster || !caster.alive) { console.log('[ENGINE] castSpell: caster not found or dead', casterId); return false; }
+    if (!this.isPlayerTurn(casterId)) { console.log('[ENGINE] castSpell: not player turn', casterId, 'current:', this.getCurrentPlayer()?.id); return false; }
 
     const spell = SPELLS[spellId];
-    if (!spell) return false;
-    if (!caster.spells.includes(spellId)) return false;
-    if (caster.actionPoints < spell.apCost) return false;
-    if (caster.magicPoints < spell.mpCost) return false;
-    if ((caster.cooldowns[spellId] ?? 0) > 0) return false;
+    if (!spell) { console.log('[ENGINE] castSpell: spell not found', spellId); return false; }
+    if (!caster.spells.includes(spellId)) { console.log('[ENGINE] castSpell: spell not in player spells', spellId, caster.spells); return false; }
+    if (caster.actionPoints < spell.apCost) { console.log('[ENGINE] castSpell: not enough AP', caster.actionPoints, '<', spell.apCost); return false; }
+    if (caster.magicPoints < spell.mpCost) { console.log('[ENGINE] castSpell: not enough MP', caster.magicPoints, '<', spell.mpCost); return false; }
+    if ((caster.cooldowns[spellId] ?? 0) > 0) { console.log('[ENGINE] castSpell: on cooldown', spellId, caster.cooldowns[spellId]); return false; }
+
+    console.log('[ENGINE] castSpell: executing', spellId, { type: spell.type, target: spell.target, targetId, targetPos });
 
     /* Pay costs */
     caster.actionPoints -= spell.apCost;
@@ -743,7 +743,7 @@ export class GameEngine {
         if (spell.target === 'enemy' && targetId != null) {
           const target = this.state.players.find((pl) => pl.id === targetId);
           if (!target || !target.alive) break;
-          if (chebyshev(caster.position, target.position) > spell.range) break;
+          if (manhattan(caster.position, target.position) > spell.range) break;
           const dmg = spell.damage ?? 0;
           target.currentHP -= dmg;
           this.log(`🔮 ${caster.name} casts ${spell.name} on ${target.name} → ${dmg} damage!`, 'attack');
@@ -757,13 +757,13 @@ export class GameEngine {
             this.checkGameOver();
           }
         } else if (spell.target === 'area' && targetPos) {
-          if (chebyshev(caster.position, targetPos) > spell.range) break;
+          if (manhattan(caster.position, targetPos) > spell.range) break;
           const radius = spell.aoeRadius ?? 1;
           const dmg = spell.damage ?? 0;
           const hit: string[] = [];
           for (const t of this.state.players) {
             if (!t.alive || t.id === casterId) continue;
-            if (chebyshev(targetPos, t.position) <= radius) {
+            if (manhattan(targetPos, t.position) <= radius) {
               t.currentHP -= dmg;
               hit.push(t.name);
               if (t.currentHP <= 0) {
@@ -794,7 +794,7 @@ export class GameEngine {
       case 'utility': {
         /* Teleport */
         if (spell.id === 'teleport' && targetPos) {
-          if (chebyshev(caster.position, targetPos) > spell.range) break;
+          if (manhattan(caster.position, targetPos) > spell.range) break;
           if (!this.isEmptyCell(targetPos)) break;
           const from = { ...caster.position };
           caster.position = { ...targetPos };
@@ -806,7 +806,7 @@ export class GameEngine {
         if (spell.target === 'enemy' && targetId != null) {
           const target = this.state.players.find((pl) => pl.id === targetId);
           if (!target || !target.alive) break;
-          if (chebyshev(caster.position, target.position) > spell.range) break;
+          if (manhattan(caster.position, target.position) > spell.range) break;
           /* Map debuff spells to buff templates */
           const debuffMap: Record<string, string> = {
             blindness: 'blindness_debuff',
@@ -841,6 +841,253 @@ export class GameEngine {
     return true;
   }
 
+  /* ──────────────────────────────────────────────
+   * ACTIVE TALENT SYSTEM (mirrors talentEngine.js)
+   * ────────────────────────────────────────────── */
+
+  /**
+   * Activate an active talent (non-mage abilities).
+   * Does NOT end the turn — player can still act after using a talent.
+   */
+  activateTalent(casterId: string, talentId: string, targetId?: string, targetPos?: Position): boolean {
+    const caster = this.state.players.find((pl) => pl.id === casterId);
+    if (!caster || !caster.alive) { console.log('[ENGINE] activateTalent: caster not found or dead', casterId); return false; }
+    if (!this.isPlayerTurn(casterId)) { console.log('[ENGINE] activateTalent: not player turn', casterId, 'current:', this.getCurrentPlayer()?.id); return false; }
+
+    const talent = TALENTS[talentId];
+    if (!talent) { console.log('[ENGINE] activateTalent: talent not found', talentId); return false; }
+    if (talent.type !== 'active') { console.log('[ENGINE] activateTalent: not active talent', talentId, talent.type); return false; }
+    if (!caster.talents.includes(talentId)) { console.log('[ENGINE] activateTalent: talent not in player talents', talentId, caster.talents); return false; }
+    if ((caster.cooldowns[talentId] ?? 0) > 0) { console.log('[ENGINE] activateTalent: on cooldown', talentId, caster.cooldowns[talentId]); return false; }
+
+    console.log('[ENGINE] activateTalent: passed all guards, executing', talentId, 'target:', talent.target);
+
+    const effects = talent.effects;
+
+    /* Resolve targets based on talent.target */
+    switch (talent.target) {
+      case 'self': {
+        /* Self-targeted talents: heal, buff, teleport */
+        if (typeof effects.heal === 'number') {
+          caster.currentHP = Math.min(caster.maxHP, caster.currentHP + effects.heal);
+          this.log(`⚡ ${caster.name} uses ${talent.name} → heals ${effects.heal} HP`, 'heal');
+        }
+        if (effects.buff && typeof effects.buff === 'object') {
+          const buff = effects.buff as Record<string, number>;
+          const buffId = talentId + '_buff';
+          const duration = buff.duration ?? 2;
+          /* Create/refresh a dynamic buff */
+          const existing = caster.buffs.find((b) => b.id === buffId);
+          if (existing) {
+            existing.remaining = duration;
+          } else {
+            caster.buffs.push({ id: buffId, remaining: duration });
+          }
+          /* Register the buff template dynamically if needed */
+          if (!BUFFS[buffId]) {
+            const effCopy: Record<string, number> = {};
+            for (const [k, v] of Object.entries(buff)) {
+              if (k !== 'duration' && typeof v === 'number') effCopy[k] = v;
+            }
+            BUFFS[buffId] = { id: buffId, name: talent.name, duration, effects: effCopy };
+          }
+          rebuildStats(caster);
+          this.log(`⚡ ${caster.name} uses ${talent.name} → buff applied!`, 'buff');
+        }
+        if (typeof effects.teleport === 'number' && targetPos) {
+          if (manhattan(caster.position, targetPos) > effects.teleport) break;
+          if (!this.isEmptyCell(targetPos)) break;
+          const from = { ...caster.position };
+          caster.position = { ...targetPos };
+          this.log(`⚡ ${caster.name} uses ${talent.name}: teleports from (${from.x},${from.y}) to (${targetPos.x},${targetPos.y})`, 'move');
+        }
+        if (typeof effects.stealth === 'number') {
+          const buffId = talentId + '_buff';
+          const duration = 2;
+          const existing = caster.buffs.find((b) => b.id === buffId);
+          if (existing) {
+            existing.remaining = duration;
+          } else {
+            caster.buffs.push({ id: buffId, remaining: duration });
+          }
+          if (!BUFFS[buffId]) {
+            BUFFS[buffId] = { id: buffId, name: talent.name, duration, effects: { dex: 2 } };
+          }
+          rebuildStats(caster);
+          this.log(`⚡ ${caster.name} uses ${talent.name} → stealth activated!`, 'buff');
+        }
+        break;
+      }
+      case 'enemy': {
+        if (!targetId) return false;
+        const target = this.state.players.find((pl) => pl.id === targetId);
+        if (!target || !target.alive) return false;
+        if (manhattan(caster.position, target.position) > (talent.range ?? 1)) return false;
+
+        /* Melee damage */
+        if (effects.meleeDamage && typeof effects.meleeDamage === 'object') {
+          const md = effects.meleeDamage as Record<string, number>;
+          const roll = d20();
+          const attackMod = getMeleeAttack(caster);
+          const total = roll + attackMod;
+          const ac = getArmorClass(target);
+          if (roll !== 1 && (roll === 20 || total >= ac)) {
+            const dmg = (md.amount ?? 0) + d6() + Math.max(0, caster.str - 5);
+            const finalDmg = roll === 20 ? dmg * 2 : Math.max(1, dmg);
+            target.currentHP -= finalDmg;
+            this.log(`⚡ ${caster.name} uses ${talent.name} on ${target.name} → ${finalDmg} damage!`, 'attack');
+            if (target.currentHP <= 0) {
+              target.currentHP = 0;
+              target.alive = false;
+              this.log(`💀 ${target.name} has been slain!`, 'kill');
+              this.checkGameOver();
+            }
+          } else {
+            this.log(`⚡ ${caster.name} uses ${talent.name} on ${target.name} → missed!`, 'miss');
+          }
+        }
+        /* Debuff */
+        if (effects.debuff && typeof effects.debuff === 'object') {
+          const debuff = effects.debuff as Record<string, number>;
+          const buffId = talentId + '_debuff';
+          const duration = debuff.duration ?? 1;
+          const existing = target.buffs.find((b) => b.id === buffId);
+          if (existing) {
+            existing.remaining = duration;
+          } else {
+            target.buffs.push({ id: buffId, remaining: duration });
+          }
+          if (!BUFFS[buffId]) {
+            const effCopy: Record<string, number> = {};
+            for (const [k, v] of Object.entries(debuff)) {
+              if (k !== 'duration' && typeof v === 'number') effCopy[k] = v;
+            }
+            // Convert mov penalty to dex penalty for AC system
+            if (effCopy.mov) {
+              effCopy.dex = Math.floor(effCopy.mov / 2);
+              delete effCopy.mov;
+            }
+            BUFFS[buffId] = { id: buffId, name: talent.name, duration, effects: effCopy };
+          }
+          rebuildStats(target);
+          this.log(`⚡ ${caster.name} uses ${talent.name} on ${target.name} → debuffed!`, 'attack');
+        }
+        /* Poison */
+        if (typeof effects.poison === 'number') {
+          const buffId = talentId + '_poison';
+          target.buffs.push({ id: buffId, remaining: 3 });
+          if (!BUFFS[buffId]) {
+            BUFFS[buffId] = { id: buffId, name: 'Poisoned', duration: 3, effects: { str: -1 } };
+          }
+          rebuildStats(target);
+        }
+        break;
+      }
+      case 'area': {
+        /* AoE around caster (melee) or around targetPos (ranged) */
+        const center = targetPos ?? caster.position;
+        const range = talent.range ?? 1;
+        if (targetPos && manhattan(caster.position, targetPos) > (talent.range ?? 6)) return false;
+        const hit: string[] = [];
+        for (const t of this.state.players) {
+          if (!t.alive || t.id === casterId) continue;
+          if (t.isAI === caster.isAI) continue; // skip allies
+          if (manhattan(center, t.position) > range) continue;
+
+          if (effects.meleeDamage && typeof effects.meleeDamage === 'object') {
+            const md = effects.meleeDamage as Record<string, number>;
+            const roll = d20();
+            const attackMod = getMeleeAttack(caster);
+            const total = roll + attackMod;
+            const ac = getArmorClass(t);
+            if (roll !== 1 && (roll === 20 || total >= ac)) {
+              const dmg = (md.amount ?? 0) + d6() + Math.max(0, caster.str - 5);
+              const finalDmg = roll === 20 ? dmg * 2 : Math.max(1, dmg);
+              t.currentHP -= finalDmg;
+              hit.push(`${t.name}(${finalDmg})`);
+              if (t.currentHP <= 0) {
+                t.currentHP = 0;
+                t.alive = false;
+                this.log(`💀 ${t.name} has been slain!`, 'kill');
+              }
+            }
+          } else if (typeof effects.ranged_aoe === 'number') {
+            const roll = d20();
+            const attackMod = getRangedAttack(caster);
+            const total = roll + attackMod;
+            const ac = getArmorClass(t);
+            if (roll !== 1 && (roll === 20 || total >= ac)) {
+              const dmg = effects.ranged_aoe + d6() + Math.max(0, caster.dex - 5);
+              const finalDmg = roll === 20 ? dmg * 2 : Math.max(1, dmg);
+              t.currentHP -= finalDmg;
+              hit.push(`${t.name}(${finalDmg})`);
+              if (t.currentHP <= 0) {
+                t.currentHP = 0;
+                t.alive = false;
+                this.log(`💀 ${t.name} has been slain!`, 'kill');
+              }
+            }
+          }
+        }
+        this.log(`⚡ ${caster.name} uses ${talent.name}! Hits: ${hit.join(', ') || 'nobody'}`, 'attack');
+        this.checkGameOver();
+        break;
+      }
+      case 'aoe_ally': {
+        /* Buff self + all allies */
+        const allies = this.state.players.filter(
+          (p) => p.alive && (p.id === casterId || p.isAI === caster.isAI),
+        );
+        if (effects.buff && typeof effects.buff === 'object') {
+          const buff = effects.buff as Record<string, number>;
+          const buffId = talentId + '_buff';
+          const duration = buff.duration ?? 2;
+          if (!BUFFS[buffId]) {
+            const effCopy: Record<string, number> = {};
+            for (const [k, v] of Object.entries(buff)) {
+              if (k !== 'duration' && typeof v === 'number') effCopy[k] = v;
+            }
+            BUFFS[buffId] = { id: buffId, name: talent.name, duration, effects: effCopy };
+          }
+          for (const ally of allies) {
+            const existing = ally.buffs.find((b) => b.id === buffId);
+            if (existing) {
+              existing.remaining = duration;
+            } else {
+              ally.buffs.push({ id: buffId, remaining: duration });
+            }
+            rebuildStats(ally);
+          }
+          this.log(`⚡ ${caster.name} uses ${talent.name} → ${allies.length} allies buffed!`, 'buff');
+        }
+        break;
+      }
+      default:
+        return false;
+    }
+
+    /* Set cooldown (talents don't end turn) */
+    if (talent.cooldown) caster.cooldowns[talentId] = talent.cooldown;
+
+    this.emit();
+    return true;
+  }
+
+  /**
+   * Get active talents available for a player to use right now.
+   * Filters by: type === 'active', not on cooldown.
+   */
+  getAvailableTalents(playerId: string): string[] {
+    const p = this.state.players.find((pl) => pl.id === playerId);
+    if (!p || !p.alive) return [];
+    return p.talents.filter((tid) => {
+      const t = TALENTS[tid];
+      if (!t || t.type !== 'active') return false;
+      if ((p.cooldowns[tid] ?? 0) > 0) return false;
+      return true;
+    });
+  }
+
   /** Get spells available for a player to cast right now. */
   getAvailableSpells(playerId: string): string[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
@@ -863,6 +1110,9 @@ export class GameEngine {
         ...p,
         position: { ...p.position },
         inventory: [...p.inventory],
+        talents: [...p.talents],
+        spells: [...p.spells],
+        cooldowns: { ...p.cooldowns },
         buffs: p.buffs.map((b) => ({ ...b })),
       })),
       log: [...this.state.log],

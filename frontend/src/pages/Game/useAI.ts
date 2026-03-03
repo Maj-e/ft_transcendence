@@ -11,7 +11,7 @@ import type { AnimState } from './PlayerMesh';
 import type { PlayerAnim } from './useAnimations';
 import type { GameEngine } from './GameEngine';
 import { gridToWorld, angleBetween, AI_DELAY_MS, sleep } from './gameHelpers';
-import { orthogonalPath, chebyshev, manhattan } from './Actions';
+import { orthogonalPath,  manhattan } from './Actions';
 import { SPELLS } from './gameData';
 
 /* ──────────────────────────────────────────────
@@ -74,7 +74,7 @@ function aiTryCastSpell(
     const spell = SPELLS[spellId];
     if (!spell || spell.target !== 'enemy' || spell.type !== 'damage') continue;
     const range = spell.range ?? 6;
-    const inRange = enemies.filter((e) => chebyshev(ai.position, e.position) <= range);
+    const inRange = enemies.filter((e) => manhattan(ai.position, e.position) <= range);
     if (inRange.length === 0) continue;
     inRange.sort((a, b) => a.currentHP - b.currentHP);
     const target = inRange[0];
@@ -141,7 +141,7 @@ function aiTryMove(engine: GameEngine, ai: GamePlayer): boolean {
   if (enemies.length === 0) return false;
   enemies.sort((a, b) => manhattan(ai.position, a.position) - manhattan(ai.position, b.position));
   const nearestEnemy = enemies[0];
-  if (ai.weapon && chebyshev(ai.position, nearestEnemy.position) <= ai.weapon.range) return false;
+  if (ai.weapon && manhattan(ai.position, nearestEnemy.position) <= ai.weapon.range) return false;
 
   const moveRange = engine.getMovementRange(ai.id);
   if (moveRange.length === 0) return false;

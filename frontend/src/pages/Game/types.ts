@@ -38,9 +38,18 @@ export interface Weapon {
 export interface Talent {
   id: string;
   name: string;
+  description: string;
   class: CharacterClass;
   type: 'passive' | 'active';
-  effects: Record<string, number>;
+  effects: Record<string, number | Record<string, number>>;
+  /** Target type for active talents */
+  target?: 'self' | 'enemy' | 'area' | 'aoe_ally';
+  /** Range in cells (Chebyshev) for active talents */
+  range?: number;
+  /** Cooldown in turns for active talents */
+  cooldown?: number;
+  /** Cost in talent-points (for equip) */
+  cost?: number;
 }
 
 /** Buff template (mirrors data/buffs.json). */

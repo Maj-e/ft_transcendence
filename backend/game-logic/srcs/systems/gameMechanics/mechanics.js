@@ -90,7 +90,7 @@ export function getDistance(a, b) {
 	
 	const dx = Math.abs(a.position.x - b.position.x);
 	const dy = Math.abs(a.position.y - b.position.y);
-	return Math.max(dx, dy);
+	return dx + dy;
 }
 
 /*

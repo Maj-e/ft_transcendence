@@ -280,15 +280,21 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
       {/* Talents */}
       {player.talents.length > 0 && (
         <>
-          <div style={sectionTitle}>Talent</div>
+          <div style={sectionTitle}>Talents</div>
           {player.talents.map((tid) => {
             const t = TALENTS[tid];
             if (!t) return null;
+            const isActive = t.type === 'active';
+            const cd = (player as any).cooldowns?.[tid] ?? 0;
             return (
-              <div key={tid} style={{ padding: '2px 0' }}>
-                <span style={{ color: THEME.gold, fontWeight: 600 }}>{t.name}</span>
-                <span style={{ color: THEME.textSecondary, fontSize: 10, marginLeft: 6 }}>
-                  ({Object.entries(t.effects).map(([k, v]) => `${k} +${v}`).join(', ')})
+              <div key={tid} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', opacity: (isActive && cd > 0) ? 0.5 : 1 }}>
+                <span style={{ color: isActive ? THEME.gold : THEME.textSecondary, fontWeight: 600, fontSize: 11 }}>
+                  {isActive ? '⚡' : '🛡️'} {t.name}
+                </span>
+                <span style={{ fontFamily: 'monospace', fontSize: 9, color: cd > 0 ? THEME.hpRed : THEME.textSecondary }}>
+                  {isActive
+                    ? (cd > 0 ? `CD ${cd}` : (t.target === 'self' ? 'Self' : t.target === 'enemy' ? 'Enemy' : t.target === 'area' ? 'Area' : t.target === 'aoe_ally' ? 'AoE' : ''))
+                    : Object.entries(t.effects).map(([k, v]) => `${k} +${typeof v === 'number' ? v : '?'}`).join(', ')}
                 </span>
               </div>
             );
