@@ -57,8 +57,36 @@ export class PlayerService {
   // CREATE CHARACTER
   // ══════════════════════════════════════════════════════════════════════════
 
+  private readonly accountsServiceUrl =
+    process.env.ACCOUNTS_SERVICE_URL ?? 'http://users:3000';
+  private readonly serviceSecret =
+    process.env.INTERNAL_SERVICE_SECRET ?? '';
+
   /**
-   * Crea un Character para un userId dado.
+   * Fetches the user's customizationPoints from the accounts/users service.
+   * Returns null if the call fails or the service is unreachable.
+   */
+  private async fetchUserCustomizationPoints(userId: string): Promise<number | null> {
+    try {
+      const headers: Record<string, string> = {};
+      if (this.serviceSecret) headers['x-service-secret'] = this.serviceSecret;
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch(`${this.accountsServiceUrl}/${userId}`, {
+        headers,
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      if (!res.ok) return null;
+      const account = await res.json();
+      const points = account?.customizationPoints;
+      return typeof points === 'number' ? points : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Los stats se inicializan según la clase elegida (default: fighter).
    * Un usuario puede tener múltiples characters sin restricciones de clase.
    */
@@ -71,9 +99,17 @@ export class PlayerService {
     
     const existingCharacters = await this.findByUserId(dto.userId);
     const inheritedMaxCustomizationPoints = existingCharacters?.[0]?.maxCustomizationPoints;
-    
-    const resolvedMaxCustomizationPoints =
-    dto.maxCustomizationPoints ?? inheritedMaxCustomizationPoints ?? 20;
+
+    // Priority: explicit DTO value > inherited from existing character > fetched from user profile > 20
+    let resolvedMaxCustomizationPoints: number;
+    if (dto.maxCustomizationPoints != null) {
+      resolvedMaxCustomizationPoints = dto.maxCustomizationPoints;
+    } else if (inheritedMaxCustomizationPoints != null) {
+      resolvedMaxCustomizationPoints = inheritedMaxCustomizationPoints;
+    } else {
+      const fromProfile = await this.fetchUserCustomizationPoints(dto.userId);
+      resolvedMaxCustomizationPoints = fromProfile ?? 20;
+    }
     
     const safeMaxCustomizationPoints = Math.max(
       0,
@@ -404,11 +440,51 @@ export class PlayerService {
   async unequipElement(id: string, dto: UnequipElementDto): Promise<CharacterProgressionSnapshot> {
     const character = await this.findById(id);
     const element = this.catalog.get(dto.type, dto.elementId);
+
+    // Remove from equipped slots
     this.applyUnequip(character, dto.type, dto.elementId, dto.slot);
+
+    // Remove from owned list (sell: must re-purchase to use again)
+    if (dto.type === CatalogType.TALENT) {
+      character.talents = character.talents.filter(t => t !== dto.elementId);
+    } else if (dto.type === CatalogType.SPELL) {
+      character.spells = character.spells.filter(s => s !== dto.elementId);
+    } else {
+      character.inventory = character.inventory.filter(i => i !== dto.elementId);
+    }
+
+    // Refund cost
     character.currentCustomizationPoints = Math.min(
       character.maxCustomizationPoints,
       character.currentCustomizationPoints + element.cost,
     );
+
+    const saved = await this.charRepo.save(character);
+    return this.toProgressionSnapshot(saved);
+  }
+
+  async sellElement(id: string, dto: UnequipElementDto): Promise<CharacterProgressionSnapshot> {
+    const character = await this.findById(id);
+    const element = this.catalog.get(dto.type, dto.elementId!);
+
+    // Remove from equipped slots
+    this.applyUnequip(character, dto.type, dto.elementId, dto.slot);
+
+    // Remove from owned list
+    if (dto.type === CatalogType.TALENT) {
+      character.talents = character.talents.filter(t => t !== dto.elementId);
+    } else if (dto.type === CatalogType.SPELL) {
+      character.spells = character.spells.filter(s => s !== dto.elementId);
+    } else {
+      character.inventory = character.inventory.filter(i => i !== dto.elementId);
+    }
+
+    // Refund cost
+    character.currentCustomizationPoints = Math.min(
+      character.maxCustomizationPoints,
+      character.currentCustomizationPoints + element.cost,
+    );
+
     const saved = await this.charRepo.save(character);
     return this.toProgressionSnapshot(saved);
   }

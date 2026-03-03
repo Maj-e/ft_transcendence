@@ -42,7 +42,7 @@ export default function Home()
 						To get started, you need to create a character. Go to the <span className="text-yellow-400">Heroes</span> page and click <span className="text-yellow-400">"Add a new Hero"</span>. Choose your class, customize your stats, and save your hero.
 					</span>
 					<span className="block mb-6">
-						During character customization, you can equip your hero with special items. The number of <span className="text-yellow-400">equipment points</span> you have depends on your <span className="text-yellow-400">level in the intra</span>. The higher your intra level, the more <span className="text-yellow-400">powerful gear</span> you can unlock and use!
+						During character customization, you can equip your hero with special items. The number of <span className="text-yellow-400">customization points</span> you have depends on your <span className="text-yellow-400">approved projects in the intra</span>. The more approved projects and their marks, the more <span className="text-yellow-400">powerful items and abilities</span> you can unlock and use!
 					</span>
 					<span className="block mb-6">
 						Once you have a character, you can join a game session from the <span className="text-yellow-400">Play</span> menu. Select a <span className="text-yellow-400">lobby</span>, invite <span className="text-yellow-400">friends</span>, or join an <span className="text-yellow-400">open match</span>. Your hero will fight, level up, and earn <span className="text-yellow-400">rewards</span> as you play!

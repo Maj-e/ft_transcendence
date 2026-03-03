@@ -140,7 +140,7 @@ export class CharacterService {
       magic: character.magic,
       maxHP: character.maxHP,
       currentHP: character.currentHP,
-      magicPoints: character.magicPoints,
+      magicPoints: character.currentMagicPoints ?? character.maxMagicPoints ?? 0,
       talents: character.talents,
       inventory: character.inventory,
       spells: character.spells,
@@ -197,7 +197,14 @@ export class CharacterService {
     character.dex = entity.dex;
     character.con = entity.con;
     character.int = entity.int;
+    character.melee = entity.melee;
+    character.ranged = entity.ranged;
+    character.magic = entity.magic;
     character.currentHP = entity.currentHP;
+    // Restore current magic points (entity stores currentMagicPoints as magicPoints)
+    if (entity.magicPoints != null) {
+      character.currentMagicPoints = entity.magicPoints;
+    }
     character.inventory = entity.inventory || [];
     character.spells = entity.spells || [];
     character.maxCustomizationPoints = entity.maxCustomizationPoints;

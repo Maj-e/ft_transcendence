@@ -9,6 +9,8 @@ export type Item = {
   stats: Record<string, number>;
   cost?: number;
   className?: string;
+  subtype?: string;   // talents: 'active' | 'passive'
+  category?: string;  // items: 'potion' | etc
 };
 
 export function ItemSlot({ item }: { item: Item }) {

@@ -46,7 +46,14 @@ export class BaseClass {
     
     // Mechanics stats
     currentHP: number;
+    /** @deprecated - runtime field is currentMagicPoints, not magicPoints */
     magicPoints: number;
+    currentMagicPoints: number | null;
+    maxMagicPoints: number | null;
+    magicPointsRecoveredPerTurn: number;
+    currentTalentPoints: number | null;
+    maxTalentPoints: number | null;
+    talentPointsRecoveredPerTurn: number;
     hasMoved: boolean;
     hasCommitted: boolean;
     bonusActions: number;
