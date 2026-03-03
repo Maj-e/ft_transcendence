@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import HeroStatsPanel from "./HeroStatsPanel";
 import HeroInventoryPanel from "./HeroInventoryPanel";
 
 import Navbar from "../../components/Navbar/Navbar";
 import FirefliesBackground from "../../FirefliesBackground";
-import { ItemSlot, ItemSlotRow, Item } from "./ItemSlot";
+import { Item } from "./ItemSlot";
 import { apiFetch } from "../../lib/api";
 import { getCurrentUser } from "../../lib/auth";
 
@@ -19,6 +19,7 @@ export default function HeroDetails() {
   const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [availableTab, setAvailableTab] = useState<string>('All');
   const [userId, setUserId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const fetchHero = (uid: string | null) => {
     if (!id) return;
@@ -51,28 +52,30 @@ export default function HeroDetails() {
       }
     });
 
-    const str = (rawHero.str ?? 0) + (bonuses.str ?? 0);
-    const dex = (rawHero.dex ?? 0) + (bonuses.dex ?? 0);
-    const con = (rawHero.con ?? 0) + (bonuses.con ?? 0);
-    const int_ = (rawHero.int ?? 0) + (bonuses.int ?? 0);
+    const cap = (val: number, max: number) => Math.min(val, max);
+
+    const str  = cap((rawHero.str ?? 0) + (bonuses.str ?? 0), 10);
+    const dex  = cap((rawHero.dex ?? 0) + (bonuses.dex ?? 0), 10);
+    const con  = cap((rawHero.con ?? 0) + (bonuses.con ?? 0), 10);
+    const int_ = cap((rawHero.int ?? 0) + (bonuses.int ?? 0), 10);
     const movement = (rawHero.movement ?? (1 + dex)) + (bonuses.movement ?? 0);
     const maxHP = 15 + con * 2 + (bonuses.hp ?? 0);
-    const armorClass = 10 + (dex - 5) + (bonuses.armor ?? 0);
+    const armorClass = cap(10 + (dex - 5) + (bonuses.armor ?? 0), 20);
 
     return {
       ...rawHero,
       class: rawHero.className,
       stats: {
-        STR: str,
-        DEX: dex,
-        CON: con,
-        INT: int_,
-        Melee:    (rawHero.melee  ?? 0) + (bonuses.melee  ?? 0),
-        Ranged:   (rawHero.ranged ?? 0) + (bonuses.ranged ?? 0),
-        Magic:    (rawHero.magic  ?? 0) + (bonuses.magic  ?? 0),
+        STRENGTH: str,
+        DEXTERITY: dex,
+        CONSTITUTION: con,
+        INTELLIGENCE: int_,
+        "Melee attack":    cap((rawHero.melee  ?? 0) + (bonuses.melee  ?? 0), 5),
+        "Ranged attack":   cap((rawHero.ranged ?? 0) + (bonuses.ranged ?? 0), 5),
+        "Magic attack":    cap((rawHero.magic  ?? 0) + (bonuses.magic  ?? 0), 5),
         Movement: movement,
         MaxHP:    maxHP,
-        AC:       armorClass,
+        Armor:    armorClass,
         Special:  (rawHero.talentPoints ?? 0) + (bonuses.talentPoints ?? 0),
         Money:    rawHero.currentCustomizationPoints,
       },
@@ -109,54 +112,85 @@ export default function HeroDetails() {
               cost: el.cost ?? 0,
               subtype: el.raw?.type ?? '',
               category: el.raw?.category ?? '',
-              stats: {
-                ...(typeof el.raw?.effects === 'object' && el.raw.effects !== null ? el.raw.effects as Record<string, number> : {}),
-                ...(typeof el.raw?.effect === 'object' && el.raw.effect !== null ? el.raw.effect as Record<string, number> : {}),
-              },
+              stats: Object.fromEntries(
+                Object.entries({
+                  ...(typeof el.raw?.effects === 'object' && el.raw.effects !== null ? el.raw.effects as Record<string, unknown> : {}),
+                  ...(typeof el.raw?.effect === 'object' && el.raw.effect !== null ? el.raw.effect as Record<string, unknown> : {}),
+                }).filter(([, v]) => typeof v === 'number')
+              ) as Record<string, number>,
             }))
         )
       )
       .catch(() => setItems([]));
   }, [id]);
 
+  // Auto-dismiss action errors after 5 seconds
+  useEffect(() => {
+    if (!actionError) return;
+    const t = setTimeout(() => setActionError(null), 5000);
+    return () => clearTimeout(t);
+  }, [actionError]);
+
   if (!hero) return <div style={{ color: '#999', textAlign: 'center', marginTop: 32 }}>Hero not found.</div>;
 
   const handleUnlock = async (item: Item) => {
     if (!id || !userId) return;
+    setActionError(null);
     const headers = { 'x-user-id': userId, 'Content-Type': 'application/json' };
-    // If already owned (unequipped), just re-equip
-    if (item._source === 'unequipped') {
-      if (item.type === 'talent' && item.subtype === 'passive') {
+    try {
+      // If already owned (unequipped), just re-equip
+      if (item._source === 'unequipped') {
+        if (item.type === 'talent' && item.subtype === 'passive') {
+          fetchHero(userId);
+          setSelectedItem(null);
+          return;
+        }
+        const equipRes = await apiFetch(`/api/player/me/characters/${id}/equip`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ type: item.type, elementId: item.id }),
+        });
+        if (!equipRes.ok) {
+          const err = await equipRes.json().catch(() => ({}));
+          setActionError((err as any)?.message ?? `Could not equip ${item.name}.`);
+          return;
+        }
         fetchHero(userId);
         setSelectedItem(null);
         return;
       }
-      await apiFetch(`/api/player/me/characters/${id}/equip`, {
+      // Not owned: unlock first, then equip
+      const unlockRes = await apiFetch(`/api/player/me/characters/${id}/unlock`, {
         method: 'POST',
         headers,
         body: JSON.stringify({ type: item.type, elementId: item.id }),
       });
+      if (!unlockRes.ok) {
+        const err = await unlockRes.json().catch(() => ({}));
+        setActionError((err as any)?.message ?? `Could not unlock ${item.name}.`);
+        return;
+      }
+      // Passive talents are always active once unlocked — no equip needed
+      if (!(item.type === 'talent' && item.subtype === 'passive')) {
+        const equipRes = await apiFetch(`/api/player/me/characters/${id}/equip`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ type: item.type, elementId: item.id }),
+        });
+        if (!equipRes.ok) {
+          // Item was already purchased; still refresh hero so the unlock is reflected
+          fetchHero(userId);
+          const err = await equipRes.json().catch(() => ({}));
+          setActionError((err as any)?.message ?? `${item.name} was purchased but could not be equipped.`);
+          setSelectedItem(null);
+          return;
+        }
+      }
       fetchHero(userId);
       setSelectedItem(null);
-      return;
+    } catch (e: any) {
+      setActionError(e?.message ?? 'An unexpected error occurred. Please try again.');
     }
-    // Not owned: unlock first, then equip
-    const unlockRes = await apiFetch(`/api/player/me/characters/${id}/unlock`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ type: item.type, elementId: item.id }),
-    });
-    if (!unlockRes.ok) return;
-    // Passive talents are always active once unlocked — no equip needed
-    if (!(item.type === 'talent' && item.subtype === 'passive')) {
-      await apiFetch(`/api/player/me/characters/${id}/equip`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ type: item.type, elementId: item.id }),
-      });
-    }
-    fetchHero(userId);
-    setSelectedItem(null);
   };
 
   const handleUnequip = async (item: Item) => {
@@ -184,6 +218,15 @@ export default function HeroDetails() {
 
   return (
     <div className="relative min-h-screen">
+      {/* Error toast */}
+      {actionError && (
+        <div
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-red-700/90 text-white px-6 py-3 rounded-xl shadow-lg font-semibold text-sm cursor-pointer"
+          onClick={() => setActionError(null)}
+        >
+          {actionError}
+        </div>
+      )}
       {/* Fireflies always in the background */}
       <div className="fixed inset-0 z-9 pointer-events-none bg-black">
         <FirefliesBackground />
