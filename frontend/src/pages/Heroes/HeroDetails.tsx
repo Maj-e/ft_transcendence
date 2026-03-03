@@ -27,12 +27,12 @@ export default function HeroDetails() {
   if (!hero) return <div style={{ color: '#999', textAlign: 'center', marginTop: 32 }}>Hero not found.</div>;
 
   return (
-    <div className="relative min-h-screen w-full flex flex-col items-center justify-center ">
+    <div className="relative min-h-screen w-full flex flex-col items-center justify-center">
       {/* All content in a relative z-10 wrapper */}
       <div className="relative z-2 min-h-screen">
         <div className="mt-[50px]">
           <Navbar />
-          <div className="mt-[100px] flex justify-start items-start gap-[200px] rounded-[18px] pt-0 pr-12 pb-12 pl-12 min-w-[600px] w-[98%] min-h-screen">
+          <div className="mt-[100px] flex justify-start items-start gap-[200px] rounded-[18px] pt-0 pr-12 pb-12 pl-12 min-w-[600px] w-[98%] min-h-screen ">
             {/* Stats Section */}
             <HeroStatsPanel hero={hero} selectedItem={selectedItem} setSelectedItem={setSelectedItem} />
             {/* Inventory Section */}
