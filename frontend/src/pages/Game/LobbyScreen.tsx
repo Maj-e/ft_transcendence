@@ -123,7 +123,7 @@ export default function LobbyScreen({
           return;
         }
         const waiting = games.some((g: any) => !g?.started && g?.status !== 'finished');
-        const inProgress = games.some((g: any) => g?.started || g?.status === 'in-game');
+        const inProgress = games.some((g: any) => (g?.started || g?.status === 'in-game') && g?.status !== 'finished');
         if (waiting) setServerStatus('waiting');
         else if (inProgress) setServerStatus('in-progress');
         else setServerStatus('no-room');
@@ -290,14 +290,16 @@ export default function LobbyScreen({
               }}
             />
 
-            {/* Spectator — always available */}
-            <LobbyButton
-              label="👁 Spectator"
-              onClick={() => {
-                setMode('spectate');
-                onSpectate();
-              }}
-            />
+            {/* Spectator — only shown when a game is actively in progress */}
+            {serverStatus === 'in-progress' && (
+              <LobbyButton
+                label="👁 Spectator"
+                onClick={() => {
+                  setMode('spectate');
+                  onSpectate();
+                }}
+              />
+            )}
           </div>
         </div>
       )}

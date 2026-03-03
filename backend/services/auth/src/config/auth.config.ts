@@ -63,12 +63,23 @@ export const authConfig = {
 
 // Validación en arranque
 export function validateConfig(): void {
-  const required = ["FT_CLIENT_ID", "FT_CLIENT_SECRET", "JWT_SECRET"];
+  // JWT_SECRET is required — without it neither local auth nor JWT validation works
+  const required = ["JWT_SECRET"];
   const missing = required.filter((key) => !process.env[key]);
-  
+
   if (missing.length > 0) {
     throw new Error(
       `[auth] Missing required environment variables: ${missing.join(", ")}`
+    );
+  }
+
+  // FT OAuth credentials are optional — warn if missing (42 OAuth login will be unavailable)
+  const ftMissing = ["FT_CLIENT_ID", "FT_CLIENT_SECRET"].filter((key) => !process.env[key]);
+  if (ftMissing.length > 0) {
+    Logger.warn(
+      `[auth] 42 OAuth credentials not set (${ftMissing.join(", ")}). 42 OAuth login will be unavailable. ` +
+      "Set them from https://profile.intra.42.fr/oauth/applications to enable 42 login.",
+      "AuthConfig"
     );
   }
   

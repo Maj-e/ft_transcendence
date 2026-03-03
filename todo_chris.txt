@@ -1,0 +1,222 @@
+// red team instead of team red
+
+// cuando el ganador se va en modo multi teams, la cuenta de 20 a 0 se reinicia en pantalla aunque por dentro se aplica bien, ya que si espero 10 sec antes de salir con el ganador y vuelvo a entrar, solo me deja 10 sec en la sala antes de cerrarla, pero la cuenta no deberia reinicializarse a 20 
+
+// el circulillo de color en modo multi teams, no se ve siempre dependiendo del zoom y del numero de jugadores parece
+
+cuando un espectardor se va, tiene que ser su propio personaje que desaparece. de momento sale siempre el ultimo que aparecio ultimo, pero no su propio personaje en la muralla, error
+
+mago impact area
+
+active talents for other people
+
+scroll panels
+
+coalition back and front
+
+boton back
+mejorar login
+
+connect with rest of project
+
+resolver terminal
+
+#########################################################
+
+// en multi, quiero que diga red team en vez de team red, lo mismo con azul
+
+quiero que se cambie la area de lanzamiento del mago con sus area spells. tiene que contarse en distancia chebyshev en el back y mostrarse en chebychev en el front
+tambien con esos area spell se vea la zona de impoacto en naranja para todos los modos
+
+fuera el mago, todos tienen talentos activos dademas de los pasivos, que al final son como spells para el mago. tiene que aparecer en un panel para todos, tambien debe estar la barra de talent points y todo lo que va con eso
+
+todos los panels tienen el mismo problema. po no tienen scroll, o lo tienen pero no hasta abajo, y al final nunca puedo ver entero lo que hay en el panel, hay que corregir eso
+
+vamos a anadir un modo en online. el modo coalition. eso recibe la coalition desde la base de datos y crea equipo en funcion de esto. da igual si hay 3 de hades, uno de olympus y 0 de vvoid. los equipos se crean con las coaliciones. el back puede que no este completo. el front no esta preparado para nada.
+
+despues de todo eso, hayq ue conectar el juego al resto del proyecto. yo tendre que pensar en eso
+
+#########################################################
+
+
+Plan concreto y patches mínimos para arrancar (voy directo al grano). Referencias: chebyshev — Game.tsx, LeftSidebar.tsx, PanelPlayer.tsx, gameData.ts, gameData.ts (spells), Boards.tsx (render board), backend: spellSystem.js, index.d.ts, gateway/registry: registry.service.ts, game-service: app.module.ts, lobby UI: LobbyScreen.tsx, multiplayer helper hinted in docs: useMultiplayer.ts.
+
+Resumen de tareas y cambios propuestos (prioridad marcada):
+
+Area-spells: validar en backend con distancia Chebyshev y mostrar en frontend con overlay naranja para TODOS los modos (local/online/spectator).
+Backend: usar Chebyshev (distance = Math.max(|dx|,|dy|)) en la validación/alcance de spells area en spellSystem.js / donde se aplique cast. Añadir utilitario y sustituir comprobaciones de distancia actuales.
+Frontend: pasar las celdas afectadas al renderer y pintarlas en naranja desde la capa de tablero para todos los modos.
+Propuesta de cambio frontend: pasar areaCells desde Game.tsx a Board (o GameScene) y pintar overlay naranja.
+
+```tsx
+// filepath: [Game.tsx](http://_vscodecontentref_/15)
+// ...existing code...
+{ /* ... dentro del componente Game ... */ }
+// ...existing code...
+  // cuando renderizas el tablero / GameScene → añade prop areaSpellCells
+  <GameScene
+    /* ...existing props... */
+    areaSpellCells={areaSpellCells} // <-- nuevo: celdas de impacto (chebyshev)
+  />
+// ...existing code...
+
+
+
+Pintado en el tablero (Boards / GameScene): renderizar estas celdas con naranja (alpha) independientemente del modo.
+
+```tsx
+```tsx
+// filepath: [Boards.tsx](http://_vscodecontentref_/16)
+// ...existing code...
+function CellOverlay({ pos, color }) {
+  // ...existing code...
+  return (<mesh /* ... */>
+    {/* ... */}
+  </mesh>);
+}
+// ...existing code...
+export default function Board({ areaSpellCells = [], /* ...existing props... */ }: BoardProps) {
+  // ...existing code...
+  return (
+    <group>
+      {/* ...existing board rendering... */}
+      {areaSpellCells.map((c) => (
+        <CellOverlay key={[${c.x},${c.y}](http://_vscodecontentref_/17)} pos={[c.x, c.y]} color={'rgba(255,140,0,0.55)'} />
+      ))}
+    </group>
+  );
+}
+// ...existing code...
+
+
+Backend change (ejemplo de utilitario y usar en validación de cast — cambiar en los archivos de resolución de hechizos):
+```js
+```js
+// filepath: [spellSystem.js](http://_vscodecontentref_/18)
+// ...existing code...
+function chebyshev(a, b) {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+}
+
+// ...existing code...
+// usar chebyshev(...) en lugar de cualquier comprobación previa de distancia para area spells
+// ejemplo conceptual:
+if (chebyshev(caster.position, targetPos) > spell.range) {
+  return { success: false, reason: 'out_of_range' };
+}
+
+
+2) Active talents: todos los personajes (no solo mago) tienen talentos activos además de pasivos. Mostrar en panel y permitir activarlos; añadir barra de Talent Points.
+- Frontend: [PanelPlayer.tsx](http://_vscodecontentref_/19) → mostrar (a) barra de puntos (current/max), (b) lista de talentos activos con botón de uso si corresponde (deshabilitado cuando no hay AP/TP/MP), (c) reutilizar [TALENTS](http://_vscodecontentref_/20) lookup de [frontend/src/pages/Game/gameData.ts](http://_vscodecontentref_/21).
+- Backend: exponer en el estado del jugador los campos current/max customization/talent points (ya existe en [BaseClass](http://_vscodecontentref_/22) y [progressionSnapshot](http://_vscodecontentref_/23) en [mock-backend.mjs](http://_vscodecontentref_/24)) y endpoints/ws que envíen acciones `useTalent`.
+
+Patch mínimo para PanelPlayer UI:
+
+```tsx
+```tsx
+// filepath: [PanelPlayer.tsx](http://_vscodecontentref_/25)
+// ...existing code...
+export default function PanelPlayer({ player, onUseTalent }: PanelPlayerProps) {
+  // ...existing code...
+
+  // Talent points bar
+  const showTalentPoints = player.currentCustomizationPoints != null && player.maxCustomizationPoints != null;
+
+  return (
+    <div>
+      {/* ...existing UI... */}
+      {showTalentPoints && (
+        <div style={{ marginTop: 8 }}>
+          <div style={{ fontSize: 11, color: THEME.textSecondary }}>Talent Points</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ background: '#222', width: 120, height: 8, borderRadius: 6 }}>
+              <div style={{ width: `${(player.currentCustomizationPoints / player.maxCustomizationPoints) * 100}%`, height: '100%', background: '#f0a', borderRadius: 6 }} />
+            </div>
+            <div style={{ fontSize: 11, color: THEME.textSecondary }}>{player.currentCustomizationPoints}/{player.maxCustomizationPoints}</div>
+          </div>
+        </div>
+      )}
+
+      {/* Active talents */}
+      {player.talents && player.talents.length > 0 && (
+        <>
+          <div style={sectionTitle}>Talents</div>
+          {player.talents.map((tid) => {
+            const t = TALENTS[tid];
+            if (!t) return null;
+            const isActive = t.type === 'active';
+            return (
+              <div key={tid} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '2px 0' }}>
+                <div>
+                  <span style={{ color: isActive ? '#ffb86b' : THEME.gold, fontWeight: 600 }}>{t.name}</span>
+                  <div style={{ color: THEME.textSecondary, fontSize: 11 }}>{t.description}</div>
+                </div>
+                {isActive && (
+                  <button onClick={() => onUseTalent?.(tid)} style={{ padding: '4px 8px' }}>Use</button>
+                )}
+              </div>
+            );
+          })}
+        </>
+      )}
+    </div>
+  );
+}
+// ...existing code...
+
+
+3) Panels scroll: LeftSidebar / RightSidebar / Collapsible → asegurar overflow y max-height para que se pueda scrollear hasta abajo.
+Patch ejemplo para LeftSidebar:
+
+```tsx
+```tsx
+// filepath: [LeftSidebar.tsx](http://_vscodecontentref_/26)
+// ...existing code...
+export default function LeftSidebar(props: LeftSidebarProps) {
+  return (
+    <aside style={{ width: 320, padding: 12, boxSizing: 'border-box', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ overflowY: 'auto', maxHeight: 'calc(100vh - 80px)', paddingRight: 8 }}>
+        {/* ...existing collapsible panels and content ... */}
+      </div>
+    </aside>
+  );
+}
+// ...existing code...
+
+
+Aplica el mismo patrón a [RightSidebar.tsx](http://_vscodecontentref_/27), [Collapsible](http://_vscodecontentref_/28) (si existe) y a cualquier panel largo como [PanelPlayer.tsx](http://_vscodecontentref_/29), [WeaponsPanel.tsx](http://_vscodecontentref_/30), [CombatLog.tsx](http://_vscodecontentref_/31).
+
+4) Etiquetas de equipo en multiplayer: cambiar "team red" → "Red team" (capitalizado y posición del sufijo).
+- Buscad todos los lugares donde se renderiza [teamId](http://_vscodecontentref_/32) o construye la etiqueta. Ejemplos: [TurnOrder](http://_vscodecontentref_/33)/`HUD`/[LobbyScreen](http://_vscodecontentref_/34). Reemplazar la generación por una función helper:
+
+```ts
+```ts
+// filepath: [types.ts](http://_vscodecontentref_/35)
+export function teamLabel(teamId?: string | null) {
+  if (!teamId) return '';
+  return `${teamId.charAt(0).toUpperCase()}${teamId.slice(1)} team`;
+}
+
+
+
+y usar [teamLabel](http://_vscodecontentref_/36) donde se muestre el nombre.
+
+5) Coalition mode (nuevo modo online)
+- Backend: exponer lobby/game creation that accepts coalition-based teams. Add registry entry in [backend/gateway/src/services/registry.service.ts](http://_vscodecontentref_/37) (docs already show how).
+- Game-service: in [backend/game-service/src/game/game.service.ts](http://_vscodecontentref_/38) and [backend/game-service/src/game/game.instance.ts](http://_vscodecontentref_/39) accept a mode 'coalition' and build teams grouping players by [coalition](http://_vscodecontentref_/40) fields (resolve via [normalizeCoalitionName](http://_vscodecontentref_/41)).
+- Frontend: extend LobbyScreen [frontend/src/pages/Game/LobbyScreen.tsx](http://_vscodecontentref_/42) → add a ModeButton "Coalition" and use `useMultiplayer.ts` to send coalition selection / server should respond with teams based on DB coalition field.
+
+6) Conectar con resto del proyecto
+- Punto alto: `useMultiplayer.ts` (docs: [docs/INTEGRATION_REVIEW.md](http://_vscodecontentref_/43)) necesita cambios: endpoints de lobby y manejo userId. Backend: exponer lobby endpoints en gateway (docs already include snippet).
+- Yo me he centrado en UI + validación; la integración auth / DB la dejas tú, pero los puntos clave en código están en:
+  - Frontend: [frontend/src/pages/Game/useMultiplayer.ts](http://_vscodecontentref_/44) (actualizar endpoints y añadir coalition mode)
+  - Backend: [backend/gateway/src/services/registry.service.ts](http://_vscodecontentref_/45), [backend/game-service/src/app.module.ts](http://_vscodecontentref_/46) y [backend/game-service/src/game/game.service.ts](http://_vscodecontentref_/47)
+
+Notas finales rápidas:
+- El frontend ya usa [chebyshev](http://_vscodecontentref_/48) — mantener eso y forzar la coherencia en backend.
+- Los datos de talentos / puntos ya existen en varios sitios ([BaseClass](http://_vscodecontentref_/49), [progressionSnapshot](http://_vscodecontentref_/50) en [mock-backend.mjs](http://_vscodecontentref_/51), [gameData.ts](http://_vscodecontentref_/52) TALENTS). Mostrar y exponer acciones `useTalent` via mpActions/sendAction.
+- Cambios propuestos arriba son no intrusivos y centrados en UI + validación; el backend necesita que localices las funciones de resolución de spells/acciones y sustituir la medida de distancia allí por Chebyshev (ej: en [spellSystem.js](http://_vscodecontentref_/53) o en algún `combat.js` del game-logic).
+
+Si quieres, aplico los cambios de frontend que he mostrado (parches concretos) y preparo un checklist de los cambios backend con las funciones concretas a tocar si me indicas dónde está la función de "castSpell" / "resolveSpell" en [game-logic](http://_vscodecontentref_/54) (si prefieres que lo modifique yo, dime el fichero exacto donde se validan rangos de hechizos).
+
+

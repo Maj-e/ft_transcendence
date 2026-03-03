@@ -371,8 +371,9 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
                   key={room.gameId}
                   room={room}
                   onJoin={() => {}}
-                  onSpectate={() => onSelectJoinType('spectate', room.gameId)}
+                  onSpectate={() => {}}
                   showJoin={false}
+                  showSpectate={false}
                 />
               ))}
             </div>
@@ -402,11 +403,12 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
 }
 
 /** Room card component for the room browser */
-function RoomCard({ room, onJoin, onSpectate, showJoin }: {
+function RoomCard({ room, onJoin, onSpectate, showJoin, showSpectate = true }: {
   room: RoomInfo;
   onJoin: () => void;
   onSpectate: () => void;
   showJoin: boolean;
+  showSpectate?: boolean;
 }) {
   const modeLabel = room.gameMode === 'teams' ? '⚔️ Teams' : '🗡️ FFA';
   const modeColor = room.gameMode === 'teams' ? '#5a7ac4' : THEME.gold;
@@ -478,19 +480,21 @@ function RoomCard({ room, onJoin, onSpectate, showJoin }: {
             Join
           </button>
         )}
-        <button
-          onClick={onSpectate}
-          style={{
-            padding: '6px 12px',
-            background: 'rgba(100,100,100,0.3)',
-            border: `1px solid ${THEME.panelBorder}`,
-            borderRadius: 6,
-            color: THEME.textSecondary,
-            fontSize: 12, fontWeight: 600, cursor: 'pointer',
-          }}
-        >
-          👁
-        </button>
+        {showSpectate && (
+          <button
+            onClick={onSpectate}
+            style={{
+              padding: '6px 12px',
+              background: 'rgba(100,100,100,0.3)',
+              border: `1px solid ${THEME.panelBorder}`,
+              borderRadius: 6,
+              color: THEME.textSecondary,
+              fontSize: 12, fontWeight: 600, cursor: 'pointer',
+            }}
+          >
+            👁
+          </button>
+        )}
       </div>
     </div>
   );

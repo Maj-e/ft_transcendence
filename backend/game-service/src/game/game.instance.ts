@@ -171,6 +171,27 @@ export class GameInstance {
     }
 
     private _checkGameOver() {
+        /* Once gameOverAt is locked at the instance level, never recompute —
+         * this prevents it from being overwritten (e.g. when the winner leaves
+         * after the game is already finished). */
+        if (this.status === 'finished') return;
+
+        /* If TurnManager already detected game over internally (e.g. via
+         * nextTurn → checkTeamVictory), sync status/gameOverAt/winningTeam
+         * without re-running the full logic. */
+        if (this.turnManager.gameOver) {
+            this.status = 'finished';
+            if (!this.gameOverAt) this.gameOverAt = Date.now();
+            /* Derive winningTeam if not already set by an earlier _checkGameOver call */
+            if ((this.turnManager as any).winningTeam === undefined) {
+                const aliveNow = this.turnManager.players.filter(p => !p.isDead);
+                const aliveTeams = new Set(aliveNow.filter(p => p.teamId).map(p => p.teamId));
+                (this.turnManager as any).winningTeam =
+                    aliveTeams.size === 1 ? Array.from(aliveTeams)[0] : null;
+            }
+            return;
+        }
+
         const alive = this.turnManager.players.filter(p => !p.isDead);
 
         /* If ALL players have left/died, game is over regardless of mode */
@@ -213,6 +234,11 @@ export class GameInstance {
     }
 
     addSpectator(userId: string, name: string, classType?: string) {
+        /* Block entry to finished games — nobody can join/spectate once the game is over */
+        if (this.status === 'finished' || this.turnManager.gameOver) {
+            return { success: false, message: "Game already finished" };
+        }
+
         const existing = this.spectators.find(s => s.id === userId);
         if (existing) return { success: true, spectatorId: userId, state: this.state() };
 

@@ -381,30 +381,36 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
   /* ── Disconnect ── */
   const disconnect = useCallback(() => {
     const cur = stateRef.current;
-    if (cur.spectatorId != null) {
-      const leaveSpectatorPath = getGamePath('/spectate/leave');
-      if (leaveSpectatorPath) {
-        fetch(buildUrl(leaveSpectatorPath), {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
-          },
-        }).catch(() => {});
-      }
-    } else if (cur.playerId != null) {
-      /* Use /leave for lobby (clean removal) or /abandon for active game */
-      const isPlaying = cur.status === 'playing';
-      const endpoint = isPlaying ? '/abandon' : '/leave';
-      const leavePath = getGamePath(endpoint);
-      if (leavePath) {
-        fetch(buildUrl(leavePath), {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
-          },
-        }).catch(() => {});
+    /* Skip server calls if the game is already gone (404 received during polling).
+     * This prevents console 404 noise when the client disconnects after the game
+     * was deleted server-side. */
+    const gameGone = cur.status === 'disconnected' || !cur.gameId;
+    if (!gameGone) {
+      if (cur.spectatorId != null) {
+        const leaveSpectatorPath = getGamePath('/spectate/leave');
+        if (leaveSpectatorPath) {
+          fetch(buildUrl(leaveSpectatorPath), {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
+            },
+          }).catch(() => {});
+        }
+      } else if (cur.playerId != null) {
+        /* Use /leave for lobby (clean removal) or /abandon for active game */
+        const isPlaying = cur.status === 'playing';
+        const endpoint = isPlaying ? '/abandon' : '/leave';
+        const leavePath = getGamePath(endpoint);
+        if (leavePath) {
+          fetch(buildUrl(leavePath), {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
+            },
+          }).catch(() => {});
+        }
       }
     }
     stopPolling();

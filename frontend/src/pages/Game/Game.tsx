@@ -933,6 +933,7 @@ export default function Game() {
     setMpCombatLog([]);
     mpLogId.current = 0;
     setCountdown(null);
+    localGameOverRef.current = null;
     setAiTurnActive(false);
     setAnimBusy(false);
     setDyingIds(new Set());
@@ -946,16 +947,24 @@ export default function Game() {
   useEffect(() => {
     if (!isGameOver || gameMode !== 'online') {
       setCountdown(null);
-      /* Only clear localGameOverRef when game is truly not over (new game) */
-      if (!isGameOver) localGameOverRef.current = null;
+      /* Do NOT clear localGameOverRef here – a brief isGameOver=false flicker
+       * (e.g. winner disconnects and server list shrinks for one poll cycle)
+       * must not reset the base timestamp. Reset only happens in handleBackToMenu. */
       return;
     }
     const ss = mpState.serverState;
     const serverOverAt = ss?.gameOverAt;
-    /* Always prefer server timestamp so spectators joining late get the real countdown.
-     * Only use local fallback as last resort, and lock it once set. */
-    if (serverOverAt) localGameOverRef.current = serverOverAt;
-    const baseTime = serverOverAt ?? localGameOverRef.current ?? (localGameOverRef.current = Date.now());
+    /* Always prefer the server timestamp (it is immutable once set by the server).
+     * This covers spectators / winners who rejoin: their ref is null but the server
+     * already has the real gameOverAt, so we must use it even if we already stored a
+     * local Date.now() fallback in a previous cycle before the poll arrived.
+     * We only fall back to Date.now() when the server has truly not sent a timestamp yet. */
+    if (serverOverAt) {
+      localGameOverRef.current = serverOverAt;
+    } else if (!localGameOverRef.current) {
+      localGameOverRef.current = Date.now();
+    }
+    const baseTime = localGameOverRef.current!;
 
     const calcRemaining = () => {
       const elapsed = Math.floor((Date.now() - baseTime) / 1000);
@@ -988,6 +997,18 @@ export default function Game() {
       handleBackToMenu();
     }
   }, [mpState.serverState, gameMode, phase, handleBackToMenu]);
+
+  /* ── Game deleted / 404 detection ──
+   * When polling gets a 404, useMultiplayer sets status='disconnected' and
+   * stops polling. Without this effect the client stays in the 3-D scene
+   * forever (leaking WebGL context) and tries to call /leave on a dead game.
+   * Detect it here and return to menu immediately. */
+  useEffect(() => {
+    if (gameMode !== 'online') return;
+    if (mpState.status === 'disconnected' && (phase === 'playing' || phase === 'lobby')) {
+      handleBackToMenu();
+    }
+  }, [mpState.status, gameMode, phase, handleBackToMenu]);
 
   /* ──────────────────────────────────────────
    * Computed: movement / attack cell ranges
