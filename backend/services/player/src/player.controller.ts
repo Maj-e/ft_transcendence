@@ -283,6 +283,17 @@ export class PlayerController {
     return this.playerService.findByUserId(userId);
   }
 
+  @Delete("me/characters/:id")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async deleteMyCharacter(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    const userId = this.extractUserId(headers);
+    await this.ensureOwner(id, userId);
+    await this.playerService.remove(id);
+  }
+
   @Get("me/characters/:id/progression")
   async getMyProgression(
     @Param("id", ParseUUIDPipe) id: string,
@@ -355,6 +366,17 @@ export class PlayerController {
     const userId = this.extractUserId(headers);
     await this.ensureOwner(id, userId);
     return this.playerService.unequipElement(id, dto);
+  }
+
+  @Post("me/characters/:id/sell")
+  async sellMyElement(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UnequipElementDto,
+    @Headers() headers: Record<string, string | string[] | undefined>,
+  ) {
+    const userId = this.extractUserId(headers);
+    await this.ensureOwner(id, userId);
+    return this.playerService.sellElement(id, dto);
   }
 
   @Patch("characters/by-user/:userId/customization-points")

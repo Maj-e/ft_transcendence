@@ -17,19 +17,10 @@ export default function HeroInventoryPanel({ hero, items, availableTab, setAvail
   const [spells, setSpells] = useState<Item[]>([]);
 
   useEffect(() => {
-    async function fetchSpells() {
-      // Replace with backend endpoint when ready
-      if (hero?.equipped?.spells && hero.equipped.spells.length > 0) {
-        // Simulate fetch, using local items.json
-        const fetched = hero.equipped.spells
-          .map((spellId: string) => items.find(i => i.id === spellId))
-          .filter(Boolean);
-        setSpells(fetched);
-      } else {
-        setSpells([]);
-      }
-    }
-    fetchSpells();
+    const fetched = (hero.equipped?.actions ?? [])
+      .map((id: string) => items.find(i => i.id === id))
+      .filter((i: Item | undefined): i is Item => !!i && i.type === 'spell');
+    setSpells(fetched);
   }, [hero, items]);
 
   return (
@@ -46,29 +37,59 @@ export default function HeroInventoryPanel({ hero, items, availableTab, setAvail
             .filter(item => item && item.type === 'weapon') || []}
           onItemClick={item => setSelectedItem(item ? { ...item, _source: 'equipped' } : null)}
         />
-        <h3 className="text-white font-bold text-[28px] mb-[16px]">Armor</h3>
+        <h3 className="text-white font-bold text-[28px] mb-[16px]">Armor & Accesories</h3>
         <ItemSlotRow
           items={hero.equipped?.equipment
             ?.map((itemId: string) => items.find(i => i.id === itemId))
-            .filter(item => item && item.type === 'armor') || []}
+            .filter(item => item && item.type === 'item' && item.category === 'equipment') || []}
           onItemClick={item => setSelectedItem(item ? { ...item, _source: 'equipped' } : null)}
         />
-        <h3 className="text-white font-bold text-[28px] mb-[16px]">Spells</h3>
+        {(hero.class ?? '').toLowerCase() === 'mage' && (
+          <>
+            <h3 className="text-white font-bold text-[28px] mb-[16px]">Spells</h3>
+            <ItemSlotRow
+              items={spells}
+              onItemClick={item => setSelectedItem(item ? { ...item, _source: 'equipped' } : null)}
+            />
+          </>
+        )}
+        {(hero.class ?? '').toLowerCase() !== 'mage' && (
+          <>
+            <h3 className="text-white font-bold text-[28px] mb-[16px]">Abilities</h3>
+            <ItemSlotRow
+              items={hero.equipped?.actions
+                ?.map((itemId: string) => items.find(i => i.id === itemId))
+                .filter((item: Item | undefined): item is Item => !!item && item.type === 'talent' && item.subtype === 'active') || []}
+              onItemClick={item => setSelectedItem(item ? { ...item, _source: 'equipped' } : null)}
+            />
+          </>
+        )}
+        <h3 className="text-white font-bold text-[28px] mb-[16px]">Traits</h3>
         <ItemSlotRow
-          items={spells}
+          items={(hero.available ?? []).map((id: string) => items.find(i => i.id === id)).filter((item: Item | undefined): item is Item => !!item && item.type === 'talent' && item.subtype === 'passive')}
           onItemClick={item => setSelectedItem(item ? { ...item, _source: 'equipped' } : null)}
         />
-        <h3 className="text-white font-bold text-[28px] mb-[16px]">Extra Item</h3>
+        <h3 className="text-white font-bold text-[28px] mb-[16px]">Potion</h3>
         <ItemSlotRow
           items={hero.equipped?.equipment
             ?.map((itemId: string) => items.find(i => i.id === itemId))
-            .filter(item => item && item.type !== 'weapon' && item.type !== 'armor') || []}
+            .filter(item => item && item.type === 'item' && item.category === 'potion') || []}
+          onItemClick={item => setSelectedItem(item ? { ...item, _source: 'equipped' } : null)}
+        />
+        <h3 className="text-white font-bold text-[28px] mb-[16px]">Shield</h3>
+        <ItemSlotRow
+          items={hero.equipped?.equipment
+            ?.map((itemId: string) => items.find(i => i.id === itemId))
+            .filter(item => item && item.type === 'item' && item.category === 'shield') || []}
           onItemClick={item => setSelectedItem(item ? { ...item, _source: 'equipped' } : null)}
         />
         <h3 className="text-white font-bold text-[28px] mt-[40px] mb-[16px]">Available Items</h3>
         {/* Tabs for filtering available items by type */}
         <div className="flex gap-2 mb-4">
-          {['All', 'weapon', 'armor', 'shield', 'accessory', 'other'].map(tab => (
+          {['All', 'weapons', 'armor', 'shield', 'potions',
+            ...((hero.class ?? '').toLowerCase() === 'mage' ? ['spells'] : ['abilities']),
+            'traits'
+          ].map(tab => (
             <button
               key={tab}
               onClick={() => setAvailableTab(tab)}
@@ -82,22 +103,38 @@ export default function HeroInventoryPanel({ hero, items, availableTab, setAvail
         <ItemSlotRow
           items={
             items.filter(item => {
-              if (item.className && item.className !== 'any' && item.className !== (hero.class ?? '').toLowerCase()) return false;
-              if (hero.available && hero.available.includes(item.id)) return false;
+              const heroClass = (hero.class ?? '').toLowerCase();
+              // Exclude items currently equipped
+              const allEquipped = [...(hero.equipped?.equipment ?? []), ...(hero.equipped?.actions ?? [])];
+              if (allEquipped.includes(item.id)) return false;
+              // Exclude passive talents already owned (they activate on unlock, not equip)
+              if (item.type === 'talent' && item.subtype === 'passive' && hero.available?.includes(item.id)) return false;
+              // Restrict class-specific items to their class
+              if (item.className && item.className !== 'any' && item.className !== heroClass) return false;
+
               if (availableTab === 'All') return true;
-              if (availableTab === 'other') {
-                return (
-                  item.type !== 'weapon' &&
-                  item.type !== 'armor' &&
-                  item.type !== 'shield' &&
-                  item.type !== 'spell' &&
-                  item.type !== 'talent'
-                );
+              if (availableTab === 'weapons')   return item.type === 'weapon';
+              if (availableTab === 'armor')     return item.type === 'item' && item.category === 'equipment';
+              if (availableTab === 'shield')    return item.type === 'item' && item.category === 'shield' && heroClass === 'fighter';
+              if (availableTab === 'potions') {
+                if (item.type !== 'item' || item.category !== 'potion') return false;
+                if (heroClass === 'fighter') return false;
+                // Mana potions only for mage
+                const isManaPotion = item.stats && 'magicPoints' in item.stats;
+                if (isManaPotion && heroClass !== 'mage') return false;
+                return true;
               }
-              return item.type === availableTab;
+              if (availableTab === 'spells')    return item.type === 'spell' && heroClass === 'mage';
+              if (availableTab === 'abilities') return item.type === 'talent' && item.subtype === 'active';
+              if (availableTab === 'traits')    return item.type === 'talent' && item.subtype === 'passive';
+              return false;
             })
           }
-          onItemClick={item => setSelectedItem(item ? { ...item, _source: 'available' } : null)}
+          onItemClick={item => {
+            if (!item) return;
+            const owned = hero.available?.includes(item.id);
+            setSelectedItem({ ...item, _source: owned ? 'unequipped' : 'available' });
+          }}
         />
       </div>
     </div>
