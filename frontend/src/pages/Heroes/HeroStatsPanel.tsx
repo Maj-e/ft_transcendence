@@ -11,13 +11,20 @@ interface HeroStatsPanelProps {
 
 export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem }: HeroStatsPanelProps) {
   return (
-    <div className="ml-20 h-screen fixed left-0 z-10 flex flex-col items-stretch justify-start min-w-[340px] max-w-[600px] w-[38%] p-6">
-      <div className="bg-gray-800/90 rounded-2xl shadow-lg flex flex-col gap-8 p-8 w-full">
+    <div className="ml-20 h-screen fixed left-0 z-10 flex flex-col items-stretch justify-start min-w-[340px] max-w-[480px] w-[28%] p-4">
+      <div className="bg-gray-800/90 rounded-2xl shadow-lg flex flex-col gap-4 p-4 w-full">
         <div className="hero-visual-block">
           <HeroModelViewer classType={hero.class} />
         </div>
         <div className="hero-total-stats-block">
-          <TotalStats stats={hero.stats} />
+          <ul className="grid grid-cols-2 gap-x-2 gap-y-2 p-0 m-0 text-white">
+            {Object.entries(hero.stats).map(([key, value]) => (
+              <li key={key} className="uppercase flex items-center justify-between ">
+                <span className="font-semibold">{key}</span>
+                <span>{value}</span>
+              </li>
+            ))}
+          </ul>
         </div>
         {/* Details panel under stats */}
         <div className="bg-white/10 rounded-xl p-5 text-white min-h-[80px] mt-4">
