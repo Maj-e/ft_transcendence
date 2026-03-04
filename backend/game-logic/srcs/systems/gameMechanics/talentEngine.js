@@ -67,6 +67,11 @@ export function activateTalent(activeCharacter, characters, action) {
         });
     }
 
+    // Handle teleport: move caster to the requested position
+    if (talent.effects.teleport && action.areaCenter) {
+        activeCharacter.position = { x: action.areaCenter.x, y: action.areaCenter.y };
+    }
+
     // Set cooldown and mark action committed
     activeCharacter.cooldowns[action.talentId] = talent.cooldown ?? 0;
     activeCharacter.hasCommitted = true;
@@ -182,6 +187,21 @@ function applyTalentEffects(caster, target, talent) {
         };
     }
 
+    // --- Ranged single-target damage ---
+    if (effects.rangedDamage) {
+        const rollResult = caster.rangedAttack + rolld20();
+        const hit = rollResult >= target.armorClass;
+        if (hit) {
+            target.takeDamage(effects.rangedDamage.amount);
+        }
+        appliedEffects.rangedDamage = {
+            amount: hit ? effects.rangedDamage.amount : 0,
+            roll: rollResult,
+            armorClass: target.armorClass,
+            hit
+        };
+    }
+
     // --- Trap: flat damage + slow ---
     if (effects.trap) {
         const dmg = effects.trap + Math.floor(Math.random() * 6) + 1 + Math.max(0, caster.dex - 5);
@@ -242,6 +262,11 @@ function applyTalentEffects(caster, target, talent) {
         target.bonuses = target.bonuses || {};
         target.bonuses.dex = (target.bonuses.dex || 0) + 2;
         appliedEffects.stealth = { duration };
+    }
+
+    // --- Teleport (move caster to new position) ---
+    if (effects.teleport) {
+        appliedEffects.teleport = true;
     }
 
     // --- HP loss (berserk) ---

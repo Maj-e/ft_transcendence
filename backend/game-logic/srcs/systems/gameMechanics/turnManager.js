@@ -202,6 +202,9 @@ class   TurnManager {
             
             case "activateTalent":
                 const talentActivationResult = this._activateTalent(this.activePlayer, action);
+                if (talentActivationResult.success) {
+                    break; // falls through to nextTurn()
+                }
                 return talentActivationResult;
 
             case "endTurn":
@@ -452,7 +455,51 @@ class   TurnManager {
     }
 
     _activateTalent(activeCharacter, action) {
-        return activateTalent(activeCharacter, this.players, action);
+        if (activeCharacter.hasCommitted) {
+            return { success: false, message: 'Main action already used this turn' };
+        }
+        const result = activateTalent(activeCharacter, this.players, action);
+        if (result.success) {
+            const talentName = action.talentId;
+            if (result.targets && result.targets.length > 0) {
+                for (const t of result.targets) {
+                    const parts = [];
+                    if (t.effects?.meleeDamage) {
+                        const dmgText = t.effects.meleeDamage.hit ? `${t.effects.meleeDamage.amount} damage` : 'missed';
+                        parts.push(dmgText);
+                    }
+                    if (t.effects?.rangedDamage) {
+                        const dmgText = t.effects.rangedDamage.hit ? `${t.effects.rangedDamage.amount} damage` : 'missed';
+                        parts.push(dmgText);
+                    }
+                    if (t.effects?.ranged_aoe) {
+                        const dmgText = t.effects.ranged_aoe.hit ? `${t.effects.ranged_aoe.amount} AoE damage` : 'missed';
+                        parts.push(dmgText);
+                    }
+                    if (t.effects?.trap) parts.push(`${t.effects.trap.damage} trap damage`);
+                    if (t.effects?.heal) parts.push(`heals ${t.effects.heal} HP`);
+                    if (t.effects?.buff) parts.push('buff applied');
+                    if (t.effects?.debuff) parts.push('debuff applied');
+                    if (t.effects?.poison) parts.push('poisoned');
+                    if (t.effects?.stealth) parts.push('stealth activated');
+                    if (t.effects?.hp_loss) parts.push(`loses ${t.effects.hp_loss.amount} HP/turn`);
+                    const effectStr = parts.length > 0 ? ` → ${parts.join(', ')}` : '';
+                    this._addLog(
+                        `⚡ ${activeCharacter.name} uses ${talentName} on ${t.target}${effectStr}`,
+                        'talent',
+                        { casterId: activeCharacter.id, targetId: t.targetId, talentId: action.talentId }
+                    );
+                    // Check if target was killed
+                    const targetPlayer = this.players.find(p => p.id === t.targetId);
+                    if (targetPlayer && (targetPlayer.isDead || targetPlayer.currentHP <= 0)) {
+                        this._addLog(`💀 ${t.target} has been slain!`, 'kill', { casterId: activeCharacter.id, targetId: t.targetId });
+                    }
+                }
+            } else {
+                this._addLog(`⚡ ${activeCharacter.name} uses ${talentName}`, 'talent', { casterId: activeCharacter.id, talentId: action.talentId });
+            }
+        }
+        return result;
     }
 
 }
