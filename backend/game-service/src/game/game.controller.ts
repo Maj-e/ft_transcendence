@@ -40,6 +40,19 @@ export class GameController {
   @Post(':gameId/join')
   async join(
     @Param('gameId') gameId: string,
+    @Body() body: { name: string; classType: string, characterId?: string },
+    @Headers() headers: any
+  ) {
+    const userId = this.getTempUserId(headers);
+    if (!body?.name || !body?.classType) {
+      throw new BadRequestException('name and classType are required');
+    }
+    return this.game.joinGame(gameId, userId, body.name, body.classType);
+  }
+
+  @Post(':gameId/joinCharacterId')
+  async joinId(
+    @Param('gameId') gameId: string,
     @Body() body: { characterId: string },
     @Headers() headers: any
   ) {
@@ -47,7 +60,7 @@ export class GameController {
     if (!body?.characterId) {
       throw new BadRequestException('characterId is required');
     }
-    return this.game.joinGame(gameId, userId, body.characterId);
+    return this.game.joinGameId(gameId, userId, body.characterId);
   }
 
   @Post(':gameId/start')

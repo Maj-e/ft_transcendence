@@ -9,6 +9,7 @@ services:
       - /app/node_modules
     environment:
       - CHOKIDAR_USEPOLLING=true
+      - VITE_HMR_HOST=${VITE_HMR_HOST:-localhost}
     networks:
       - frontend-net
   gateway:
