@@ -109,6 +109,9 @@ function createPlayer(
     maxMagicPoints: classType === 'mage' ? 10 : 0,
     spells: classType === 'mage' ? [...MAGE_SPELLS] : [],
     cooldowns: {},
+    talentPoints: 0,
+    maxTalentPoints: 0,
+    armor: 0,
     teamId: null,
   };
 
@@ -140,6 +143,17 @@ function applyTalents(p: GamePlayer): void {
     if (!t || t.type === 'active') continue; // skip active talents — only passive stats
     for (const [stat, val] of Object.entries(t.effects)) {
       if (typeof val !== 'number') continue; // skip nested objects (buff/debuff defs)
+      if (stat === 'maxMagicPoints') {
+        p.maxMagicPoints += val;
+        p.magicPoints = Math.min(p.magicPoints + val, p.maxMagicPoints);
+        continue;
+      }
+      /* hp → maxHP + currentHP */
+      if (stat === 'hp') {
+        p.maxHP += val;
+        p.currentHP = Math.min(p.currentHP + val, p.maxHP);
+        continue;
+      }
       (p as unknown as Record<string, number>)[stat] = ((p as unknown as Record<string, number>)[stat] ?? 0) + val;
     }
   }
@@ -176,6 +190,7 @@ function rebuildStats(p: GamePlayer): void {
   p.melee = def.melee;
   p.ranged = def.ranged;
   p.magic = def.magic;
+  p.armor = 0;
   applyTalents(p);
   applyBuffs(p);
   recomputeDerived(p);
@@ -538,6 +553,14 @@ export class GameEngine {
     /* Prepare the next player's turn. */
     const next = this.getCurrentPlayer();
     if (next) {
+      /* Berserk bleed: lose HP before buff tick-down */
+      const berserkBuff = next.buffs.find((b) => b.id === 'berserk_bleed');
+      if (berserkBuff) {
+        const berserkTalent = TALENTS['barbarian_berserk'];
+        const hpLoss = berserkTalent?.effects?.hp_loss as number ?? 2;
+        next.currentHP = Math.max(1, next.currentHP - hpLoss);
+        this.log(`🩸 ${next.name} loses ${hpLoss} HP from Berserk!`, 'attack');
+      }
       tickBuffs(next);
       rebuildStats(next);
       next.actionPoints = next.defaultActionPoints;
@@ -549,6 +572,7 @@ export class GameEngine {
       if (next.maxMagicPoints > 0 && next.magicPoints < next.maxMagicPoints) {
         next.magicPoints = Math.min(next.maxMagicPoints, next.magicPoints + 1);
       }
+      /* TP system removed — non-mage abilities use cooldowns only */
       /* Tick spell cooldowns */
       for (const key of Object.keys(next.cooldowns)) {
         next.cooldowns[key] = Math.max(0, next.cooldowns[key] - 1);
@@ -750,6 +774,9 @@ export class GameEngine {
           if (spell.id === 'frost_bolt') {
             this.applyBuff(target.id, 'frost_slow');
           }
+          if (spell.id === 'segfault') {
+            this.applyBuff(target.id, 'segfault_debuff');
+          }
           if (target.currentHP <= 0) {
             target.currentHP = 0;
             target.alive = false;
@@ -916,6 +943,23 @@ export class GameEngine {
           rebuildStats(caster);
           this.log(`⚡ ${caster.name} uses ${talent.name} → stealth activated!`, 'buff');
         }
+        /* Berserk hp_loss: apply a bleed debuff that damages per turn */
+        if (typeof effects.hp_loss === 'number') {
+          const bleedId = 'berserk_bleed';
+          const bleedDuration = (effects.buff as Record<string, number>)?.duration ?? 3;
+          const existing = caster.buffs.find((b) => b.id === bleedId);
+          if (existing) {
+            existing.remaining = bleedDuration;
+          } else {
+            caster.buffs.push({ id: bleedId, remaining: bleedDuration });
+          }
+          if (!BUFFS[bleedId]) {
+            BUFFS[bleedId] = { id: bleedId, name: 'Berserk Bleed', duration: bleedDuration, effects: {} };
+          }
+          /* Immediately take 1 tick of hp_loss */
+          caster.currentHP = Math.max(1, caster.currentHP - effects.hp_loss);
+          this.log(`⚡ ${caster.name} rages! Loses ${effects.hp_loss} HP per turn.`, 'attack');
+        }
         break;
       }
       case 'enemy': {
@@ -1026,6 +1070,28 @@ export class GameEngine {
                 t.alive = false;
                 this.log(`💀 ${t.name} has been slain!`, 'kill');
               }
+            }
+          } else if (typeof effects.trap === 'number') {
+            /* Trap: deals flat damage + applies slow debuff */
+            const trapDmg = effects.trap + d6() + Math.max(0, caster.dex - 5);
+            t.currentHP -= trapDmg;
+            hit.push(`${t.name}(${trapDmg})`);
+            /* Apply slow debuff */
+            const debuffId = talentId + '_debuff';
+            const existing = t.buffs.find((b) => b.id === debuffId);
+            if (existing) {
+              existing.remaining = 2;
+            } else {
+              t.buffs.push({ id: debuffId, remaining: 2 });
+            }
+            if (!BUFFS[debuffId]) {
+              BUFFS[debuffId] = { id: debuffId, name: 'Trapped', duration: 2, effects: { dex: -3 } };
+            }
+            rebuildStats(t);
+            if (t.currentHP <= 0) {
+              t.currentHP = 0;
+              t.alive = false;
+              this.log(`💀 ${t.name} has been slain!`, 'kill');
             }
           }
         }

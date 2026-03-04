@@ -32,6 +32,7 @@ export interface TalentEntry {
   target?: string;
   range?: number;
   cooldown?: number;
+  cost?: number;
 }
 
 export interface LeftSidebarProps {
@@ -158,6 +159,7 @@ export default function LeftSidebar({
       <div style={{ display: hasHabilities ? 'block' : 'none' }}>
         <Collapsible title="Habilities" open={activePanel === 'habilities'} onToggle={() => toggle('habilities')} maxHeight={260}>
           <div style={{ padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
+
             {(areaTalentPending) && (
               <div style={{ fontSize: 9, color: '#e8b854', padding: '2px 4px', textAlign: 'center', opacity: 0.8 }}>
                 Click a highlighted cell to activate
@@ -171,11 +173,15 @@ export default function LeftSidebar({
               const blocked = cd > 0;
               const disabled = !canAct || blocked;
               const reason = !canAct ? 'not your turn' : cd > 0 ? `cooldown ${cd}` : '';
+              console.log(`[HABILITY-BTN] ${t.id}: disabled=${disabled}, canAct=${canAct}, blocked=${blocked}, cd=${cd}`);
               return (
                 <button
                   key={t.id}
-                  disabled={disabled}
-                  onClick={() => !disabled && onHabilityClick(t.id)}
+                  onClick={() => {
+                    console.log('[HABILITY-BTN] CLICKED:', t.id, 'disabled:', disabled, 'canAct:', canAct, 'blocked:', blocked);
+                    if (disabled) { console.log('[HABILITY-BTN] BLOCKED — reason:', reason); return; }
+                    onHabilityClick(t.id);
+                  }}
                   title={`${t.description}${isArea ? ` (range ${t.range ?? 1})` : ''}${isEnemy ? ` (range ${t.range ?? 1}, target enemy)` : ''} — CD ${t.cooldown ?? 0}${reason ? ` — ${reason}` : ''}`}
                   style={{
                     padding: '5px 8px',

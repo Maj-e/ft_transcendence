@@ -141,6 +141,13 @@ export interface GamePlayer {
   maxMagicPoints: number;
   spells: string[];
   cooldowns: Record<string, number>;
+
+  /* Talent points (non-mage classes) */
+  talentPoints: number;
+  maxTalentPoints: number;
+
+  /* Armor bonus (from talents/buffs) */
+  armor: number;
 }
 
 /* ──────────────────────────────────────────────
@@ -148,7 +155,7 @@ export interface GamePlayer {
  * ────────────────────────────────────────────── */
 
 export function mod(stat: number): number { return stat - 5; }
-export function getArmorClass(p: GamePlayer): number { return 10 + mod(p.dex); }
+export function getArmorClass(p: GamePlayer): number { return 10 + mod(p.dex) + (p.armor ?? 0); }
 export function getInitiative(p: GamePlayer): number { return mod(p.dex); }
 export function getMovement(p: GamePlayer): number { return 6 + mod(p.dex); }
 export function getMeleeAttack(p: GamePlayer): number { return p.melee + mod(p.str); }

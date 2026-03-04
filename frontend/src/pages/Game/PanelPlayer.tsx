@@ -98,6 +98,27 @@ function MPBar({ current, max }: { current: number; max: number }) {
   );
 }
 
+function TPBar({ current, max }: { current: number; max: number }) {
+  const pct = Math.max(0, Math.min(1, current / max));
+  return (
+    <div style={{ marginTop: 4 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 2 }}>
+        <span style={{ fontWeight: 600, color: '#e8b854' }}>TP</span>
+        <span style={{ fontFamily: 'monospace', color: '#e8b854' }}>{current}/{max}</span>
+      </div>
+      <div style={{ height: 8, background: 'rgba(255,255,255,0.08)', borderRadius: 4, overflow: 'hidden' }}>
+        <div style={{
+          width: `${pct * 100}%`,
+          height: '100%',
+          background: 'linear-gradient(90deg, #c49a30, #e8b854)',
+          borderRadius: 4,
+          transition: 'width 0.4s ease',
+        }} />
+      </div>
+    </div>
+  );
+}
+
 function APPips({ current, max }: { current: number; max: number }) {
   const pips = [];
   for (let i = 0; i < max; i++) {
@@ -217,6 +238,8 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
       {player.maxMagicPoints > 0 && (
         <MPBar current={player.magicPoints} max={player.maxMagicPoints} />
       )}
+
+      {/* TP system removed — non-mage classes use cooldowns only */}
 
       {/* Turn Actions Status */}
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginTop: 4 }}>

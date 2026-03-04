@@ -12,9 +12,9 @@ export	class Rogue extends BaseClass {
 		this.dex = 8;
 		this.con = 4;
 		this.int = 5;
-		this.talentPointsRecoveredPerTurn = 1;
-		this.maxTalentPoints = 5;
-		this.currentTalentPoints = this.maxTalentPoints;
+		this.talentPointsRecoveredPerTurn = 0;
+		this.maxTalentPoints = null;
+		this.currentTalentPoints = null;
 
 		// Rogue initial skills
 		this.melee = 1;

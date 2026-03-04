@@ -161,6 +161,10 @@ export default function Game() {
   /* ── Area talent targeting mode (talentId when active, null otherwise) ── */
   const [areaTalentPending, setAreaTalentPending] = useState<string | null>(null);
 
+  /* ── Ability activation feedback toast ── */
+  const [abilityToast, setAbilityToast] = useState<{ msg: string; key: number } | null>(null);
+  const abilityToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   /* ── Hovered cell for AoE impact preview ── */
   const [hoveredCell, setHoveredCell] = useState<Position | null>(null);
 
@@ -200,6 +204,13 @@ export default function Game() {
     const h = () => setCameraPos(computeCameraPos());
     window.addEventListener('resize', h);
     return () => window.removeEventListener('resize', h);
+  }, []);
+
+  /** Show a brief floating toast when an ability activates. */
+  const showAbilityToast = useCallback((msg: string) => {
+    if (abilityToastTimer.current) clearTimeout(abilityToastTimer.current);
+    setAbilityToast({ msg, key: Date.now() });
+    abilityToastTimer.current = setTimeout(() => setAbilityToast(null), 2200);
   }, []);
 
   /* ──────────────────────────────────────────
@@ -1430,13 +1441,24 @@ export default function Game() {
 
     if (gameMode === 'online') {
       mpActions.sendAction({ type: 'activateTalent', talentId });
+      showAbilityToast(`⚡ ${talent.name} sent!`);
       return;
     }
     if (!engineRef.current) { console.log('[TALENT] no engine'); return; }
-    const result = engineRef.current.activateTalent(humanPlayer.id, talentId);
-    console.log('[TALENT] activateTalent result:', result, { playerId: humanPlayer.id, talentId });
-    setGameState(engineRef.current.getSnapshot());
-  }, [humanPlayer, gameMode, mpActions]);
+    try {
+      const result = engineRef.current.activateTalent(humanPlayer.id, talentId);
+      console.log('[TALENT] activateTalent result:', result, { playerId: humanPlayer.id, talentId });
+      if (result) {
+        showAbilityToast(`⚡ ${talent.name} activated!`);
+      } else {
+        showAbilityToast(`❌ ${talent.name} failed`);
+      }
+      setGameState(engineRef.current.getSnapshot());
+    } catch (e) {
+      console.error('[TALENT] activateTalent error:', e);
+      showAbilityToast(`❌ Error: ${(e as Error).message}`);
+    }
+  }, [humanPlayer, gameMode, mpActions, showAbilityToast]);
 
   /** Area / enemy-targeted active talents. Always visible (disabled when not your turn). */
   const areaTalents = useMemo(() => {
@@ -1535,6 +1557,7 @@ export default function Game() {
         [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_sword_2h' as AnimState },
       }));
       await mpActions.sendAction({ type: 'activateTalent', talentId, targetId, areaCenter: targetPos });
+      showAbilityToast(`⚡ ${talent?.name ?? talentId} sent!`);
       await new Promise((r) => setTimeout(r, 600));
       setPlayerAnims((prev) => ({
         ...prev,
@@ -1547,9 +1570,19 @@ export default function Game() {
         ...prev,
         [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_sword_2h' as AnimState },
       }));
-      const result = engineRef.current.activateTalent(humanPlayer.id, talentId, targetId, targetPos);
-      console.log('[TALENT] activateTalent result:', result, { talentId, targetId, targetPos });
-      setGameState(engineRef.current.getSnapshot());
+      try {
+        const result = engineRef.current.activateTalent(humanPlayer.id, talentId, targetId, targetPos);
+        console.log('[TALENT] activateTalent result:', result, { talentId, targetId, targetPos });
+        if (result) {
+          showAbilityToast(`⚡ ${talent?.name ?? talentId} activated!`);
+        } else {
+          showAbilityToast(`❌ ${talent?.name ?? talentId} failed`);
+        }
+        setGameState(engineRef.current.getSnapshot());
+      } catch (e) {
+        console.error('[TALENT] error:', e);
+        showAbilityToast(`❌ Error: ${(e as Error).message}`);
+      }
       await new Promise((r) => setTimeout(r, 600));
       setPlayerAnims((prev) => ({
         ...prev,
@@ -1558,7 +1591,7 @@ export default function Game() {
       setGameState(engineRef.current.getSnapshot());
       setAnimBusy(false);
     }
-  }, [humanPlayer, areaTalentPending, gameMode, mpActions, setPlayerAnims, setAnimBusy, gameState]);
+  }, [humanPlayer, areaTalentPending, gameMode, mpActions, setPlayerAnims, setAnimBusy, gameState, showAbilityToast]);
 
   /* Keep the ref in sync for use in handleCellClick */
   areaTalentCastRef.current = handleAreaTalentCast;
@@ -1601,14 +1634,17 @@ export default function Game() {
 
   /** Unified hability click: dispatches to self-cast or area/enemy-targeting */
   const handleHabilityClick = useCallback((talentId: string) => {
+    console.log('[HABILITY] handleHabilityClick called:', talentId);
     const talent = TALENTS[talentId];
-    if (!talent) return;
+    if (!talent) { console.log('[HABILITY] talent not found:', talentId); return; }
+    console.log('[HABILITY] talent.target:', talent.target);
     if (talent.target === 'area' || talent.target === 'enemy') {
       handleAreaTalentSelect(talentId);
+      showAbilityToast(`🎯 ${talent.name}: select target`);
     } else {
       handleSelfTalent(talentId);
     }
-  }, [handleAreaTalentSelect, handleSelfTalent]);
+  }, [handleAreaTalentSelect, handleSelfTalent, showAbilityToast]);
 
   /* ══════════════════════════════════════════
    * RENDER
@@ -1878,6 +1914,32 @@ export default function Game() {
         selectedPlayerId={selectedPlayerId}
         humanPlayer={humanPlayer}
       />
+
+      {/* Ability activation toast */}
+      {abilityToast && (
+        <div
+          key={abilityToast.key}
+          style={{
+            position: 'absolute',
+            top: '15%',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'rgba(20,20,40,0.92)',
+            border: '2px solid rgba(220,180,40,0.7)',
+            borderRadius: 10,
+            padding: '10px 28px',
+            color: '#ffe88a',
+            fontSize: 18,
+            fontWeight: 700,
+            zIndex: 100,
+            pointerEvents: 'none',
+            textShadow: '0 0 8px rgba(220,180,40,0.6)',
+            animation: 'fadeInUp 0.3s ease-out',
+          }}
+        >
+          {abilityToast.msg}
+        </div>
+      )}
     </div>
   );
 }

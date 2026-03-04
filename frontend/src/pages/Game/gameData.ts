@@ -270,7 +270,7 @@ export const TALENTS: Record<string, Talent> = {
     description: 'Increase maximum mana by 3.',
     class: 'mage',
     type: 'passive',
-    effects: { mana: 3 },
+    effects: { maxMagicPoints: 3 },
   },
   mage_arcane_resistance: {
     id: 'mage_arcane_resistance',
@@ -303,7 +303,7 @@ export const TALENTS: Record<string, Talent> = {
     description: 'Increase Dexterity by 1.',
     class: 'rogue',
     type: 'passive',
-    effects: { dexterity: 1 },
+    effects: { dex: 1 },
   },
   rogue_stunning_arrow: {
     id: 'rogue_stunning_arrow',
@@ -367,7 +367,7 @@ export const TALENTS: Record<string, Talent> = {
     description: 'Increase Dexterity by 1.',
     class: 'ranger',
     type: 'passive',
-    effects: { dexterity: 1 },
+    effects: { dex: 1 },
   },
   ranger_hardiness: {
     id: 'ranger_hardiness',
@@ -627,6 +627,25 @@ export const BUFFS: Record<string, BuffTemplate> = {
     duration: 2,
     effects: { dex: 2 },
   },
+  /* ── Spell buff/debuff templates ── */
+  mirror_image_buff: {
+    id: 'mirror_image_buff',
+    name: 'Mirror Image',
+    duration: 2,
+    effects: { dex: 4 },   // +4 AC dodge = very hard to hit
+  },
+  segfault_debuff: {
+    id: 'segfault_debuff',
+    name: 'Segfaulted',
+    duration: 1,
+    effects: { melee: -5, ranged: -5, magic: -5 }, // disables abilities
+  },
+  berserk_bleed: {
+    id: 'berserk_bleed',
+    name: 'Berserk Bleed',
+    duration: 3,
+    effects: {},   // hp_loss handled in tick logic, no stat change
+  },
 };
 
 /* ──────────────────────────────────────────────
@@ -810,6 +829,7 @@ export const SPELLS: Record<string, Spell> = {
     apCost: 1,
     mpCost: 3,
     cooldown: 3,
+    buffId: 'mirror_image_buff',
   },
   fork_bomb: {
     id: 'fork_bomb',
