@@ -40,11 +40,14 @@ export class GameController {
   @Post(':gameId/join')
   async join(
     @Param('gameId') gameId: string,
-    @Body() body: { name: string; classType: string },
+    @Body() body: { characterId: string },
     @Headers() headers: any
   ) {
     const userId = this.getTempUserId(headers);
-    return this.game.joinGame(gameId, userId, body.name, body.classType);
+    if (!body?.characterId) {
+      throw new BadRequestException('characterId is required');
+    }
+    return this.game.joinGame(gameId, userId, body.characterId);
   }
 
   @Post(':gameId/start')
