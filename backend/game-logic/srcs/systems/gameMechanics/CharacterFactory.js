@@ -53,7 +53,7 @@ export default class CharacterFactory {
             mage:      ['mage_spell_focus', 'mage_mana_boost', 'mage_arcane_resistance'],
             rogue:     ['rogue_backstab', 'rogue_evasion', 'rogue_agility',
                         'rogue_stunning_arrow', 'rogue_shadow_step', 'rogue_poison_dagger',
-                        'rogue_evasion'],
+                        'rogue_dodge', 'rogue_dual_strike', 'rogue_killing_blow'],
             ranger:    ['ranger_marksman', 'ranger_scout', 'ranger_hardiness',
                         'ranger_multi_shot', 'ranger_trap_master', 'ranger_camouflage'],
             barbarian: ['barbarian_rage', 'barbarian_toughness', 'barbarian_resilience',
