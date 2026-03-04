@@ -1,7 +1,7 @@
 /**
  * LeftSidebar.tsx — Left panel during gameplay.
  *
- * Contains: Player Stats, Weapons, Spells (merged), Habilities (merged), Turn Order.
+ * Contains: Player Stats, Weapons, Spells (merged), Abilities (merged), Turn Order.
  * Extracted from Game.tsx for modularity.
  */
 
@@ -24,7 +24,7 @@ export interface SpellEntry {
   type?: string;
 }
 
-/* ── Talent / Hability entry ── */
+/* ── Talent / Ability entry ── */
 export interface TalentEntry {
   id: string;
   name: string;
@@ -48,9 +48,9 @@ export interface LeftSidebarProps {
   allSpells: SpellEntry[];
   onSpellClick: (spellId: string) => void;
   areaSpellPending: string | null;
-  /** ALL habilities (self + area merged) */
-  allHabilities: TalentEntry[];
-  onHabilityClick: (talentId: string) => void;
+  /** ALL abilities (self + area merged) */
+  allAbilities: TalentEntry[];
+  onAbilityClick: (talentId: string) => void;
   areaTalentPending: string | null;
 }
 
@@ -66,8 +66,8 @@ export default function LeftSidebar({
   allSpells,
   onSpellClick,
   areaSpellPending,
-  allHabilities,
-  onHabilityClick,
+  allAbilities,
+  onAbilityClick,
   areaTalentPending,
 }: LeftSidebarProps) {
   const [activePanel, setActivePanel] = useState<string | null>('stats');
@@ -76,7 +76,7 @@ export default function LeftSidebar({
   }, []);
 
   const hasSpells = allSpells.length > 0;
-  const hasHabilities = allHabilities.length > 0;
+  const hasAbilities = allAbilities.length > 0;
   const canAct = isPlayerTurn && !aiTurnActive && !animBusy;
 
   return (
@@ -155,9 +155,9 @@ export default function LeftSidebar({
         </Collapsible>
       </div>
 
-      {/* ── Habilities (self + area merged) ── */}
-      <div style={{ display: hasHabilities ? 'block' : 'none' }}>
-        <Collapsible title="Habilities" open={activePanel === 'habilities'} onToggle={() => toggle('habilities')} maxHeight={260}>
+      {/* ── Abilities (self + area merged) ── */}
+      <div style={{ display: hasAbilities ? 'block' : 'none' }}>
+        <Collapsible title="Abilities" open={activePanel === 'abilities'} onToggle={() => toggle('abilities')} maxHeight={260}>
           <div style={{ padding: '6px 10px', display: 'flex', flexDirection: 'column', gap: 3 }}>
 
             {(areaTalentPending) && (
@@ -165,7 +165,7 @@ export default function LeftSidebar({
                 Click a highlighted cell to activate
               </div>
             )}
-            {allHabilities.map((t) => {
+            {allAbilities.map((t) => {
               const isArea = t.target === 'area';
               const isEnemy = t.target === 'enemy';
               const isPending = areaTalentPending === t.id;
@@ -173,14 +173,14 @@ export default function LeftSidebar({
               const blocked = cd > 0;
               const disabled = !canAct || blocked;
               const reason = !canAct ? 'not your turn' : cd > 0 ? `cooldown ${cd}` : '';
-              console.log(`[HABILITY-BTN] ${t.id}: disabled=${disabled}, canAct=${canAct}, blocked=${blocked}, cd=${cd}`);
+              console.log(`[ABILITY-BTN] ${t.id}: disabled=${disabled}, canAct=${canAct}, blocked=${blocked}, cd=${cd}`);
               return (
                 <button
                   key={t.id}
                   onClick={() => {
-                    console.log('[HABILITY-BTN] CLICKED:', t.id, 'disabled:', disabled, 'canAct:', canAct, 'blocked:', blocked);
-                    if (disabled) { console.log('[HABILITY-BTN] BLOCKED — reason:', reason); return; }
-                    onHabilityClick(t.id);
+                    console.log('[ABILITY-BTN] CLICKED:', t.id, 'disabled:', disabled, 'canAct:', canAct, 'blocked:', blocked);
+                    if (disabled) { console.log('[ABILITY-BTN] BLOCKED — reason:', reason); return; }
+                    onAbilityClick(t.id);
                   }}
                   title={`${t.description}${isArea ? ` (range ${t.range ?? 1})` : ''}${isEnemy ? ` (range ${t.range ?? 1}, target enemy)` : ''} — CD ${t.cooldown ?? 0}${reason ? ` — ${reason}` : ''}`}
                   style={{

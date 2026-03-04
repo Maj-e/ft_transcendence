@@ -20,20 +20,19 @@ type Hero = {
   return (
     <div
       className="cursor-pointer w-96 bg-transparent rounded-xl p-6 flex flex-col items-center transition hover:scale-105"
+      onClick={handleClick}
     >
       <div className="w-full flex flex-col items-center">
         <HeroModelViewer classType={hero.class} />
       </div>
-      <div className="w-full flex flex-col items-center bg-gray-800 rounded-xl p-4 mt-2"
-      onClick={handleClick}
-      >
+      <div className="w-full flex flex-col items-center bg-gray-800 rounded-xl p-4 mt-2">
         <div className="flex items-center gap-4 mb-4">
           <div className="text-2xl font-bold text-white">{hero.name}</div>
           <div className="text-lg text-yellow-400">{hero.class}</div>
         </div>
             <div
               className="w-full flex justify-center cursor-default"
-              onClick={e => e.stopPropagation()}
+              onClick={e => { if (!onSelect) e.stopPropagation(); }}
             >
               <HeroStatsRadar stats={hero.stats} />
             </div>
