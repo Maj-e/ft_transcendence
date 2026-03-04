@@ -990,6 +990,28 @@ export class GameEngine {
             this.log(`⚡ ${caster.name} uses ${talent.name} on ${target.name} → missed!`, 'miss');
           }
         }
+        /* Ranged damage (single target) */
+        if (effects.rangedDamage && typeof effects.rangedDamage === 'object') {
+          const rd = effects.rangedDamage as Record<string, number>;
+          const roll = d20();
+          const attackMod = getRangedAttack(caster);
+          const total = roll + attackMod;
+          const ac = getArmorClass(target);
+          if (roll !== 1 && (roll === 20 || total >= ac)) {
+            const dmg = (rd.amount ?? 0) + d6() + Math.max(0, caster.dex - 5);
+            const finalDmg = roll === 20 ? dmg * 2 : Math.max(1, dmg);
+            target.currentHP -= finalDmg;
+            this.log(`⚡ ${caster.name} uses ${talent.name} on ${target.name} → ${finalDmg} damage!`, 'attack');
+            if (target.currentHP <= 0) {
+              target.currentHP = 0;
+              target.alive = false;
+              this.log(`💀 ${target.name} has been slain!`, 'kill');
+              this.checkGameOver();
+            }
+          } else {
+            this.log(`⚡ ${caster.name} uses ${talent.name} on ${target.name} → missed!`, 'miss');
+          }
+        }
         /* Debuff */
         if (effects.debuff && typeof effects.debuff === 'object') {
           const debuff = effects.debuff as Record<string, number>;
