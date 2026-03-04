@@ -254,9 +254,11 @@ export class AuthService {
   /**
    * Flujo completo de login:
    * 1. POST Accounts /find-or-create → obtiene { account, isNew }
-   * 2. Si isNew → POST Player /characters → crea el primer character (fighter por defecto)
-   *    El usuario puede crear más characters de otras clases después desde el frontend.
-   * 3. Retorna datos para generar JWT
+   * 2. Sincroniza puntos de customización si el usuario ya tiene personajes.
+   * 3. Retorna datos para generar JWT.
+   *
+   * NOTA: No se crea un personaje por defecto al registrarse.
+   * El usuario debe crear su primer personaje manualmente desde /heroes.
    */
   async findOrCreateUser(ftRaw: FtApiUserResponse, ftAccessToken?: string): Promise<AuthenticatedUser> {
     const accountPayload = this.transformFtUser(ftRaw);
@@ -271,19 +273,11 @@ export class AuthService {
     // ── Paso 1: Accounts Service ──
     const { account, isNew } = await this.callAccountsService(accountPayload);
 
-    // ── Paso 2: Player Service ──
+    // ── Paso 2: Sincronizar puntos de customización (si ya tiene personajes) ──
     const maxCustomizationPoints = account.customizationPoints ?? 20;
 
-    if (isNew) {
-      await this.callPlayerService({
-        userId: account.id,
-        name: account.login,
-        // className se puede pasar desde el frontend después; default: fighter
-        maxCustomizationPoints,
-      });
-    }
-
     // Siempre sincroniza puntos de personajes existentes con el latest login de 42
+    // (si el usuario es nuevo y no tiene personajes, esto es un no-op seguro)
     await this.callPlayerCustomizationSync({
       userId: account.id,
       maxCustomizationPoints,

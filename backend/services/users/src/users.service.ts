@@ -68,7 +68,8 @@ export class AccountsService {
    * Busca una cuenta por ftId.
    * Si existe → actualiza profileData + lastLoginAt.
    * Si no existe → la crea.
-   * Retorna { account, isNew } para que Auth sepa si debe crear un Character.
+   * Retorna { account, isNew } para que Auth sepa el estado del usuario.
+   * NOTA: Ya no se crea un personaje automáticamente al registrarse.
    */
   async findOrCreate(
     dto: CreateAccountDto,

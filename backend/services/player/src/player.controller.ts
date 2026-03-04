@@ -95,8 +95,7 @@ export class PlayerController {
    * POST /characters
    * Crea un Character con stats iniciales según la clase.
    * Un usuario puede tener múltiples characters sin límite de clase.
-   * Llamado por el AuthService al primer login (fighter por defecto)
-   * y por el frontend/game para crear characters adicionales.
+   * Llamado por el frontend cuando el usuario crea un personaje desde /heroes.
    */
   @Post("characters")
   @HttpCode(HttpStatus.CREATED)

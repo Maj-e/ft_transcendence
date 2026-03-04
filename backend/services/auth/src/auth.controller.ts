@@ -162,7 +162,7 @@ export class AuthController {
       // 2. Obtener datos del usuario de 42
       const ftUserRaw = await this.authService.fetchUserFromFt(tokenData.access_token);
 
-      // 3. Orchestrate: Accounts findOrCreate + Player createCharacter (si nuevo)
+      // 3. Orchestrate: Accounts findOrCreate (no auto-character creation)
       const user = await this.authService.findOrCreateUser(ftUserRaw, tokenData.access_token);
 
       // 4. Generar JWT interno
