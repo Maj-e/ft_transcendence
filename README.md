@@ -113,47 +113,93 @@
 | `ft_id` | `int` | UNIQUE, NOT NULL | 42 Intra user ID |
 | `login` | `varchar(50)` | UNIQUE, NOT NULL | 42 login (e.g. `jdoe`) |
 | `email` | `varchar(255)` | UNIQUE, NOT NULL | Institutional email |
-| `password_hash` | `varchar` | NULLABLE | bcrypt hash (set after OAuth2 first login) |
-| `registration_complete` | `boolean` | NOT NULL | True once local password is set |
-| `image_url` | `varchar(500)` | NULLABLE | Avatar URL |
-| `profile_data` | `jsonb` | NULLABLE | Flexible 42 API data (name, level, coalition, projects…) |
+| `image_url` | `varchar(500)` | NULLABLE | Avatar URL from 42 API |
+| `profile_data` | `jsonb` | NOT NULL, default `{}` | Flexible 42 API data (name, level, coalition, projects, scores…) |
+| `password` | `varchar(255)` | NULLABLE, hidden | bcrypt hash — set after OAuth2 first login; excluded from normal queries |
+| `registration_complete` | `boolean` | NOT NULL, default `false` | True once local password is set |
+| `failed_login_attempts` | `int` | NOT NULL, default `0`, hidden | Consecutive failed local-auth attempts (brute-force protection) |
+| `locked_until` | `timestamptz` | NULLABLE, hidden | Account lockout expiry timestamp |
+| `customization_points` | `int` | NOT NULL, default `0` | Total accumulated customization points |
+| `status_message` | `varchar(280)` | NULLABLE | User-set status message |
+| `custom_avatar` | `text` | NULLABLE | Base64 or URL of user-uploaded avatar |
+| `privacy_settings` | `jsonb` | NOT NULL | Visibility toggles: `showLevel`, `showProjects`, `showStats`, `showFriends`, `showStatus` |
+| `last_seen_at` | `timestamptz` | NULLABLE, INDEX | Last activity timestamp |
 | `created_at` | `timestamptz` | NOT NULL | Auto-generated |
 | `updated_at` | `timestamptz` | NOT NULL | Auto-updated |
-| `last_login_at` | `timestamptz` | NULLABLE | Last login timestamp |
+| `last_login_at` | `timestamptz` | NULLABLE | Last successful login timestamp |
 
 ### `player_db` — `characters` table
 
 | Column | Type | Constraints | Description |
 |--------|------|-------------|-------------|
 | `id` | `uuid` | PK | Character UUID |
-| `user_id` | `uuid` | INDEX | Logical ref to `user_accounts.id` |
-| `name` | `varchar(50)` | NOT NULL | Character name |
-| `class_name` | `enum` | NOT NULL | `fighter \| mage \| rogue \| ranger \| barbarian` |
-| `str` | `int` | NOT NULL | Strength (1–10) |
-| `dex` | `int` | NOT NULL | Dexterity (1–10) |
-| `int_` | `int` | NOT NULL | Intelligence (1–10) |
-| `con` | `int` | NOT NULL | Constitution (1–10) |
-| `melee` | `int` | NOT NULL | Melee skill (0–5) |
-| `ranged` | `int` | NOT NULL | Ranged skill (0–5) |
-| `magic` | `int` | NOT NULL | Magic skill (0–5) |
-| `max_hp` | `int` | NOT NULL | `15 + con × 2` |
-| `current_hp` | `int` | NOT NULL | Current HP |
-| `magic_points` | `int` | NOT NULL | MP pool |
-| `talents` | `jsonb` | NOT NULL | Array of unlocked talent IDs |
-| `inventory` | `jsonb` | NOT NULL | Array of item IDs |
-| `spells` | `jsonb` | NOT NULL | Array of known spell IDs |
+| `user_id` | `uuid` | NOT NULL, INDEX | Logical ref to `user_accounts.id` (no FK — separate DB) |
+| `name` | `varchar(50)` | NOT NULL, INDEX | Character name |
+| `class_name` | `enum` | NOT NULL, INDEX | `fighter \| mage \| rogue \| ranger \| barbarian` |
+| `str` | `int` | NOT NULL, default `5` | Strength (1–10) |
+| `dex` | `int` | NOT NULL, default `5` | Dexterity (1–10) |
+| `int` | `int` | NOT NULL, default `5` | Intelligence (1–10) |
+| `con` | `int` | NOT NULL, default `5` | Constitution (1–10) |
+| `melee` | `int` | NOT NULL, default `0` | Melee skill (0–5) |
+| `ranged` | `int` | NOT NULL, default `0` | Ranged skill (0–5) |
+| `magic` | `int` | NOT NULL, default `0` | Magic skill (0–5) |
+| `max_hp` | `int` | NOT NULL, default `25` | `15 + con × 2` |
+| `current_hp` | `int` | NOT NULL, default `25` | Current HP |
+| `movement` | `int` | NOT NULL, default `10` | `6 + DEX_mod` |
+| `magic_points` | `int` | NOT NULL, default `10` | Current MP pool |
+| `talent_points` | `int` | NOT NULL, default `10` | Available talent points |
+| `max_customization_points` | `int` | NOT NULL, default `20` | Max customization points ever earned |
+| `current_customization_points` | `int` | NOT NULL, default `20` | Remaining customization points to spend |
+| `talents` | `jsonb` | NOT NULL, default `[]` | Array of unlocked talent IDs |
+| `inventory` | `jsonb` | NOT NULL, default `[]` | Array of owned item IDs |
+| `spells` | `jsonb` | NOT NULL, default `[]` | Array of known spell IDs |
+| `equipped_talents` | `jsonb` | NOT NULL, default `[]` | Active equipped talent IDs |
+| `equipped_spells` | `jsonb` | NOT NULL, default `[]` | Active equipped spell IDs |
+| `equipped_weapons` | `jsonb` | NOT NULL, default `[]` | Active equipped weapon IDs |
+| `equipped_items` | `jsonb` | NOT NULL, default `[]` | Active equipped item IDs |
+| `equipped_potion` | `varchar` | NULLABLE | Equipped potion ID |
 | `created_at` | `timestamptz` | NOT NULL | Auto-generated |
 | `updated_at` | `timestamptz` | NOT NULL | Auto-updated |
 
-> **Note:** The relationship between `user_accounts` and `characters` is **logical, not a foreign key** — the two tables live in separate databases. Referential integrity is enforced at the application layer (Auth Service as orchestrator). A user may have multiple characters of any class.
+> **Note:** The relationship between `user_accounts` and `characters` is **logical, not a foreign key** — the two tables live in separate databases. Referential integrity is enforced at the application layer. A user may have multiple characters of any class.
 
-### `friends_db` — \<schema\>
+### `friends_db` — `friendships` table
 
-> *Fill in once the Friends Service schema is finalised (friendship request state machine, block list, etc.).*
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| `id` | `uuid` | PK | Friendship record UUID |
+| `requester_id` | `uuid` | NOT NULL, INDEX | User who sent the friend request |
+| `addressee_id` | `uuid` | NOT NULL, INDEX | User who received the request |
+| `status` | `enum` | NOT NULL, default `pending` | `pending \| accepted \| rejected \| blocked` |
+| `created_at` | `timestamptz` | NOT NULL | Auto-generated |
+| `updated_at` | `timestamptz` | NOT NULL | Auto-updated |
 
-### `chat_db` — \<schema\>
+> **Constraint:** `UQ_friendship_pair` — unique on `(requester_id, addressee_id)` prevents duplicate rows. Composite index on `(addressee_id, status)` for efficient inbox queries.
 
-> *Fill in once the Chat Service schema is finalised (channels, messages, participants, etc.).*
+### `chat_db` — `conversations` + `messages` tables
+
+#### `conversations`
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| `id` | `uuid` | PK | Conversation UUID |
+| `user1_id` | `uuid` | NOT NULL, INDEX | Participant with lower UUID (enforced for uniqueness) |
+| `user2_id` | `uuid` | NOT NULL, INDEX | Participant with higher UUID |
+| `created_at` | `timestamptz` | NOT NULL | Auto-generated |
+| `updated_at` | `timestamptz` | NOT NULL | Auto-updated |
+
+> **Constraint:** `UQ_conversation_pair` — unique on `(user1_id, user2_id)`. The pair is always stored with `user1_id < user2_id` to guarantee a single row per pair regardless of who initiates.
+
+#### `messages`
+
+| Column | Type | Constraints | Description |
+|--------|------|-------------|-------------|
+| `id` | `uuid` | PK | Message UUID |
+| `conversation_id` | `uuid` | NOT NULL, INDEX, FK → `conversations.id` CASCADE | Parent conversation |
+| `sender_id` | `uuid` | NOT NULL | Sending user's ID |
+| `content` | `text` | NOT NULL | Message body |
+| `is_read` | `boolean` | NOT NULL, default `false` | Read receipt flag |
+| `created_at` | `timestamptz` | NOT NULL | Auto-generated (send timestamp) |
 
 ---
 
@@ -204,17 +250,15 @@
 | 7 | **AI Opponent for games** | Major | 2 | chanin | Users can play local games against an AI |
 | 8 | **Implement a complete web-based game where users can play against each other** | Major | 2 | whole team | The core of the project. Turn based rpg with focus on team estrategy |
 | 9 | **Remote players — Enable two players on separate computers to play the same game in real-time** | Major | 2 | whole team | Disconnection/Reconnection handlers, smooth user experience from different computers |
-| 10 | **Multiplayer game (more than two players)** | Major | 2 | whole team | Per-design, can host different games with any number of players, although now limited to 45. Can be scaled to handle more. |
+| 10 | **Multiplayer game (more than two players)** | Major | 2 | whole team | Multiple concurrent independent game rooms, each supporting up to 6 players. Finished rooms are cleaned up automatically after 30 s. |
 | 11 | **Implement advanced 3D graphics** (Three.js) | Major | 2 | chanin | 3D environment, characters and animations. Camera movement system. |
 | 12 | **Game customization options** | Minor | 1 | hgamiz-g / mjeannin | Character customization based on 42 progress, character customization shop and in-game special abilities |
 | 13 | **Spectator mode** | Minor | 1 | chanin | Users can join any game as spectators and watch it in real-time |
 | 14 | **Backend as microservices** | Major | 2 | team | Separated responsabilities among differente services, each can run on its own. REST APIs for communication. |
 | 15 | **Music and sound effects** | Major | 2 | chanin | Music and sound effects during game, volume controls on the interface |
-
-**TO BE CHECKED**
 | 16 | **Custom-made design system** | Minor | 1 | mjeannin | Reusable components, including a proper color palette, typography, and icons |
 
-**Total: 26 pts**
+**Total: 27 pts**
 
 
 ---
@@ -222,15 +266,14 @@
 ## Individual Contributions
 
 
-### mjeannin — Tech Lead
+### hgamiz-g — Product Owner
 
-- Designed the overall microservices architecture and Docker Compose network topology
-- Implemented the API Gateway (HTTP + WebSocket proxy, service registry)
-- Built the Auth Service: 42 OAuth2 flow, JWT issuance, cookie management, CSRF
-- Designed the `user_accounts` schema and `characters` schema; established Database-per-Service pattern
-- Set up Nginx reverse proxy with SSL/TLS
-- Wrote internal service-to-service authentication (`x-service-secret`)
-- **Challenges:** \<e.g., coordinating async OAuth2 callback with character auto-creation in a separate DB\>
+- Designed and implemented the full game mechanics layer in JavaScript/TypeScript: character classes, TurnManager, d20 combat system, spell casting with cooldowns and area effects, buff/debuff system, and talent tree
+- Built and maintained five backend microservices (lobby, game, character, coalition, customization) with their full REST API surface
+- Integrated backend services with PostgreSQL (via TypeORM) and with the frontend (game state polling, action dispatch, combat log)
+- Designed the multi-game, multi-player infrastructure to support concurrent game rooms with independent state
+- Defined the 42-progress → customization-points conversion system, linking academic scores to in-game character growth
+- **Challenges:** The game logic went through several major refactoring cycles as new features (team modes, spectators, spell system, talent tree) were added mid-development. The main difficulty was keeping the combat engine consistent and reliable while being consumed simultaneously by the game frontend, the lobby service, the character service, and the database layer — each with different data contracts and timing requirements.
 
 ### \<login2\> — \<Role\>
 
@@ -257,6 +300,12 @@
 - **Challenges:** \<description\>
 
 ---
+
+## Project in GitHub for commit history
+
+[Repository](https://github.com/Maj-e/ft_transcendence)
+
+[Insights](https://github.com/Maj-e/ft_transcendence/graphs/commit-activity)
 
 ## Instructions
 
@@ -362,10 +411,8 @@ Open **https://localhost:8443** in your browser.
 
 ### Known Limitations
 
-LIMITACIONES INCORRECTAS, LAS DEJO COMO EJEMPLO, PERO LAS DEBE ESTAR SACANDO DE UN DOCUMENTO ANTIGUO
-- **Multiplayer rooms** — The game service currently uses a single shared `TurnManager` instance. Concurrent separate game rooms are not yet supported.
-- **WebSocket game events** — The game service is REST-only; the frontend polls every 1.5 s as a workaround until a WebSocket gateway is added to `game-service`.
-- **Spell cooldown ticks** — `cooldownTick.js` and `buffTick.js` exist in `game-logic` but must be wired into `TurnManager.nextTurn()`.
+- **Game state via REST polling** — The game service is REST-only for game state; the frontend polls every 500 ms. Real-time chat, however, is fully WebSocket-based (Socket.io) across the whole platform.
+- **Game room player cap** — Each game room supports up to 6 players (`MAX_PLAYERS = 6` in `game.instance.ts`), but can be modified.
 - **Self-signed TLS** — Browser trust warning on first visit; acceptable for local dev/evaluation.
 
 ---
