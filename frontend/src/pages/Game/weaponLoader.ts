@@ -39,39 +39,75 @@ export interface WeaponDef {
 export const WEAPON_DEFS: Record<string, WeaponDef> = {
   we01: { /* 1-hand sword */
     url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_1handed.gltf', import.meta.url).href,
-    scale: 0.45, position: [0, 0.05, 0], rotation: [0, 0, 0],
+    scale: 1, position: [0, 0.2, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
   },
   we02: { /* 2-hand sword */
     url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/sword_2handed.gltf', import.meta.url).href,
-    scale: 0.45, position: [0, 0.05, 0], rotation: [0, 0, 0],
+    scale: 1, position: [0, 0.2, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
   },
   we03: { /* bow */
     url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/bow_withString.gltf', import.meta.url).href,
-    scale: 0.45, position: [0, 0.1, 0.05], rotation: [0, Math.PI / 2, 0],
+    scale: 1, position: [0, 0.2, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
   },
   we04: { /* dagger */
     url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf', import.meta.url).href,
-    scale: 0.45, position: [0, 0.05, 0], rotation: [0, 0, 0],
+    scale: 1, position: [0, 0.2, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
   },
   we05: { /* staff */
     url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/staff.gltf', import.meta.url).href,
-    scale: 0.45, position: [0, 0.0, 0], rotation: [0, 0, 0],
+    scale: 1, position: [0, 0.2, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
   },
   we06: { /* 2-hand axe */
     url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/axe_2handed.gltf', import.meta.url).href,
-    scale: 0.45, position: [0, 0.05, 0], rotation: [0, 0, 0],
+    scale: 1, position: [0, 0.05, 0], rotation: [Math.PI / 2, 0, 0],
   },
   we07: { /* long bow */
     url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/bow_withString.gltf', import.meta.url).href,
-    scale: 0.55, position: [0, 0.12, 0.05], rotation: [0, Math.PI / 2, 0],
+    scale: 1, position: [0, 0.2, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
   },
   we08: { /* precision bow → crossbow */
     url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/crossbow_1handed.gltf', import.meta.url).href,
-    scale: 0.45, position: [0, 0.08, 0], rotation: [0, 0, 0],
+    scale: 1, position: [0, 0.2, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
   },
   we06_large: { /* 2-hand axe — Large rig variant (EXTRA pack, for Barbarian_Large) */
     url: new URL('./KayKit_Adventurers_2.0_EXTRA/Assets/gltf/axe_2handed_Large.gltf', import.meta.url).href,
-    scale: 0.45, position: [0, 0.05, 0], rotation: [0, 0, 0],
+    scale: 1, position: [0, 0.5, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
+  },
+  we09: { /* war hammer — barbarian, reuses Large axe (no hammer model in KayKit) */
+    url: new URL('./KayKit_Adventurers_2.0_EXTRA/Assets/gltf/axe_2handed_Large.gltf', import.meta.url).href,
+    scale: 1, position: [0, 0.5, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
+  },
+  we10: { /* steel longsword — fighter 1-hand */
+    url: new URL('./KayKit_Adventurers_2.0_EXTRA/Assets/gltf/sword_1handed.gltf', import.meta.url).href,
+    scale: 1, position: [0, 0.2, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
+  },
+  we11: { /* shadow blade — rogue thrown dagger */
+    url: new URL('./KayKit_Adventurers_2.0_EXTRA/Assets/gltf/dagger.gltf', import.meta.url).href,
+    scale: 1, position: [0, 0.2, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
+  },
+  we12: { /* battle axe — barbarian Large 2-hand */
+    url: new URL('./KayKit_Adventurers_2.0_EXTRA/Assets/gltf/axe_2handed_Large.gltf', import.meta.url).href,
+    scale: 1, position: [0, 0.5, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
+  },
+  we13: { /* arcane staff — mage (druid staff for visual variety) */
+    url: new URL('./KayKit_Adventurers_2.0_EXTRA/Assets/gltf/druid_staff.gltf', import.meta.url).href,
+    scale: 1, position: [0, 0.2, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
+  },
+  we14: { /* runic sword — fighter 1-hand (color variant) */
+    url: new URL('./KayKit_Adventurers_2.0_EXTRA/Assets/gltf/sword_2handed_color.gltf', import.meta.url).href,
+    scale: 1, position: [0, 0.2, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
+  },
+  we15: { /* hunter's bow — ranger long bow */
+    url: new URL('./KayKit_Adventurers_2.0_EXTRA/Assets/gltf/bow_withString.gltf', import.meta.url).href,
+    scale: 1, position: [0, 0.2, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
+  },
+  we16: { /* warlord greataxe — barbarian Large 2-hand axe */
+    url: new URL('./KayKit_Adventurers_2.0_EXTRA/Assets/gltf/axe_2handed_Large.gltf', import.meta.url).href,
+    scale: 1, position: [0, 0.5, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
+  },
+  we17: { /* grand arcane staff — mage (EXTRA staff) */
+    url: new URL('./KayKit_Adventurers_2.0_EXTRA/Assets/gltf/staff.gltf', import.meta.url).href,
+    scale: 1, position: [0, 0.2, 0], rotation: [Math.PI / 2, Math.PI / 2, 0],
   },
 };
 
@@ -80,15 +116,25 @@ export const WEAPON_DEFS: Record<string, WeaponDef> = {
  * ────────────────────────────────────────────── */
 
 const WEAPON_NAME_TO_ID: Record<string, string> = {
-  one_handed_sword: 'we01',
-  two_handed_sword: 'we02',
-  bow:              'we03',
-  dagger:           'we04',
-  staff:            'we05',
-  two_handed_axe:   'we06',
+  one_handed_sword:     'we01',
+  two_handed_sword:     'we02',
+  bow:                  'we03',
+  dagger:               'we04',
+  staff:                'we05',
+  two_handed_axe:       'we06',
   two_handed_axe_large: 'we06_large',
-  long_bow:         'we07',
-  precision_bow:    'we08',
+  long_bow:             'we07',
+  precision_bow:        'we08',
+  precission_bow:       'we08', // typo variant from weapons.json
+  war_hammer:           'we09',
+  steel_longsword:      'we10',
+  shadow_blade:         'we11',
+  battle_axe:           'we12',
+  arcane_staff:         'we13',
+  runic_sword:          'we14',
+  hunters_bow:          'we15',
+  warlord_greataxe:     'we16',
+  grand_arcane_staff:   'we17',
 };
 
 /** Resolve any weapon identifier (we0X or text name) to a valid WEAPON_DEFS key. */
