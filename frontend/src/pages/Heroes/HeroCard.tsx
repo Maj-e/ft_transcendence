@@ -10,9 +10,13 @@ type Hero = {
   stats: Record<string, number>;
 };
 
-export default function HeroCard({ hero }: { hero: Hero }) {
+ export default function HeroCard({ hero, onSelect }: { hero: Hero; onSelect?: (id: string) => void }) {
   const navigate = useNavigate();
   if (!hero) return null;
+  const handleClick = () => {
+    if (onSelect) onSelect(hero.id);
+    else navigate(`/heroes/${hero.id}`);
+  };
   return (
     <div
       className="cursor-pointer w-96 bg-transparent rounded-xl p-6 flex flex-col items-center transition hover:scale-105"
@@ -21,7 +25,7 @@ export default function HeroCard({ hero }: { hero: Hero }) {
         <HeroModelViewer classType={hero.class} />
       </div>
       <div className="w-full flex flex-col items-center bg-gray-800 rounded-xl p-4 mt-2"
-      onClick={() => navigate(`/heroes/${hero.id}`)}
+      onClick={handleClick}
       >
         <div className="flex items-center gap-4 mb-4">
           <div className="text-2xl font-bold text-white">{hero.name}</div>
