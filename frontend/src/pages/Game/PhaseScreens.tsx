@@ -84,45 +84,22 @@ interface ModeSelectProps {
 /** Choose between "Play Local" (vs AI) and "Play Online" (multiplayer). */
 export function ModeSelectScreen({ playerName, onSelectMode, onBack }: ModeSelectProps) {
   return (
-    <div
-      style={{
-        display: 'flex', flexDirection: 'column', alignItems: 'center',
-        justifyContent: 'center', minHeight: '100vh', background: THEME.bgGradient,
-        fontFamily: "'Segoe UI', sans-serif", gap: 24, position: 'relative',
-      }}
-    >
+    <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-[#1a1a2e] via-[#0f0f1a] to-[#050510] font-sans gap-6 relative">
       {/* Back button */}
       <button
         onClick={onBack}
-        style={{
-          position: 'absolute', top: 24, left: 24,
-          background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(196,163,90,0.3)',
-          borderRadius: 8, color: '#d4c5a0', fontSize: 14, fontWeight: 600,
-          cursor: 'pointer', padding: '8px 16px',
-          display: 'flex', alignItems: 'center', gap: 6,
-          transition: 'background 0.15s', zIndex: 10,
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(196,163,90,0.25)')}
-        onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(0,0,0,0.4)')}
+        className="absolute top-6 left-6 bg-black/40 border border-yellow-200/30 rounded-lg text-yellow-100 text-sm font-semibold px-4 py-2 flex items-center gap-2 transition hover:bg-yellow-200/25 z-10"
       >
         ← Back
       </button>
 
-      <div
-        style={{
-          background: THEME.panelBg, border: `1px solid ${THEME.panelBorder}`,
-          borderRadius: 14, padding: '40px 48px', boxShadow: THEME.panelShadow,
-          display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20,
-        }}
-      >
-        <h1 style={{ color: THEME.gold, fontSize: 26, fontWeight: 700, margin: 0, letterSpacing: 2 }}>
-          ⚔ Choose Mode
-        </h1>
-        <p style={{ color: THEME.textSecondary, fontSize: 13, margin: 0 }}>
-          Welcome, <span style={{ color: THEME.parchment }}>{playerName}</span>
+      <div className="bg-black/80 border border-yellow-900 rounded-2xl shadow-xl flex flex-col items-center gap-5 px-12 py-10">
+        <h1 className="text-yellow-400 text-2xl font-bold tracking-wide m-0">⚔ Choose Mode</h1>
+        <p className="text-yellow-200 text-sm m-0">
+          Welcome, <span className="text-yellow-300 font-semibold">{playerName}</span>
         </p>
 
-        <div style={{ display: 'flex', gap: 16, marginTop: 8 }}>
+        <div className="flex gap-6 mt-2">
           <ModeButton
             emoji="🏰" label="Play Local" sub="vs AI opponents"
             colors={{ bg: '#4a7c59', bgEnd: '#2d5a3f', border: '#5a9a6a', text: '#e8f5e9' }}
