@@ -1,14 +1,17 @@
 /**
- * ClassSelect.tsx — Character class selection screen.
+ * ClassSelect.tsx — Character selection screen.
  *
- * Displays the five character classes as cards with stats preview.
- * The player picks a class and starts the game.
+ * Fetches the player's characters from the database and displays them
+ * as cards. The player picks one of their profile characters (used as
+ * an instance copy for the game session, not the original).
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { CharacterClass } from './types';
-import { THEME, getArmorClass, getMovement, getMeleeAttack, getRangedAttack, getMagicAttack } from './types';
-import { CLASS_DEFS, WEAPONS } from './gameData';
+import { THEME } from './types';
+import { apiFetch } from '../../lib/api';
+import { getCurrentUser } from '../../lib/auth';
+import HeroCard from '../Heroes/HeroCard';
 
 /* ──────────────────────────────────────────────
  * Types
@@ -18,6 +21,21 @@ interface ClassSelectProps {
   playerName: string;
   onSelect: (classType: CharacterClass) => void | Promise<void>;
   onBack?: () => void;
+}
+
+interface DBCharacter {
+  id: string;
+  name: string;
+  className: string;
+  class: string;
+  str: number;
+  dex: number;
+  con: number;
+  int: number;
+  melee: number;
+  ranged: number;
+  magic: number;
+  stats: Record<string, number>;
 }
 
 /* ──────────────────────────────────────────────
@@ -50,180 +68,46 @@ const subtitleStyle: React.CSSProperties = {
   marginBottom: 28,
 };
 
-const gridStyle: React.CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 16,
-  justifyContent: 'center',
-  maxWidth: 900,
-};
-
-/* ──────────────────────────────────────────────
- * Stat bar helper
- * ────────────────────────────────────────────── */
-
-function StatBar({ label, value, max = 12, color }: { label: string; value: number; max?: number; color: string }) {
-  const pct = Math.min(1, value / max) * 100;
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
-      <span style={{ width: 36, fontSize: 10, color: THEME.textSecondary, textAlign: 'right' }}>{label}</span>
-      <div style={{
-        flex: 1,
-        height: 8,
-        background: 'rgba(255,255,255,0.08)',
-        borderRadius: 4,
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          width: `${pct}%`,
-          height: '100%',
-          background: color,
-          borderRadius: 4,
-          transition: 'width 0.3s ease',
-        }} />
-      </div>
-      <span style={{ width: 18, fontSize: 10, color: THEME.textPrimary, textAlign: 'right', fontFamily: 'monospace' }}>{value}</span>
-    </div>
-  );
-}
-
-/* ──────────────────────────────────────────────
- * Class card
- * ────────────────────────────────────────────── */
-
-function ClassCard({
-  classType,
-  isSelected,
-  onSelect,
-}: {
-  classType: CharacterClass;
-  isSelected: boolean;
-  onSelect: () => void;
-}) {
-  const def = CLASS_DEFS[classType];
-  const weapon = WEAPONS[def.defaultWeapons[0]];
-  const secondaryWeapon = def.defaultWeapons.length > 1 ? WEAPONS[def.defaultWeapons[1]] : null;
-
-  /* Fake a player object to compute derived stats. */
-  const fakePlayer = {
-    str: def.str, dex: def.dex, con: def.con, int: def.int,
-    melee: def.melee, ranged: def.ranged, magic: def.magic,
-  } as Parameters<typeof getArmorClass>[0];
-
-  const ac = getArmorClass(fakePlayer);
-  const mov = getMovement(fakePlayer);
-  const hp = 15 + def.con * 2;
-  const meleeAtk = getMeleeAttack(fakePlayer);
-  const rangedAtk = getRangedAttack(fakePlayer);
-  const magicAtk = getMagicAttack(fakePlayer);
-
-  /* Pick the most relevant attack stat for display. */
-  const mainAtk = weapon?.attack_skill === 'ranged' ? rangedAtk
-    : weapon?.attack_skill === 'magic' ? magicAtk
-    : meleeAtk;
-
-  return (
-    <div
-      onClick={onSelect}
-      style={{
-        width: 155,
-        background: isSelected ? 'rgba(196,163,90,0.15)' : THEME.panelBg,
-        border: `2px solid ${isSelected ? THEME.gold : THEME.panelBorder}`,
-        borderRadius: 10,
-        padding: 14,
-        cursor: 'pointer',
-        transition: 'all 0.2s ease',
-        boxShadow: isSelected ? `0 0 20px rgba(196,163,90,0.3)` : THEME.panelShadow,
-        transform: isSelected ? 'translateY(-4px)' : 'none',
-      }}
-    >
-      {/* Class icon (colored circle placeholder) */}
-      <div style={{
-        width: 44,
-        height: 44,
-        borderRadius: '50%',
-        background: def.color,
-        margin: '0 auto 10px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: 20,
-        boxShadow: `0 0 10px ${def.color}44`,
-      }}>
-        {classType === 'fighter' ? '⚔️' :
-         classType === 'ranger' ? '🏹' :
-         classType === 'mage' ? '🔮' :
-         classType === 'rogue' ? '🗡️' : '🪓'}
-      </div>
-
-      <h3 style={{
-        color: def.color,
-        fontSize: 16,
-        fontWeight: 700,
-        textAlign: 'center',
-        margin: '0 0 6px',
-      }}>
-        {def.name}
-      </h3>
-
-      <p style={{
-        color: THEME.textSecondary,
-        fontSize: 9,
-        lineHeight: 1.4,
-        textAlign: 'center',
-        marginBottom: 10,
-        minHeight: 44,
-      }}>
-        {def.description}
-      </p>
-
-      {/* Stats */}
-      <StatBar label="STR" value={def.str} color="#cc6633" />
-      <StatBar label="DEX" value={def.dex} color="#33aa66" />
-      <StatBar label="CON" value={def.con} color="#aa6633" />
-      <StatBar label="INT" value={def.int} color="#6666cc" />
-
-      <div style={{ borderTop: `1px solid ${THEME.panelBorder}`, marginTop: 8, paddingTop: 8, fontSize: 10 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', color: THEME.textPrimary }}>
-          <span>HP</span><span style={{ fontFamily: 'monospace' }}>{hp}</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', color: THEME.textPrimary }}>
-          <span>AC</span><span style={{ fontFamily: 'monospace' }}>{ac}</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', color: THEME.textPrimary }}>
-          <span>Move</span><span style={{ fontFamily: 'monospace' }}>{mov}</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', color: THEME.textPrimary }}>
-          <span>ATK</span><span style={{ fontFamily: 'monospace' }}>+{mainAtk}</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', color: THEME.textSecondary }}>
-          <span>Weapons</span>
-          <span style={{ textAlign: 'right', fontSize: 9 }}>
-            {weapon?.name ?? '—'}
-            {secondaryWeapon ? ` / ${secondaryWeapon.name}` : ''}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /* ──────────────────────────────────────────────
  * MAIN EXPORT
  * ────────────────────────────────────────────── */
 
-const ALL_CLASSES: CharacterClass[] = ['fighter', 'ranger', 'mage', 'rogue', 'barbarian'];
-
 export default function ClassSelect({ playerName, onSelect, onBack }: ClassSelectProps) {
-  const [selected, setSelected] = useState<CharacterClass>('fighter');
-  const [loading, setLoading] = useState(false);
+  const [characters, setCharacters] = useState<DBCharacter[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [joining, setJoining] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(6);
 
-  const handleSelect = async () => {
-    setLoading(true);
+  /* Fetch player's characters from the database */
+  useEffect(() => {
+    getCurrentUser().then(u => {
+      const headers: Record<string, string> = {};
+      if (u?.id) headers['x-user-id'] = u.id;
+      apiFetch('/api/player/me/characters', { headers })
+        .then(res => res.ok ? res.json() : [])
+        .then((data: any[]) => {
+          setCharacters(data.map(h => ({
+            ...h,
+            class: h.className,
+            stats: {
+              STR: h.str, DEX: h.dex, CON: h.con, INT: h.int,
+              Melee: h.melee, Ranged: h.ranged, Magic: h.magic,
+            },
+          })));
+          setLoading(false);
+        })
+        .catch(() => { setCharacters([]); setLoading(false); });
+    });
+  }, []);
+
+  const handleSelectHero = async (characterId: string) => {
+    const hero = characters.find(c => c.id === characterId);
+    if (!hero) return;
+    setJoining(true);
     try {
-      await onSelect(selected);
+      await onSelect(hero.className as CharacterClass);
     } finally {
-      setLoading(false);
+      setJoining(false);
     }
   };
 
@@ -257,43 +141,45 @@ export default function ClassSelect({ playerName, onSelect, onBack }: ClassSelec
           ← Back
         </button>
       )}
-      <h1 style={titleStyle}>Choose Your Class</h1>
-      <p style={subtitleStyle}>Welcome, <span style={{ color: THEME.gold }}>{playerName}</span>. Select a class to begin.</p>
+      <h1 style={titleStyle}>Choose Your Hero</h1>
+      <p style={subtitleStyle}>Welcome, <span style={{ color: THEME.gold }}>{playerName}</span>. Select a character to begin.</p>
 
-      <div style={gridStyle}>
-        {ALL_CLASSES.map((ct) => (
-          <ClassCard
-            key={ct}
-            classType={ct}
-            isSelected={selected === ct}
-            onSelect={() => setSelected(ct)}
-          />
+      {loading && (
+        <p style={{ color: THEME.textSecondary, fontSize: 16 }}>Loading your characters...</p>
+      )}
+
+      {!loading && characters.length === 0 && (
+        <p style={{ color: '#f59e0b', fontSize: 16 }}>No characters found. Create one in your profile first!</p>
+      )}
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, justifyContent: 'center', maxWidth: 1200 }}>
+        {characters.slice(0, visibleCount).map((hero) => (
+          <div key={hero.id} className={joining ? 'opacity-50 pointer-events-none' : ''}>
+            <HeroCard hero={hero} onSelect={handleSelectHero} />
+          </div>
         ))}
       </div>
 
-      <button
-        onClick={handleSelect}
-        disabled={loading}
-        style={{
-          marginTop: 28,
-          padding: '12px 48px',
-          background: loading ? '#666' : `linear-gradient(135deg, ${THEME.gold}, ${THEME.goldLight})`,
-          border: 'none',
-          borderRadius: 8,
-          color: THEME.bg,
-          fontSize: 16,
-          fontWeight: 700,
-          cursor: loading ? 'wait' : 'pointer',
-          letterSpacing: 1,
-          boxShadow: loading ? 'none' : `0 4px 16px rgba(196,163,90,0.4)`,
-          transition: 'transform 0.15s ease',
-          opacity: loading ? 0.7 : 1,
-        }}
-        onMouseEnter={(e) => { if (!loading) e.currentTarget.style.transform = 'scale(1.04)'; }}
-        onMouseLeave={(e) => (e.currentTarget.style.transform = 'scale(1)')}
-      >
-        {loading ? 'Joining...' : 'Enter Battle'}
-      </button>
+      {visibleCount < characters.length && (
+        <button
+          onClick={() => setVisibleCount(v => v + 6)}
+          style={{
+            marginTop: 28,
+            padding: '12px 48px',
+            background: `linear-gradient(135deg, ${THEME.gold}, ${THEME.goldLight})`,
+            border: 'none',
+            borderRadius: 8,
+            color: THEME.bg,
+            fontSize: 16,
+            fontWeight: 700,
+            cursor: 'pointer',
+            letterSpacing: 1,
+            boxShadow: `0 4px 16px rgba(196,163,90,0.4)`,
+          }}
+        >
+          Show More
+        </button>
+      )}
     </div>
   );
 }

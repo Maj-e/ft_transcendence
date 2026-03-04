@@ -1,7 +1,7 @@
 /**
  * Game.tsx — Main game orchestrator.
  *
- * Phase flow:  nameEntry → modeSelect → [online: joinType →] classSelect → lobby → initiative → playing → gameOver
+ * Phase flow:  modeSelect → [online: joinType →] classSelect → lobby → initiative → playing → gameOver
  *
  * This file wires together all sub-modules:
  *   • gameHelpers      – constants, grid↔world, camera math
@@ -21,6 +21,7 @@
  */
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 /* ── Type imports ── */
 import type {
@@ -55,7 +56,8 @@ import {
 import { useAnimations, type PlayerAnim } from './useAnimations';
 import { useGameActions } from './useGameActions';
 import { useAI } from './useAI';
-import { PlayerNameForm, ModeSelectScreen, JoinTypeScreen } from './PhaseScreens';
+import { ModeSelectScreen, JoinTypeScreen } from './PhaseScreens';
+import { getCurrentUser } from '../../lib/auth';
 import type { OnlineJoinType } from './PhaseScreens';
 import { buildUrl } from '../../lib/api';
 
@@ -121,8 +123,20 @@ function normalizeServerCatalog(raw: Record<string, any>): Record<string, any> {
 
 export default function Game() {
   /* ── Core phase state ── */
-  const [phase, setPhase]               = useState<GamePhase>('nameEntry');
+  const [phase, setPhase]               = useState<GamePhase>('modeSelect');
   const [playerName, setPlayerName]     = useState('');
+  const navigate = useNavigate();
+
+  /* ── Auto-fetch player name from authenticated user on mount ── */
+  useEffect(() => {
+    getCurrentUser().then((u) => {
+      if (u?.login) setPlayerName(u.login);
+      else if (u?.username) setPlayerName(u.username);
+      else if (u?.displayName) setPlayerName(u.displayName);
+      else if (u?.name) setPlayerName(u.name);
+      else navigate('/home');
+    }).catch(() => navigate('/home'));
+  }, [navigate]);
   const [gameMode, setGameMode]         = useState<GameMode>('local');
   const [selectedClass, setSelectedClass] = useState<CharacterClass>('fighter');
   const [onlineJoinType, setOnlineJoinType] = useState<OnlineJoinType | null>(null);
@@ -1617,7 +1631,7 @@ export default function Game() {
   /* ── Merged panel memos for LeftSidebar ── */
   const allSpells = useMemo(() => [...selfSpells, ...areaSpells], [selfSpells, areaSpells]);
 
-  const allHabilities = useMemo(() => [...selfTalents, ...areaTalents], [selfTalents, areaTalents]);
+  const allAbilities = useMemo(() => [...selfTalents, ...areaTalents], [selfTalents, areaTalents]);
 
   /** Unified spell click: dispatches to self-cast or area-targeting */
   const handleSpellClick = useCallback((spellId: string) => {
@@ -1632,12 +1646,12 @@ export default function Game() {
     }
   }, [spellCatalog, handleAreaSpellSelect, handleSelfSpell]);
 
-  /** Unified hability click: dispatches to self-cast or area/enemy-targeting */
-  const handleHabilityClick = useCallback((talentId: string) => {
-    console.log('[HABILITY] handleHabilityClick called:', talentId);
+  /** Unified ability click: dispatches to self-cast or area/enemy-targeting */
+  const handleAbilityClick = useCallback((talentId: string) => {
+    console.log('[ABILITY] handleAbilityClick called:', talentId);
     const talent = TALENTS[talentId];
-    if (!talent) { console.log('[HABILITY] talent not found:', talentId); return; }
-    console.log('[HABILITY] talent.target:', talent.target);
+    if (!talent) { console.log('[ABILITY] talent not found:', talentId); return; }
+    console.log('[ABILITY] talent.target:', talent.target);
     if (talent.target === 'area' || talent.target === 'enemy') {
       handleAreaTalentSelect(talentId);
       showAbilityToast(`🎯 ${talent.name}: select target`);
@@ -1650,11 +1664,6 @@ export default function Game() {
    * RENDER
    * ══════════════════════════════════════════ */
 
-  /* ── Phase: Name entry ── */
-  if (phase === 'nameEntry') {
-    return <PlayerNameForm onSubmit={(name) => { setPlayerName(name); setPhase('modeSelect'); }} />;
-  }
-
   /* ── Phase: Mode select ── */
   if (phase === 'modeSelect') {
     return (
@@ -1665,7 +1674,7 @@ export default function Game() {
           /* Online → pick join type first; Local → go straight to class select */
           setPhase(mode === 'online' ? 'joinType' : 'classSelect');
         }}
-        onBack={() => setPhase('nameEntry')}
+        onBack={() => navigate('/home')}
       />
     );
   }
@@ -1849,8 +1858,8 @@ export default function Game() {
           allSpells={allSpells}
           onSpellClick={handleSpellClick}
           areaSpellPending={areaSpellPending}
-          allHabilities={allHabilities}
-          onHabilityClick={handleHabilityClick}
+          allAbilities={allAbilities}
+          onAbilityClick={handleAbilityClick}
           areaTalentPending={areaTalentPending}
         />
       )}
