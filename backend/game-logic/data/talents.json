@@ -505,32 +505,6 @@
       "description": "Fire a volley of arrows that hits all enemies in a small area, dealing +1 ranged damage to each."
     },
     {
-      "id": "ta26",
-      "talentId": "ranger_trap_master",
-      "class": "ranger",
-      "name": "Trap Master",
-      "type": "active",
-      "cooldown": 3,
-      "cost": 12,
-      "effects": {
-        "trap": 1
-      },
-      "description": "Set a trap in a target area that triggers when an enemy steps on it, dealing damage and applying a debuff."
-    },
-    {
-      "id": "ta27",
-      "talentId": "ranger_camouflage",
-      "class": "ranger",
-      "name": "Camouflage",
-      "type": "active",
-      "cooldown": 3,
-      "cost": 14,
-      "effects": {
-        "stealth": 1
-      },
-      "description": "Blend into your surroundings, gaining stealth for 2 turns or until you attack."
-    },
-    {
       "id": "ta48",
       "talentId": "ranger_ranger_training",
       "class": "ranger",
@@ -670,12 +644,12 @@
       "class": "barbarian",
       "name": "Frenzy",
       "type": "active",
-      "cooldown": 2,
+      "cooldown": 3,
       "cost": 8,
       "effects": {
         "melee": 2
       },
-      "description": "Go into a frenzy, gaining +2 melee attack modifier for your next attack. Usable once per battle."
+      "description": "Go into a frenzy, gaining +2 melee attack modifier for your next attack."
     },
     {
       "id": "ta31",
