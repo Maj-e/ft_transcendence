@@ -84,35 +84,38 @@ interface ModeSelectProps {
 /** Choose between "Play Local" (vs AI) and "Play Online" (multiplayer). */
 export function ModeSelectScreen({ playerName, onSelectMode, onBack }: ModeSelectProps) {
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-[#1a1a2e] via-[#0f0f1a] to-[#050510] font-sans gap-6 relative">
-      {/* Back button */}
-      <button
-        onClick={onBack}
-        className="absolute top-6 left-6 bg-black/40 border border-yellow-200/30 rounded-lg text-yellow-100 text-sm font-semibold px-4 py-2 flex items-center gap-2 transition hover:bg-yellow-200/25 z-10"
-      >
-        ← Back
-      </button>
-
-      <div className="bg-black/80 border border-yellow-900 rounded-2xl shadow-xl flex flex-col items-center gap-5 px-12 py-10">
-        <h1 className="text-yellow-400 text-2xl font-bold tracking-wide m-0">⚔ Choose Mode</h1>
-        <p className="text-yellow-200 text-sm m-0">
-          Welcome, <span className="text-yellow-300 font-semibold">{playerName}</span>
-        </p>
-
-        <div className="flex gap-6 mt-2">
-          <ModeButton
-            emoji="🏰" label="Play Local" sub="vs AI opponents"
-            colors={{ bg: '#4a7c59', bgEnd: '#2d5a3f', border: '#5a9a6a', text: '#e8f5e9' }}
-            onClick={() => onSelectMode('local')}
-          />
-          <ModeButton
-            emoji="⚔️" label="Play Online" sub="multiplayer battle"
-            colors={{ bg: '#5a4a7c', bgEnd: '#3f2d5a', border: '#7a5a9a', text: '#e8e0f5' }}
-            onClick={() => onSelectMode('online')}
-          />
+    <>
+      <div className="fixed inset-0 z-0 pointer-events-none">
+        <div className="w-full h-full opacity-0 bg-gradient-to-br from-[#1a1a2e] via-[#0f0f1a] to-[#050510]" />
+      </div>
+      <div className="flex flex-col items-center  justify-center min-h-screen font-sans gap-6 relative bg-transparent">
+        {/* Back button */}
+        <button
+          onClick={onBack}
+          className="absolute top-6 left-6 bg-black/40 border border-yellow-200/30 rounded-lg text-yellow-100 text-sm font-semibold px-4 py-2 flex items-center gap-2 transition hover:bg-yellow-200/25 z-10"
+        >
+          ← Back
+        </button>
+        <div className="bg-black/80 border border-yellow-900 rounded-2xl shadow-xl flex flex-col items-center gap-5 px-12 py-10">
+          <h1 className="text-yellow-400 text-2xl font-bold tracking-wide m-0">⚔ Choose Mode</h1>
+          <p className="text-yellow-200 text-sm m-0">
+            Welcome, <span className="text-yellow-300 font-semibold">{playerName}</span>
+          </p>
+          <div className="flex gap-6 mt-2">
+            <ModeButton
+              emoji="🏰" label="Play Local" sub="vs AI opponents"
+              colors={{ bg: '#4a7c59', bgEnd: '#2d5a3f', border: '#5a9a6a', text: '#e8f5e9' }}
+              onClick={() => onSelectMode('local')}
+            />
+            <ModeButton
+              emoji="⚔️" label="Play Online" sub="multiplayer battle"
+              colors={{ bg: '#5a4a7c', bgEnd: '#3f2d5a', border: '#7a5a9a', text: '#e8e0f5' }}
+              onClick={() => onSelectMode('online')}
+            />
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 
