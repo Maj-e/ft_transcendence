@@ -10,7 +10,7 @@ export default function HeroModelViewer({ classType }: { classType: string }) {
         <Canvas orthographic camera={{ zoom: 140, position: [0, 1.8, 2] }} style={{ width: '100%', height: '100%' }}>
           <ambientLight intensity={0.9} />
           <directionalLight intensity={0.8} position={[5, 10, 5]} />
-          <group position={[0, -0.55, 0]} rotation={[0, 0, 0]}>
+          <group position={[0, -0.55, 0]} rotation={[0, 0, 0]} scale={classType === 'barbarian' ? 0.6 : 1}>
             <CharacterModel classType={classType as any} isEnemy={false} animState={'idle'} />
           </group>
           <OrbitControls
