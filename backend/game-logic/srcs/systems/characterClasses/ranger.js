@@ -11,9 +11,9 @@ export	class Ranger extends BaseClass {
 		this.dex = 7;
 		this.con = 5;
 		this.int = 5;
-		this.talentPointsRecoveredPerTurn = 1;
-		this.maxTalentPoints = 5;
-		this.currentTalentPoints = this.maxTalentPoints;
+		this.talentPointsRecoveredPerTurn = 0;
+		this.maxTalentPoints = null;
+		this.currentTalentPoints = null;
 
 		// Ranger initial skills
 		this.melee = 0;

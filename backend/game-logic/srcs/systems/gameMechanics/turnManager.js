@@ -98,7 +98,7 @@ class   TurnManager {
             return { success: false, message: "Cell is occupied" };
         }
         
-        // Check movement range (Manhattan distance — orthogonal movement)
+        // Check movement range (Manhattan distance)
         const distance = getManhattanDistance(player.position, targetPosition);
         if (distance > player.movement) {
             return { 

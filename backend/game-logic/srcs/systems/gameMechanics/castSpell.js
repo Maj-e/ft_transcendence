@@ -1,6 +1,6 @@
 import { getSpell } from "./spellSystem.js";
 import { rolld20 } from "./mechanics.js";
-import { getDistance, getChebyshevDistance } from "./mechanics.js";
+import { getDistance, getManhattanDistance } from "./mechanics.js";
 
 /*
 **  Cast a spell from the caster to target(s)
@@ -227,6 +227,6 @@ function isTargetWithinSpellRange(caster, target, range) {
 }
 
 function isAreaCenterWithinRange(caster, center, range) {
-    const distance = getChebyshevDistance(caster.position, center);
+    const distance = getManhattanDistance(caster.position, center);
     return distance <= range;
 }

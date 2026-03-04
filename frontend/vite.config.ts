@@ -16,8 +16,16 @@ export default defineConfig(({ mode }) => {
 		server: {
 				host: true,
 				port: Number(process.env.FRONTEND_PORT) || 5173,
-				hmr: false,
 				allowedHosts: true,
+				watch: {
+					usePolling: true,
+					interval: 1000,
+				},
+				hmr: {
+					protocol: 'wss',
+					host: 'localhost',
+					clientPort: 8443,
+				},
 				proxy: apiTarget ? {
 					"/api": {
 						target: apiTarget,
