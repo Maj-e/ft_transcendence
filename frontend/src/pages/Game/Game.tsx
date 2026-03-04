@@ -1178,14 +1178,18 @@ export default function Game() {
     /* Weapon attacks — only against enemies */
     if (canHit && isEnemy) {
       if (weapon) {
+        const wb = (skill: string) => weapon.bonus?.[skill] ?? 0;
         if (weapon.attack_skill === 'melee') {
-          options.push({ label: `${weapon.name} Strike`, skill: 'melee', bonus: getMeleeAttack(humanPlayer), description: `Melee attack (d20+${getMeleeAttack(humanPlayer)} vs AC, d6+STR mod damage)` });
+          const mod = getMeleeAttack(humanPlayer) + wb('melee');
+          options.push({ label: `${weapon.name} Strike`, skill: 'melee', bonus: mod, description: `Melee attack (d20+${mod} vs AC, d6+STR mod damage)` });
         }
         if (weapon.attack_skill === 'ranged') {
-          options.push({ label: `${weapon.name} Shot`, skill: 'ranged', bonus: getRangedAttack(humanPlayer), description: `Ranged attack (d20+${getRangedAttack(humanPlayer)} vs AC, d6+DEX mod damage)` });
+          const mod = getRangedAttack(humanPlayer) + wb('ranged');
+          options.push({ label: `${weapon.name} Shot`, skill: 'ranged', bonus: mod, description: `Ranged attack (d20+${mod} vs AC, d6+DEX mod damage)` });
         }
         if (weapon.attack_skill === 'magic') {
-          options.push({ label: `${weapon.name} Blast`, skill: 'magic', bonus: getMagicAttack(humanPlayer), description: `Magic attack (d20+${getMagicAttack(humanPlayer)} vs AC, d6+INT mod damage)` });
+          const mod = getMagicAttack(humanPlayer) + wb('magic');
+          options.push({ label: `${weapon.name} Blast`, skill: 'magic', bonus: mod, description: `Magic attack (d20+${mod} vs AC, d6+INT mod damage)` });
         }
       }
     }
@@ -1285,8 +1289,7 @@ export default function Game() {
   }, [humanPlayer, gameState, gameMode, spellCatalog]);
 
   const handleSelfSpell = useCallback((spellId: string) => {
-    console.log('[SPELL] handleSelfSpell:', spellId);
-    if (!humanPlayer) { console.log('[SPELL] no humanPlayer'); return; }
+    if (!humanPlayer) return;
     /* Teleport needs a target cell — redirect to area targeting mode */
     if (spellId === 'teleport' || spellId === 'mage_teleport') {
       setAreaSpellPending((prev) => (prev === spellId ? null : spellId));
@@ -1301,9 +1304,8 @@ export default function Game() {
       mpActions.sendAction({ type: 'castSpell', spellId, targetId: humanPlayer.id });
       return;
     }
-    if (!engineRef.current) { console.log('[SPELL] no engine'); return; }
-    const result = engineRef.current.castSpell(humanPlayer.id, spellId);
-    console.log('[SPELL] castSpell result:', result);
+    if (!engineRef.current) return;
+    engineRef.current.castSpell(humanPlayer.id, spellId);
     setGameState(engineRef.current.getSnapshot());
   }, [humanPlayer, gameMode, mpActions, spellCatalog]);
 
@@ -1438,10 +1440,9 @@ export default function Game() {
 
   /** Handle self-targeted talent activation. */
   const handleSelfTalent = useCallback((talentId: string) => {
-    console.log('[TALENT] handleSelfTalent called:', talentId);
-    if (!humanPlayer) { console.log('[TALENT] no humanPlayer'); return; }
+    if (!humanPlayer) return;
     const talent = TALENTS[talentId];
-    if (!talent) { console.log('[TALENT] talent not found in TALENTS'); return; }
+    if (!talent) return;
 
     /* Teleport-like talents (shadow_step) need area targeting */
     if (typeof talent.effects.teleport === 'number') {
@@ -1458,10 +1459,9 @@ export default function Game() {
       showAbilityToast(`⚡ ${talent.name} sent!`);
       return;
     }
-    if (!engineRef.current) { console.log('[TALENT] no engine'); return; }
+    if (!engineRef.current) return;
     try {
       const result = engineRef.current.activateTalent(humanPlayer.id, talentId);
-      console.log('[TALENT] activateTalent result:', result, { playerId: humanPlayer.id, talentId });
       if (result) {
         showAbilityToast(`⚡ ${talent.name} activated!`);
       } else {
@@ -1586,7 +1586,6 @@ export default function Game() {
       }));
       try {
         const result = engineRef.current.activateTalent(humanPlayer.id, talentId, targetId, targetPos);
-        console.log('[TALENT] activateTalent result:', result, { talentId, targetId, targetPos });
         if (result) {
           showAbilityToast(`⚡ ${talent?.name ?? talentId} activated!`);
         } else {
@@ -1635,9 +1634,8 @@ export default function Game() {
 
   /** Unified spell click: dispatches to self-cast or area-targeting */
   const handleSpellClick = useCallback((spellId: string) => {
-    console.log('[SPELL] handleSpellClick:', spellId);
     const spell = spellCatalog[spellId];
-    if (!spell) { console.log('[SPELL] spell not in catalog:', spellId); return; }
+    if (!spell) return;
     const isArea = spell.target === 'enemy_area' || spell.target === 'area';
     if (isArea) {
       handleAreaSpellSelect(spellId);
@@ -1648,10 +1646,8 @@ export default function Game() {
 
   /** Unified ability click: dispatches to self-cast or area/enemy-targeting */
   const handleAbilityClick = useCallback((talentId: string) => {
-    console.log('[ABILITY] handleAbilityClick called:', talentId);
     const talent = TALENTS[talentId];
-    if (!talent) { console.log('[ABILITY] talent not found:', talentId); return; }
-    console.log('[ABILITY] talent.target:', talent.target);
+    if (!talent) return;
     if (talent.target === 'area' || talent.target === 'enemy') {
       handleAreaTalentSelect(talentId);
       showAbilityToast(`🎯 ${talent.name}: select target`);

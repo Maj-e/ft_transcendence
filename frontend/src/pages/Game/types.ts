@@ -32,6 +32,8 @@ export interface Weapon {
   range: number;
   attack_skill: 'melee' | 'ranged' | 'magic';
   animation_key: string;
+  /** Flat stat bonuses granted by equipping this weapon (e.g. { ranged: 3 }). */
+  bonus?: Record<string, number>;
 }
 
 /** Talent definition (mirrors data/talents.json). */

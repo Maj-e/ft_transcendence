@@ -7,8 +7,6 @@ type HelloWorldPayload = {
 };
 
 export default function Web() {
-	console.log("Rendering Web page");
-
 	const socketRef = useRef<Socket | null>(null);
 	const [status, setStatus] = useState("disconnected");
 	const [lastMessage, setLastMessage] = useState<string | null>(null);

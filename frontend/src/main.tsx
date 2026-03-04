@@ -6,16 +6,11 @@ import "./general.css";
 import "./tailwind.css";
 import "./global-overflow-fix.css";
 
-console.log("main.tsx loading...");
-
 // Find the element with id "root" in the HTML
 const container = document.getElementById("root");
 
-console.log("Root container:", container);
-
 if (container)
 {
-	console.log("Creating React root and rendering App");
 	// Create the React root and render the App component inside it
 	createRoot(container).render(
 		<StrictMode>

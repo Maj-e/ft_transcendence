@@ -173,13 +173,10 @@ export default function LeftSidebar({
               const blocked = cd > 0;
               const disabled = !canAct || blocked;
               const reason = !canAct ? 'not your turn' : cd > 0 ? `cooldown ${cd}` : '';
-              console.log(`[ABILITY-BTN] ${t.id}: disabled=${disabled}, canAct=${canAct}, blocked=${blocked}, cd=${cd}`);
               return (
                 <button
                   key={t.id}
                   onClick={() => {
-                    console.log('[ABILITY-BTN] CLICKED:', t.id, 'disabled:', disabled, 'canAct:', canAct, 'blocked:', blocked);
-                    if (disabled) { console.log('[ABILITY-BTN] BLOCKED — reason:', reason); return; }
                     onAbilityClick(t.id);
                   }}
                   title={`${t.description}${isArea ? ` (range ${t.range ?? 1})` : ''}${isEnemy ? ` (range ${t.range ?? 1}, target enemy)` : ''} — CD ${t.cooldown ?? 0}${reason ? ` — ${reason}` : ''}`}
