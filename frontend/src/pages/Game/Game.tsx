@@ -28,9 +28,9 @@ import type {
   CombatLogEntry,
 } from './types';
 import { THEME, getMeleeAttack, getRangedAttack, getMagicAttack } from './types';
-import { SPELLS } from './gameData';
+import { SPELLS, TALENTS } from './gameData';
 import type { AnimState } from './PlayerMesh';
-import { chebyshev, manhattan } from './Actions';
+import { manhattan } from './Actions';
 
 /* ── Sub-modules ── */
 import { GameEngine } from './GameEngine';
@@ -158,6 +158,16 @@ export default function Game() {
   /* ── Area spell targeting mode (spellId when active, null otherwise) ── */
   const [areaSpellPending, setAreaSpellPending] = useState<string | null>(null);
 
+  /* ── Area talent targeting mode (talentId when active, null otherwise) ── */
+  const [areaTalentPending, setAreaTalentPending] = useState<string | null>(null);
+
+  /* ── Ability activation feedback toast ── */
+  const [abilityToast, setAbilityToast] = useState<{ msg: string; key: number } | null>(null);
+  const abilityToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /* ── Hovered cell for AoE impact preview ── */
+  const [hoveredCell, setHoveredCell] = useState<Position | null>(null);
+
   /* ── Per-player animation map ── */
   const [playerAnims, setPlayerAnims] = useState<Record<string, PlayerAnim>>({});
 
@@ -174,6 +184,7 @@ export default function Game() {
   const prevPositionsRef     = useRef<Record<string, Position>>({});
   const prevTurnNumberRef    = useRef<number>(0);
   const areaSpellCastRef     = useRef<((pos: Position) => void) | null>(null);
+  const areaTalentCastRef    = useRef<((pos: Position) => void) | null>(null);
 
   /* ── Initiative overlay ── */
   const [initiativeRolls, setInitiativeRolls]     = useState<InitiativeRollData[]>([]);
@@ -193,6 +204,13 @@ export default function Game() {
     const h = () => setCameraPos(computeCameraPos());
     window.addEventListener('resize', h);
     return () => window.removeEventListener('resize', h);
+  }, []);
+
+  /** Show a brief floating toast when an ability activates. */
+  const showAbilityToast = useCallback((msg: string) => {
+    if (abilityToastTimer.current) clearTimeout(abilityToastTimer.current);
+    setAbilityToast({ msg, key: Date.now() });
+    abilityToastTimer.current = setTimeout(() => setAbilityToast(null), 2200);
   }, []);
 
   /* ──────────────────────────────────────────
@@ -768,16 +786,25 @@ export default function Game() {
    * Board / player-mesh click handlers
    * ────────────────────────────────────────── */
 
-  /** Click on a board cell — select character, move, cast area spell, or show enemy actions. */
+  /** Click on a board cell — select character, move, cast area spell/talent, or show enemy actions. */
   const handleCellClick = useCallback((cell: Position) => {
     if (!humanPlayer || !isPlayerTurn || aiTurnActive || animBusy) return;
 
     /* Area spell targeting mode — cast at clicked cell */
     if (areaSpellPending) {
       const spell = spellCatalog[areaSpellPending];
-      if (spell && chebyshev(humanPlayer.position, cell) <= (spell.range ?? 6)) {
+      if (spell && manhattan(humanPlayer.position, cell) <= (spell.range ?? 6)) {
         /* Delegate to handleAreaSpellCast (defined below) via ref-stable call */
         areaSpellCastRef.current?.(cell);
+      }
+      return;
+    }
+
+    /* Area talent targeting mode — activate at clicked cell */
+    if (areaTalentPending) {
+      const talent = TALENTS[areaTalentPending];
+      if (talent && manhattan(humanPlayer.position, cell) <= (talent.range ?? 1)) {
+        areaTalentCastRef.current?.(cell);
       }
       return;
     }
@@ -811,7 +838,7 @@ export default function Game() {
     if (clicked && clicked.id !== humanPlayer.id) { setActionTarget(clicked); return; }
     doAnimatedMove(humanPlayer.id, cell);
     setActionTarget(null);
-  }, [humanPlayer, isPlayerTurn, aiTurnActive, animBusy, selectedPlayerId, doAnimatedMove, gameMode, gameState, areaSpellPending, spellCatalog]);
+  }, [humanPlayer, isPlayerTurn, aiTurnActive, animBusy, selectedPlayerId, doAnimatedMove, gameMode, gameState, areaSpellPending, areaTalentPending, spellCatalog]);
 
   /** Click on a player mesh — select own character or pick enemy target. */
   const handlePlayerMeshClick = useCallback((player: GamePlayer) => {
@@ -830,6 +857,64 @@ export default function Game() {
   /** Execute an attack from the action panel. */
   const handleAttack = useCallback(async (skill: 'melee' | 'ranged' | 'magic', spellId?: string) => {
     if (!humanPlayer || !actionTarget || !isPlayerTurn) return;
+
+    /* Active talent activation — spellId starts with "talent:" */
+    if (spellId && spellId.startsWith('talent:')) {
+      const talentId = spellId.slice(7);
+      const capturedTarget = actionTarget;
+      setActionTarget(null);
+      playSoundSpell();
+
+      if (gameMode === 'online') {
+        setAnimBusy(true);
+        const angle = Math.atan2(
+          capturedTarget.position.x - humanPlayer.position.x,
+          capturedTarget.position.y - humanPlayer.position.y,
+        );
+        setPlayerAnims((prev) => ({
+          ...prev,
+          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_sword_1h' as AnimState, facingAngle: angle },
+        }));
+        await mpActions.sendAction({ type: 'activateTalent', talentId, targetId: capturedTarget.id });
+        await new Promise((r) => setTimeout(r, 600));
+        setPlayerAnims((prev) => ({
+          ...prev,
+          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
+        }));
+        setAnimBusy(false);
+      } else if (engineRef.current) {
+        setAnimBusy(true);
+        const angle = Math.atan2(
+          capturedTarget.position.x - humanPlayer.position.x,
+          capturedTarget.position.y - humanPlayer.position.y,
+        );
+        setPlayerAnims((prev) => ({
+          ...prev,
+          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_sword_1h' as AnimState, facingAngle: angle },
+        }));
+        engineRef.current.activateTalent(humanPlayer.id, talentId, capturedTarget.id);
+        setGameState(engineRef.current.getSnapshot());
+        await new Promise((r) => setTimeout(r, 300));
+        const updTarget = engineRef.current.state.players.find((p) => p.id === capturedTarget.id);
+        if (updTarget && !updTarget.alive) {
+          playSoundDeath();
+          setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'death' as AnimState } }));
+        } else if (updTarget) {
+          setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'hit' as AnimState } }));
+        }
+        await new Promise((r) => setTimeout(r, 600));
+        setPlayerAnims((prev) => ({
+          ...prev,
+          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
+        }));
+        if (updTarget && updTarget.alive) {
+          setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'idle' as AnimState } }));
+        }
+        setGameState(engineRef.current.getSnapshot());
+        setAnimBusy(false);
+      }
+      return;
+    }
 
     /* Spell cast — send as castSpell action instead of attack */
     if (spellId) {
@@ -909,6 +994,7 @@ export default function Game() {
     setSelectedPlayerId(null);
     setActionTarget(null);
     setAreaSpellPending(null);
+    setAreaTalentPending(null);
     setPlayerAnims({});
     setMpCombatLog([]);
     mpLogId.current = 0;
@@ -929,10 +1015,12 @@ export default function Game() {
     setSelectedPlayerId(null);
     setActionTarget(null);
     setAreaSpellPending(null);
+    setAreaTalentPending(null);
     setPlayerAnims({});
     setMpCombatLog([]);
     mpLogId.current = 0;
     setCountdown(null);
+    localGameOverRef.current = null;
     setAiTurnActive(false);
     setAnimBusy(false);
     setDyingIds(new Set());
@@ -946,16 +1034,24 @@ export default function Game() {
   useEffect(() => {
     if (!isGameOver || gameMode !== 'online') {
       setCountdown(null);
-      /* Only clear localGameOverRef when game is truly not over (new game) */
-      if (!isGameOver) localGameOverRef.current = null;
+      /* Do NOT clear localGameOverRef here – a brief isGameOver=false flicker
+       * (e.g. winner disconnects and server list shrinks for one poll cycle)
+       * must not reset the base timestamp. Reset only happens in handleBackToMenu. */
       return;
     }
     const ss = mpState.serverState;
     const serverOverAt = ss?.gameOverAt;
-    /* Always prefer server timestamp so spectators joining late get the real countdown.
-     * Only use local fallback as last resort, and lock it once set. */
-    if (serverOverAt) localGameOverRef.current = serverOverAt;
-    const baseTime = serverOverAt ?? localGameOverRef.current ?? (localGameOverRef.current = Date.now());
+    /* Always prefer the server timestamp (it is immutable once set by the server).
+     * This covers spectators / winners who rejoin: their ref is null but the server
+     * already has the real gameOverAt, so we must use it even if we already stored a
+     * local Date.now() fallback in a previous cycle before the poll arrived.
+     * We only fall back to Date.now() when the server has truly not sent a timestamp yet. */
+    if (serverOverAt) {
+      localGameOverRef.current = serverOverAt;
+    } else if (!localGameOverRef.current) {
+      localGameOverRef.current = Date.now();
+    }
+    const baseTime = localGameOverRef.current!;
 
     const calcRemaining = () => {
       const elapsed = Math.floor((Date.now() - baseTime) / 1000);
@@ -988,6 +1084,18 @@ export default function Game() {
       handleBackToMenu();
     }
   }, [mpState.serverState, gameMode, phase, handleBackToMenu]);
+
+  /* ── Game deleted / 404 detection ──
+   * When polling gets a 404, useMultiplayer sets status='disconnected' and
+   * stops polling. Without this effect the client stays in the 3-D scene
+   * forever (leaking WebGL context) and tries to call /leave on a dead game.
+   * Detect it here and return to menu immediately. */
+  useEffect(() => {
+    if (gameMode !== 'online') return;
+    if (mpState.status === 'disconnected' && (phase === 'playing' || phase === 'lobby')) {
+      handleBackToMenu();
+    }
+  }, [mpState.status, gameMode, phase, handleBackToMenu]);
 
   /* ──────────────────────────────────────────
    * Computed: movement / attack cell ranges
@@ -1027,7 +1135,7 @@ export default function Game() {
       const range  = weapon?.range ?? 1;
       return gameState.players
         .filter((p) => p.alive && p.id !== humanPlayer.id)
-        .filter((p) => chebyshev(humanPlayer.position, p.position) <= range)
+        .filter((p) => manhattan(humanPlayer.position, p.position) <= range)
         .map((p) => p.position);
     }
     if (!engineRef.current) return [];
@@ -1045,7 +1153,7 @@ export default function Game() {
     let canHit = false;
     if (gameMode === 'online') {
       const range = humanPlayer.weapon?.range ?? 1;
-      canHit = chebyshev(humanPlayer.position, actionTarget.position) <= range;
+      canHit = manhattan(humanPlayer.position, actionTarget.position) <= range;
     } else if (engineRef.current) {
       canHit = engineRef.current.getValidTargets(humanPlayer.id).some((t) => t.id === actionTarget.id);
     }
@@ -1088,7 +1196,7 @@ export default function Game() {
         if (!spell) continue;
         /* Enemy targeted spells (damage, debuff) — only against enemies */
         if (isEnemy && spell.target === 'enemy' && (spell.type === 'damage' || spell.type === 'debuff')) {
-          const inRange = chebyshev(humanPlayer.position, actionTarget.position) <= (spell.range ?? 1);
+          const inRange = manhattan(humanPlayer.position, actionTarget.position) <= (spell.range ?? 1);
           if (!inRange) continue;
           const desc = spell.type === 'debuff'
             ? `${spell.description} (${spell.mpCost} MP, range ${spell.range})`
@@ -1101,7 +1209,7 @@ export default function Game() {
         }
         /* Ally targeted spells (heal, buff) — only against allies */
         if (isAlly && spell.target === 'ally' && (spell.type === 'heal' || spell.type === 'buff')) {
-          const inRange = chebyshev(humanPlayer.position, actionTarget.position) <= (spell.range ?? 1);
+          const inRange = manhattan(humanPlayer.position, actionTarget.position) <= (spell.range ?? 1);
           if (!inRange) continue;
           const desc = spell.type === 'heal'
             ? `${spell.description} (${spell.mpCost} MP, heals ${spell.healing ?? '?'}, range ${spell.range})`
@@ -1114,35 +1222,57 @@ export default function Game() {
         }
       }
     }
+
+    /* Active talent options — enemy-targeted talents (damage, debuff) */
+    if (isEnemy && humanPlayer.talents && humanPlayer.talents.length > 0) {
+      const cooldowns = (humanPlayer as any).cooldowns ?? {};
+      const availableTalentIds = gameMode === 'online'
+        ? humanPlayer.talents.filter((tid: string) => {
+            const t = TALENTS[tid];
+            if (!t || t.type !== 'active' || t.target !== 'enemy') return false;
+            if ((cooldowns[tid] ?? 0) > 0) return false;
+            return true;
+          })
+        : engineRef.current
+          ? engineRef.current.getAvailableTalents(humanPlayer.id).filter((tid: string) => {
+            const t = TALENTS[tid];
+            return t && t.target === 'enemy';
+          })
+          : [];
+      for (const talentId of availableTalentIds) {
+        const talent = TALENTS[talentId];
+        if (!talent) continue;
+        const inRange = manhattan(humanPlayer.position, actionTarget.position) <= (talent.range ?? 1);
+        if (!inRange) continue;
+        options.push({
+          label: `⚡ ${talent.name}`,
+          skill: 'melee',
+          bonus: getMeleeAttack(humanPlayer),
+          description: `${talent.description} (CD ${talent.cooldown ?? 0}, range ${talent.range ?? 1})`,
+          spellId: `talent:${talentId}`,
+        });
+      }
+    }
+
     return options;
   }, [humanPlayer, actionTarget, isPlayerTurn, animBusy, selectedPlayerId, gameState, gameMode, spellCatalog]);
 
-  /** Self-cast spells (heal, buff, teleport) — works in both local and online mode. */
+  /** Self-cast spells (heal, buff, teleport) — always visible in panel. */
   const selfSpells = useMemo(() => {
-    if (!humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
-    if (gameMode === 'online') {
-      if (!humanPlayer.spells || humanPlayer.spells.length === 0) return [];
-      const cooldowns = (humanPlayer as any).cooldowns ?? {};
-      const mp = humanPlayer.magicPoints ?? 0;
-      return humanPlayer.spells
-        .map((sid: string) => spellCatalog[sid])
-        .filter((s: any): s is NonNullable<typeof s> => {
-          if (!s) return false;
-          /* Include self-targeted AND ally-heal/buff (usable on self) */
-          if (s.target !== 'self' && !(s.target === 'ally' && (s.type === 'heal' || s.type === 'buff'))) return false;
-          if ((cooldowns[s.id] ?? 0) > 0) return false;
-          if (mp < (s.mpCost ?? 0)) return false;
-          return true;
-        });
-    }
-    if (!engineRef.current) return [];
-    return engineRef.current.getAvailableSpells(humanPlayer.id)
-      .map((sid) => spellCatalog[sid])
-      .filter((s: any) => s && (s.target === 'self' || (s.target === 'ally' && (s.type === 'heal' || s.type === 'buff'))));
-  }, [humanPlayer, isPlayerTurn, selectedPlayerId, gameState, gameMode, spellCatalog]);
+    if (!humanPlayer) return [];
+    if (!humanPlayer.spells || humanPlayer.spells.length === 0) return [];
+    return humanPlayer.spells
+      .map((sid: string) => spellCatalog[sid])
+      .filter((s: any): s is NonNullable<typeof s> => {
+        if (!s) return false;
+        /* Include self-targeted AND ally-heal/buff (usable on self) */
+        return s.target === 'self' || (s.target === 'ally' && (s.type === 'heal' || s.type === 'buff'));
+      });
+  }, [humanPlayer, gameState, gameMode, spellCatalog]);
 
   const handleSelfSpell = useCallback((spellId: string) => {
-    if (!humanPlayer) return;
+    console.log('[SPELL] handleSelfSpell:', spellId);
+    if (!humanPlayer) { console.log('[SPELL] no humanPlayer'); return; }
     /* Teleport needs a target cell — redirect to area targeting mode */
     if (spellId === 'teleport' || spellId === 'mage_teleport') {
       setAreaSpellPending((prev) => (prev === spellId ? null : spellId));
@@ -1157,33 +1287,23 @@ export default function Game() {
       mpActions.sendAction({ type: 'castSpell', spellId, targetId: humanPlayer.id });
       return;
     }
-    if (!engineRef.current) return;
-    engineRef.current.castSpell(humanPlayer.id, spellId);
+    if (!engineRef.current) { console.log('[SPELL] no engine'); return; }
+    const result = engineRef.current.castSpell(humanPlayer.id, spellId);
+    console.log('[SPELL] castSpell result:', result);
     setGameState(engineRef.current.getSnapshot());
   }, [humanPlayer, gameMode, mpActions, spellCatalog]);
 
-  /** Area-targeting spells (fireball, chain_lightning, fork_bomb) — shown in sidebar. */
+  /** Area-targeting spells (fireball, chain_lightning, fork_bomb) — always visible. */
   const areaSpells = useMemo(() => {
-    if (!humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
-    if (gameMode === 'online') {
-      if (!humanPlayer.spells || humanPlayer.spells.length === 0) return [];
-      const cooldowns = (humanPlayer as any).cooldowns ?? {};
-      const mp = humanPlayer.magicPoints ?? 0;
-      return humanPlayer.spells
-        .map((sid: string) => spellCatalog[sid])
-        .filter((s: any): s is NonNullable<typeof s> => {
-          if (!s) return false;
-          if (s.target !== 'area') return false;
-          if ((cooldowns[s.id] ?? 0) > 0) return false;
-          if (mp < (s.mpCost ?? 0)) return false;
-          return true;
-        });
-    }
-    if (!engineRef.current) return [];
-    return engineRef.current.getAvailableSpells(humanPlayer.id)
-      .map((sid) => spellCatalog[sid])
-      .filter((s: any) => s && s.target === 'area');
-  }, [humanPlayer, isPlayerTurn, selectedPlayerId, gameState, gameMode, spellCatalog]);
+    if (!humanPlayer) return [];
+    if (!humanPlayer.spells || humanPlayer.spells.length === 0) return [];
+    return humanPlayer.spells
+      .map((sid: string) => spellCatalog[sid])
+      .filter((s: any): s is NonNullable<typeof s> => {
+        if (!s) return false;
+        return s.target === 'area';
+      });
+  }, [humanPlayer, gameState, gameMode, spellCatalog]);
 
   /** Cells within range of the pending area spell (shown as targeting overlay). */
   const areaTargetCells = useMemo(() => {
@@ -1199,7 +1319,7 @@ export default function Game() {
     const cells: Position[] = [];
     for (let x = 0; x < GRID_SIZE; x++) {
       for (let y = 0; y < GRID_SIZE; y++) {
-        if (chebyshev(humanPlayer.position, { x, y }) <= range) {
+        if (manhattan(humanPlayer.position, { x, y }) <= range) {
           if (occupied && occupied.has(`${x},${y}`)) continue;
           cells.push({ x, y });
         }
@@ -1207,6 +1327,30 @@ export default function Game() {
     }
     return cells;
   }, [areaSpellPending, humanPlayer, gameMode, spellCatalog, gameState]);
+
+  /** Cells within the AoE radius of the hovered cell (orange impact preview). */
+  const aoePreviewCells = useMemo(() => {
+    if (!areaSpellPending || !hoveredCell || !humanPlayer) return [];
+    const spell = spellCatalog[areaSpellPending];
+    if (!spell || !spell.aoeRadius) return [];
+    // Only show preview if hovered cell is within casting range
+    if (manhattan(humanPlayer.position, hoveredCell) > (spell.range ?? 6)) return [];
+    const radius = spell.aoeRadius;
+    const cells: Position[] = [];
+    for (let x = Math.max(0, hoveredCell.x - radius); x <= Math.min(GRID_SIZE - 1, hoveredCell.x + radius); x++) {
+      for (let y = Math.max(0, hoveredCell.y - radius); y <= Math.min(GRID_SIZE - 1, hoveredCell.y + radius); y++) {
+        if (manhattan(hoveredCell, { x, y }) <= radius) {
+          cells.push({ x, y });
+        }
+      }
+    }
+    return cells;
+  }, [areaSpellPending, hoveredCell, humanPlayer, spellCatalog]);
+
+  /** Handle cell hover for AoE preview. */
+  const handleCellHover = useCallback((cell: Position | null) => {
+    setHoveredCell(cell);
+  }, []);
 
   /** Handle clicking an area spell button — activate targeting mode. */
   const handleAreaSpellSelect = useCallback((spellId: string) => {
@@ -1262,6 +1406,196 @@ export default function Game() {
   /* Keep the ref in sync so handleCellClick can call it without a forward reference */
   areaSpellCastRef.current = handleAreaSpellCast;
 
+  /* ──────────────────────────────────────────
+   * ACTIVE TALENT SYSTEM — memos & handlers
+   * (mirrors the spell system above)
+   * ────────────────────────────────────────── */
+
+  /** Self-targeted active talents (heal, buff, stealth, teleport-like). Always visible. */
+  const selfTalents = useMemo(() => {
+    if (!humanPlayer) return [];
+    return humanPlayer.talents
+      .map((tid: string) => TALENTS[tid])
+      .filter((t): t is NonNullable<typeof t> => {
+        if (!t || t.type !== 'active') return false;
+        return t.target === 'self' || t.target === 'aoe_ally';
+      });
+  }, [humanPlayer, gameState, gameMode]);
+
+  /** Handle self-targeted talent activation. */
+  const handleSelfTalent = useCallback((talentId: string) => {
+    console.log('[TALENT] handleSelfTalent called:', talentId);
+    if (!humanPlayer) { console.log('[TALENT] no humanPlayer'); return; }
+    const talent = TALENTS[talentId];
+    if (!talent) { console.log('[TALENT] talent not found in TALENTS'); return; }
+
+    /* Teleport-like talents (shadow_step) need area targeting */
+    if (typeof talent.effects.teleport === 'number') {
+      setAreaTalentPending((prev) => (prev === talentId ? null : talentId));
+      return;
+    }
+
+    /* Sound */
+    if (typeof talent.effects.heal === 'number') playSoundHeal();
+    else playSoundBuff();
+
+    if (gameMode === 'online') {
+      mpActions.sendAction({ type: 'activateTalent', talentId });
+      showAbilityToast(`⚡ ${talent.name} sent!`);
+      return;
+    }
+    if (!engineRef.current) { console.log('[TALENT] no engine'); return; }
+    try {
+      const result = engineRef.current.activateTalent(humanPlayer.id, talentId);
+      console.log('[TALENT] activateTalent result:', result, { playerId: humanPlayer.id, talentId });
+      if (result) {
+        showAbilityToast(`⚡ ${talent.name} activated!`);
+      } else {
+        showAbilityToast(`❌ ${talent.name} failed`);
+      }
+      setGameState(engineRef.current.getSnapshot());
+    } catch (e) {
+      console.error('[TALENT] activateTalent error:', e);
+      showAbilityToast(`❌ Error: ${(e as Error).message}`);
+    }
+  }, [humanPlayer, gameMode, mpActions, showAbilityToast]);
+
+  /** Area / enemy-targeted active talents. Always visible (disabled when not your turn). */
+  const areaTalents = useMemo(() => {
+    if (!humanPlayer) return [];
+    return humanPlayer.talents
+      .map((tid: string) => TALENTS[tid])
+      .filter((t): t is NonNullable<typeof t> => {
+        if (!t || t.type !== 'active') return false;
+        return t.target === 'area' || t.target === 'enemy';
+      });
+  }, [humanPlayer, gameState, gameMode]);
+
+  /** Handle clicking an area talent button — activate targeting mode. */
+  const handleAreaTalentSelect = useCallback((talentId: string) => {
+    setAreaTalentPending((prev) => (prev === talentId ? null : talentId));
+    setAreaSpellPending(null); // cancel any pending spell
+    setActionTarget(null);
+  }, []);
+
+  /** Cells within range of the pending area talent (re-use areaTargetCells-style logic). */
+  const areaTalentTargetCells = useMemo(() => {
+    if (!areaTalentPending || !humanPlayer) return [];
+    const talent = TALENTS[areaTalentPending];
+    if (!talent) return [];
+    const range = talent.range ?? 1;
+    /* For teleport-like talents, exclude occupied cells */
+    const isTeleport = typeof talent.effects.teleport === 'number';
+    const isEnemy = talent.target === 'enemy';
+    const occupied = (isTeleport || isEnemy) && gameState
+      ? new Map(gameState.players.filter((p) => p.alive).map((p) => [`${p.position.x},${p.position.y}`, p]))
+      : null;
+    const cells: Position[] = [];
+    for (let x = 0; x < GRID_SIZE; x++) {
+      for (let y = 0; y < GRID_SIZE; y++) {
+        if (manhattan(humanPlayer.position, { x, y }) <= range) {
+          const key = `${x},${y}`;
+          if (isTeleport && occupied?.has(key)) continue;
+          /* Enemy-targeted: only show cells with an enemy */
+          if (isEnemy) {
+            const p = occupied?.get(key);
+            if (!p || p.id === humanPlayer.id || p.isAI === (humanPlayer.isAI ?? false)) continue;
+            cells.push({ x, y });
+            continue;
+          }
+          cells.push({ x, y });
+        }
+      }
+    }
+    return cells;
+  }, [areaTalentPending, humanPlayer, gameState]);
+
+  /** AoE preview for area/enemy talents (when hovering). */
+  const areaTalentPreviewCells = useMemo(() => {
+    if (!areaTalentPending || !hoveredCell || !humanPlayer) return [];
+    const talent = TALENTS[areaTalentPending];
+    if (!talent) return [];
+    const range = talent.range ?? 1;
+    if (manhattan(humanPlayer.position, hoveredCell) > range) return [];
+    /* Enemy-targeted: just highlight the single cell */
+    if (talent.target === 'enemy') return [hoveredCell];
+    /* For melee-range area talents (whirlwind, earth_shatter), the impact IS the range */
+    const radius = range;
+    const cells: Position[] = [];
+    for (let x = Math.max(0, hoveredCell.x - radius); x <= Math.min(GRID_SIZE - 1, hoveredCell.x + radius); x++) {
+      for (let y = Math.max(0, hoveredCell.y - radius); y <= Math.min(GRID_SIZE - 1, hoveredCell.y + radius); y++) {
+        if (manhattan(hoveredCell, { x, y }) <= radius) {
+          cells.push({ x, y });
+        }
+      }
+    }
+    return cells;
+  }, [areaTalentPending, hoveredCell, humanPlayer]);
+
+  /** Cast the pending area/enemy talent at a target position. */
+  const handleAreaTalentCast = useCallback(async (targetPos: Position) => {
+    if (!humanPlayer || !areaTalentPending) return;
+    const talentId = areaTalentPending;
+    const talent = TALENTS[talentId];
+    setAreaTalentPending(null);
+    playSoundArea();
+
+    /* For enemy-targeted talents, resolve the targetId from position */
+    let targetId: string | undefined;
+    if (talent?.target === 'enemy' && gameState) {
+      const targetPlayer = gameState.players.find(
+        (p) => p.alive && p.position.x === targetPos.x && p.position.y === targetPos.y && p.id !== humanPlayer.id,
+      );
+      if (!targetPlayer) return; // no valid target at position
+      targetId = targetPlayer.id;
+    }
+
+    if (gameMode === 'online') {
+      setAnimBusy(true);
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_sword_2h' as AnimState },
+      }));
+      await mpActions.sendAction({ type: 'activateTalent', talentId, targetId, areaCenter: targetPos });
+      showAbilityToast(`⚡ ${talent?.name ?? talentId} sent!`);
+      await new Promise((r) => setTimeout(r, 600));
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
+      }));
+      setAnimBusy(false);
+    } else if (engineRef.current) {
+      setAnimBusy(true);
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_sword_2h' as AnimState },
+      }));
+      try {
+        const result = engineRef.current.activateTalent(humanPlayer.id, talentId, targetId, targetPos);
+        console.log('[TALENT] activateTalent result:', result, { talentId, targetId, targetPos });
+        if (result) {
+          showAbilityToast(`⚡ ${talent?.name ?? talentId} activated!`);
+        } else {
+          showAbilityToast(`❌ ${talent?.name ?? talentId} failed`);
+        }
+        setGameState(engineRef.current.getSnapshot());
+      } catch (e) {
+        console.error('[TALENT] error:', e);
+        showAbilityToast(`❌ Error: ${(e as Error).message}`);
+      }
+      await new Promise((r) => setTimeout(r, 600));
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
+      }));
+      setGameState(engineRef.current.getSnapshot());
+      setAnimBusy(false);
+    }
+  }, [humanPlayer, areaTalentPending, gameMode, mpActions, setPlayerAnims, setAnimBusy, gameState, showAbilityToast]);
+
+  /* Keep the ref in sync for use in handleCellClick */
+  areaTalentCastRef.current = handleAreaTalentCast;
+
   /** Play initiative sound when entering initiative phase. */
   useEffect(() => {
     if (phase === 'initiative') playSoundInitiative();
@@ -1279,6 +1613,38 @@ export default function Game() {
     }
     return map;
   }, [gameState?.players]);
+
+  /* ── Merged panel memos for LeftSidebar ── */
+  const allSpells = useMemo(() => [...selfSpells, ...areaSpells], [selfSpells, areaSpells]);
+
+  const allHabilities = useMemo(() => [...selfTalents, ...areaTalents], [selfTalents, areaTalents]);
+
+  /** Unified spell click: dispatches to self-cast or area-targeting */
+  const handleSpellClick = useCallback((spellId: string) => {
+    console.log('[SPELL] handleSpellClick:', spellId);
+    const spell = spellCatalog[spellId];
+    if (!spell) { console.log('[SPELL] spell not in catalog:', spellId); return; }
+    const isArea = spell.target === 'enemy_area' || spell.target === 'area';
+    if (isArea) {
+      handleAreaSpellSelect(spellId);
+    } else {
+      handleSelfSpell(spellId);
+    }
+  }, [spellCatalog, handleAreaSpellSelect, handleSelfSpell]);
+
+  /** Unified hability click: dispatches to self-cast or area/enemy-targeting */
+  const handleHabilityClick = useCallback((talentId: string) => {
+    console.log('[HABILITY] handleHabilityClick called:', talentId);
+    const talent = TALENTS[talentId];
+    if (!talent) { console.log('[HABILITY] talent not found:', talentId); return; }
+    console.log('[HABILITY] talent.target:', talent.target);
+    if (talent.target === 'area' || talent.target === 'enemy') {
+      handleAreaTalentSelect(talentId);
+      showAbilityToast(`🎯 ${talent.name}: select target`);
+    } else {
+      handleSelfTalent(talentId);
+    }
+  }, [handleAreaTalentSelect, handleSelfTalent, showAbilityToast]);
 
   /* ══════════════════════════════════════════
    * RENDER
@@ -1393,7 +1759,7 @@ export default function Game() {
           setGameState({ players: fakePlayers, currentTurnIndex: 0, turnNumber: 1, phase: 'playing', log: [], winner: null } as any);
           initAnims(fakePlayers);
 
-          const rolls = data.initiativeRolls ?? gs.initiativeRolls ?? [];
+          const rolls = data.initiative ?? data.initiativeRolls ?? gs.initiativeRolls ?? [];
           if (rolls.length > 0) {
             setInitiativeRolls(rolls.map((r: any, idx: number) => ({
               id: r.id ?? idx,
@@ -1480,11 +1846,12 @@ export default function Game() {
           players={players}
           currentPlayerId={currentPlayer?.id ?? null}
           onChangeWeapon={handleChangeWeapon}
-          selfSpells={selfSpells}
-          onSelfSpell={handleSelfSpell}
-          areaSpells={areaSpells}
+          allSpells={allSpells}
+          onSpellClick={handleSpellClick}
           areaSpellPending={areaSpellPending}
-          onAreaSpellSelect={handleAreaSpellSelect}
+          allHabilities={allHabilities}
+          onHabilityClick={handleHabilityClick}
+          areaTalentPending={areaTalentPending}
         />
       )}
 
@@ -1498,9 +1865,11 @@ export default function Game() {
           selectedCell={selectedCell}
           moveCells={moveCells}
           attackCells={attackCells}
-          areaTargetCells={areaTargetCells}
+          areaTargetCells={[...areaTargetCells, ...areaTalentTargetCells]}
+          aoePreviewCells={[...aoePreviewCells, ...areaTalentPreviewCells]}
           occupiedTeamCells={occupiedTeamCells}
           onCellClick={handleCellClick}
+          onCellHover={handleCellHover}
           showPlayers={!showInitiative}
           visiblePlayers={visiblePlayers}
           playerAnims={playerAnims}
@@ -1545,6 +1914,32 @@ export default function Game() {
         selectedPlayerId={selectedPlayerId}
         humanPlayer={humanPlayer}
       />
+
+      {/* Ability activation toast */}
+      {abilityToast && (
+        <div
+          key={abilityToast.key}
+          style={{
+            position: 'absolute',
+            top: '15%',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'rgba(20,20,40,0.92)',
+            border: '2px solid rgba(220,180,40,0.7)',
+            borderRadius: 10,
+            padding: '10px 28px',
+            color: '#ffe88a',
+            fontSize: 18,
+            fontWeight: 700,
+            zIndex: 100,
+            pointerEvents: 'none',
+            textShadow: '0 0 8px rgba(220,180,40,0.6)',
+            animation: 'fadeInUp 0.3s ease-out',
+          }}
+        >
+          {abilityToast.msg}
+        </div>
+      )}
     </div>
   );
 }

@@ -28,8 +28,10 @@ export interface GameSceneProps {
   moveCells: Position[];
   attackCells: Position[];
   areaTargetCells: Position[];
+  aoePreviewCells: Position[];
   occupiedTeamCells: Record<string, string>;
   onCellClick: (cell: Position) => void;
+  onCellHover: (cell: Position | null) => void;
   /** Only render player meshes when initiative overlay is dismissed. */
   showPlayers: boolean;
   visiblePlayers: GamePlayer[];
@@ -53,8 +55,10 @@ export default function GameScene({
   moveCells,
   attackCells,
   areaTargetCells,
+  aoePreviewCells,
   occupiedTeamCells,
   onCellClick,
+  onCellHover,
   showPlayers,
   visiblePlayers,
   playerAnims,
@@ -101,8 +105,10 @@ export default function GameScene({
         gridSize={gridSize} cellSize={cellSize}
         selectedCell={selectedCell} moveCells={moveCells} attackCells={attackCells}
         areaTargetCells={areaTargetCells}
+        aoePreviewCells={aoePreviewCells}
         occupiedTeamCells={occupiedTeamCells}
         onCellClick={onCellClick}
+        onCellHover={onCellHover}
       />
 
       {/* Only render player meshes after initiative overlay completes */}

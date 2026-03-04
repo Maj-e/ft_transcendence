@@ -35,14 +35,15 @@ export function TurnBanner({ currentPlayer, turnNumber, isPlayerTurn, isGameOver
     /* Team victory */
     if (winningTeam) {
       const teamColor = THEME.teamColors[winningTeam] ?? THEME.gold;
+      const teamName = `${winningTeam.charAt(0).toUpperCase()}${winningTeam.slice(1)} team`;
       if (isSpectator) {
-        text = `🏁 Team ${winningTeam.toUpperCase()} wins!`;
+        text = `🏁 ${teamName} wins!`;
         color = teamColor;
       } else if (myTeamId === winningTeam) {
-        text = `🏆 Victory! — Team ${winningTeam.toUpperCase()} wins!`;
+        text = `🏆 Victory! — ${teamName} wins!`;
         color = teamColor;
       } else {
-        text = `💀 Defeat — Team ${winningTeam.toUpperCase()} wins!`;
+        text = `💀 Defeat — ${teamName} wins!`;
         color = THEME.hpRed;
       }
     } else if (isSpectator) {
@@ -176,18 +177,6 @@ export function ActionBar({
           )}
 
           {/* Hint text */}
-          {isPlayerTurn && humanPlayer && !humanPlayer.hasCommitted && (
-            <span style={{
-              color: THEME.textSecondary,
-              fontSize: 11,
-              marginRight: 8,
-              fontStyle: 'italic',
-            }}>
-              {humanPlayer.hasMoved
-                ? 'Click enemy to attack · Switch weapon (free)'
-                : 'Move first (green cells) · Then attack'}
-            </span>
-          )}
           {isPlayerTurn && humanPlayer && humanPlayer.hasCommitted && (
             <span style={{
               color: THEME.hpYellow,

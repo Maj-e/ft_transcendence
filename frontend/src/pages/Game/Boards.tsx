@@ -25,10 +25,14 @@ export interface BoardProps {
   attackCells?: Position[];
   /** Cells valid for area spell targeting (shown in purple). */
   areaTargetCells?: Position[];
+  /** Cells in the impact zone of the hovered area spell (shown in orange). */
+  aoePreviewCells?: Position[];
   /** Map of posKey → team color for cells occupied by players. */
   occupiedTeamCells?: Record<string, string>;
   /** Callback when any cell is clicked. */
   onCellClick?: (cell: Position) => void;
+  /** Fires when the pointer enters/leaves a cell (for AoE preview). */
+  onCellHover?: (cell: Position | null) => void;
 }
 
 /* ──────────────────────────────────────────────
@@ -79,8 +83,10 @@ export function Board({
   moveCells = [],
   attackCells = [],
   areaTargetCells = [],
+  aoePreviewCells = [],
   occupiedTeamCells = {},
   onCellClick,
+  onCellHover,
 }: BoardProps) {
   const [hovered, setHovered] = useState<string | null>(null);
 
@@ -88,6 +94,7 @@ export function Board({
   const moveSet = useMemo(() => setFromPositions(moveCells), [moveCells]);
   const attackSet = useMemo(() => setFromPositions(attackCells), [attackCells]);
   const areaSet = useMemo(() => setFromPositions(areaTargetCells), [areaTargetCells]);
+  const aoePreviewSet = useMemo(() => setFromPositions(aoePreviewCells), [aoePreviewCells]);
 
   const offset = (gridSize * cellSize) / 2 - cellSize / 2;
 
@@ -109,6 +116,7 @@ export function Board({
         const isMove = moveSet.has(key);
         const isAttack = attackSet.has(key);
         const isArea = areaSet.has(key);
+        const isAoePreview = aoePreviewSet.has(key);
         const teamOccupied = occupiedTeamCells[key] ?? null;
 
         /* Natural stone tile — random palette pick per cell (deterministic). */
@@ -125,6 +133,10 @@ export function Board({
           color = THEME.selectedHighlight;
           emissive = THEME.selectedHighlight;
           emissiveIntensity = 0.6;
+        } else if (isAoePreview) {
+          emissive = '#ff8c00';
+          emissiveIntensity = 0.6;
+          opacity = 0.92;
         } else if (isArea) {
           emissive = '#9933ff';
           emissiveIntensity = 0.5;
@@ -157,13 +169,16 @@ export function Board({
             opacity={opacity}
             isHovered={hovered === key}
             onClick={() => handleClick(x, y)}
-            onHover={(h) => setHovered(h ? key : null)}
+            onHover={(h) => {
+              setHovered(h ? key : null);
+              onCellHover?.(h ? { x, y } : null);
+            }}
           />,
         );
       }
     }
     return result;
-  }, [gridSize, cellSize, cellHeight, offset, selectedCell, moveSet, attackSet, areaSet, occupiedTeamCells, hovered, handleClick]);
+  }, [gridSize, cellSize, cellHeight, offset, selectedCell, moveSet, attackSet, areaSet, aoePreviewSet, occupiedTeamCells, hovered, handleClick, onCellHover]);
 
   return <group>{cells}</group>;
 }

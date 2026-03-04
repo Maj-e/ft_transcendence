@@ -10,11 +10,19 @@ import { THEME } from './types';
 interface CollapsibleProps {
   title: string;
   defaultOpen?: boolean;
+  /** Max height of the content area when open. Enables per-panel independent scroll. */
+  maxHeight?: string | number;
+  /** Controlled mode: if provided, overrides internal state. */
+  open?: boolean;
+  /** Controlled mode: called when the header is clicked. */
+  onToggle?: () => void;
   children: React.ReactNode;
 }
 
-export default function Collapsible({ title, defaultOpen = true, children }: CollapsibleProps) {
-  const [open, setOpen] = useState(defaultOpen);
+export default function Collapsible({ title, defaultOpen = true, maxHeight = 260, open: controlledOpen, onToggle, children }: CollapsibleProps) {
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
 
   return (
     <div style={{
@@ -27,7 +35,7 @@ export default function Collapsible({ title, defaultOpen = true, children }: Col
     }}>
       {/* Header bar — always visible */}
       <button
-        onClick={() => setOpen(!open)}
+        onClick={() => { if (isControlled) { onToggle?.(); } else { setInternalOpen(!open); } }}
         style={{
           width: '100%',
           display: 'flex',
@@ -59,7 +67,7 @@ export default function Collapsible({ title, defaultOpen = true, children }: Col
       <div
         onWheel={(e) => e.stopPropagation()}
         style={{
-        maxHeight: open ? 'calc(100vh - 180px)' : 0,
+        maxHeight: open ? maxHeight : 0,
         opacity: open ? 1 : 0,
         overflowY: open ? 'auto' : 'hidden',
         overflowX: 'hidden',

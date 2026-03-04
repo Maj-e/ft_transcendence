@@ -159,7 +159,9 @@ interface RoomInfo {
   started: boolean;
   gameMode: 'ffa' | 'teams';
   playerCount: number;
+  maxPlayers: number;
   spectatorCount: number;
+  maxSpectators: number;
   hostId: string;
   createdAt: number;
   players: Array<{ id: string; name: string; classType: string; teamId?: string }>;
@@ -202,7 +204,9 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
             started: g.started ?? false,
             gameMode: g.gameMode ?? 'ffa',
             playerCount: g.playerCount ?? g.players?.length ?? 0,
+            maxPlayers: g.maxPlayers ?? 6,
             spectatorCount: g.spectatorCount ?? 0,
+            maxSpectators: g.maxSpectators ?? 7,
             hostId: g.hostId ?? '',
             createdAt: g.createdAt ?? Date.now(),
             players: g.players ?? [],
@@ -371,8 +375,9 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
                   key={room.gameId}
                   room={room}
                   onJoin={() => {}}
-                  onSpectate={() => onSelectJoinType('spectate', room.gameId)}
+                  onSpectate={() => {}}
                   showJoin={false}
+                  showSpectate={false}
                 />
               ))}
             </div>
@@ -402,12 +407,15 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
 }
 
 /** Room card component for the room browser */
-function RoomCard({ room, onJoin, onSpectate, showJoin }: {
+function RoomCard({ room, onJoin, onSpectate, showJoin, showSpectate = true }: {
   room: RoomInfo;
   onJoin: () => void;
   onSpectate: () => void;
   showJoin: boolean;
+  showSpectate?: boolean;
 }) {
+  const playersFull    = room.playerCount >= room.maxPlayers;
+  const spectatorsFull = room.spectatorCount >= room.maxSpectators;
   const modeLabel = room.gameMode === 'teams' ? '⚔️ Teams' : '🗡️ FFA';
   const modeColor = room.gameMode === 'teams' ? '#5a7ac4' : THEME.gold;
   
@@ -442,8 +450,13 @@ function RoomCard({ room, onJoin, onSpectate, showJoin }: {
           Room {room.gameId}
         </div>
         <div style={{ fontSize: 11, color: THEME.textSecondary }}>
-          {room.playerCount} player{room.playerCount !== 1 ? 's' : ''}
-          {room.spectatorCount > 0 && ` • ${room.spectatorCount} spectator${room.spectatorCount !== 1 ? 's' : ''}`}
+          <span style={{ color: playersFull ? '#ff6666' : THEME.textSecondary }}>
+            {room.playerCount}/{room.maxPlayers} players
+          </span>
+          {' • '}
+          <span style={{ color: spectatorsFull ? '#ff6666' : THEME.textSecondary }}>
+            {room.spectatorCount}/{room.maxSpectators} spectators
+          </span>
         </div>
         {/* Show player names if in teams mode */}
         {room.gameMode === 'teams' && room.players && room.players.length > 0 && (
@@ -466,31 +479,37 @@ function RoomCard({ room, onJoin, onSpectate, showJoin }: {
       <div style={{ display: 'flex', gap: 8 }}>
         {showJoin && (
           <button
-            onClick={onJoin}
+            onClick={playersFull ? undefined : onJoin}
+            disabled={playersFull}
             style={{
               padding: '6px 16px',
-              background: `linear-gradient(135deg, ${THEME.gold}, ${THEME.goldLight})`,
+              background: playersFull ? '#444' : `linear-gradient(135deg, ${THEME.gold}, ${THEME.goldLight})`,
               border: 'none', borderRadius: 6,
-              color: THEME.bg,
-              fontSize: 12, fontWeight: 700, cursor: 'pointer',
+              color: playersFull ? '#888' : THEME.bg,
+              fontSize: 12, fontWeight: 700,
+              cursor: playersFull ? 'not-allowed' : 'pointer',
+              opacity: playersFull ? 0.6 : 1,
             }}
+            title={playersFull ? `Room full (${room.maxPlayers} players max)` : undefined}
           >
-            Join
+            {playersFull ? 'Full' : 'Join'}
           </button>
         )}
-        <button
-          onClick={onSpectate}
-          style={{
-            padding: '6px 12px',
-            background: 'rgba(100,100,100,0.3)',
-            border: `1px solid ${THEME.panelBorder}`,
-            borderRadius: 6,
-            color: THEME.textSecondary,
-            fontSize: 12, fontWeight: 600, cursor: 'pointer',
-          }}
-        >
-          👁
-        </button>
+        {showSpectate && (
+          <button
+            onClick={onSpectate}
+            style={{
+              padding: '6px 12px',
+              background: 'rgba(100,100,100,0.3)',
+              border: `1px solid ${THEME.panelBorder}`,
+              borderRadius: 6,
+              color: THEME.textSecondary,
+              fontSize: 12, fontWeight: 600, cursor: 'pointer',
+            }}
+          >
+            👁
+          </button>
+        )}
       </div>
     </div>
   );

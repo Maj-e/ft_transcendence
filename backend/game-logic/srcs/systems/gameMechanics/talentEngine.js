@@ -138,9 +138,15 @@ function resolveTalentTargets(talent, caster, characters, action) {
 /*
 **  Apply the talent effects to a single target.  Supported effect types:
 **    meleeDamage  – physical attack (d20 + meleeAttack vs armorClass)
+**    ranged_aoe   – ranged AoE attack (d20 + rangedAttack vs armorClass)
+**    trap         – flat damage + slow debuff
 **    heal         – restore HP
 **    buff         – push a timed buff and apply its immediate stat bonuses
 **    debuff       – push a timed debuff and apply its immediate stat penalties
+**    poison       – DoT that reduces str over time
+**    stealth      – gives dex buff (evasion)
+**    teleport     – move caster to target position (handled externally)
+**    hp_loss      – self-damage per turn (e.g. berserk)
 */
 function applyTalentEffects(caster, target, talent) {
     const effects = talent.effects;
@@ -161,6 +167,32 @@ function applyTalentEffects(caster, target, talent) {
         };
     }
 
+    // --- Ranged AoE damage ---
+    if (effects.ranged_aoe) {
+        const rollResult = caster.rangedAttack + rolld20();
+        const hit = rollResult >= target.armorClass;
+        if (hit) {
+            target.takeDamage(effects.ranged_aoe);
+        }
+        appliedEffects.ranged_aoe = {
+            amount: hit ? effects.ranged_aoe : 0,
+            roll: rollResult,
+            armorClass: target.armorClass,
+            hit
+        };
+    }
+
+    // --- Trap: flat damage + slow ---
+    if (effects.trap) {
+        const dmg = effects.trap + Math.floor(Math.random() * 6) + 1 + Math.max(0, caster.dex - 5);
+        target.takeDamage(dmg);
+        const debuffDur = 2;
+        target.buffs.push({ mov: -10, remaining: debuffDur, type: "debuff" });
+        target.bonuses = target.bonuses || {};
+        target.bonuses.movement = (target.bonuses.movement || 0) - 10;
+        appliedEffects.trap = { damage: dmg, slow: true };
+    }
+
     // --- Heal ---
     if (effects.heal) {
         target.heal(effects.heal);
@@ -177,6 +209,8 @@ function applyTalentEffects(caster, target, talent) {
         if (effects.buff.melee)  target.bonuses.melee    = (target.bonuses.melee    || 0) + effects.buff.melee;
         if (effects.buff.ranged) target.bonuses.ranged   = (target.bonuses.ranged   || 0) + effects.buff.ranged;
         if (effects.buff.mov)    target.bonuses.movement = (target.bonuses.movement || 0) + effects.buff.mov;
+        if (effects.buff.str)    target.bonuses.str      = (target.bonuses.str      || 0) + effects.buff.str;
+        if (effects.buff.dex)    target.bonuses.dex      = (target.bonuses.dex      || 0) + effects.buff.dex;
         appliedEffects.buff = effects.buff;
     }
 
@@ -190,6 +224,32 @@ function applyTalentEffects(caster, target, talent) {
         if (effects.debuff.melee)  target.bonuses.melee    = (target.bonuses.melee    || 0) + effects.debuff.melee;
         if (effects.debuff.ranged) target.bonuses.ranged   = (target.bonuses.ranged   || 0) + effects.debuff.ranged;
         appliedEffects.debuff = effects.debuff;
+    }
+
+    // --- Poison ---
+    if (effects.poison) {
+        const duration = 3;
+        target.buffs.push({ str: -1, remaining: duration, type: "debuff", poison: true });
+        target.bonuses = target.bonuses || {};
+        target.bonuses.str = (target.bonuses.str || 0) - 1;
+        appliedEffects.poison = { duration };
+    }
+
+    // --- Stealth (dex buff = evasion) ---
+    if (effects.stealth) {
+        const duration = 2;
+        target.buffs.push({ dex: 2, remaining: duration, type: "buff" });
+        target.bonuses = target.bonuses || {};
+        target.bonuses.dex = (target.bonuses.dex || 0) + 2;
+        appliedEffects.stealth = { duration };
+    }
+
+    // --- HP loss (berserk) ---
+    if (effects.hp_loss) {
+        const dur = effects.buff?.duration ?? 3;
+        target.buffs.push({ remaining: dur, type: "debuff", hp_loss: effects.hp_loss });
+        target.takeDamage(effects.hp_loss);
+        appliedEffects.hp_loss = { amount: effects.hp_loss, duration: dur };
     }
 
     return appliedEffects;

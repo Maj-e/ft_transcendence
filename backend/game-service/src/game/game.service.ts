@@ -2,7 +2,6 @@ import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
 import { TurnManager, CharacterFactory, getSpell } from '@game/logic';
 import { map } from '@game/logic';
 import { GameInstance } from './game.instance';
-import { CoalitionService } from '../coalition/coalition.service';
 
 //  Temporary TEAMS
 const TEAMS = ['red', 'blue'];
@@ -25,7 +24,7 @@ export class GameService implements OnModuleInit {
   // private spectators: Array<{ id: number; name: string; classType: string }> = [];
   // private nextSpectatorId = 10000;
 
-  constructor(private readonly characterService: CoalitionService) {}
+  constructor() {}
 
   // lifecycle init moved fuera del constructor to avoid duplicate constructors
   onModuleInit() {
