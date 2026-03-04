@@ -20,6 +20,7 @@ import {
   AttackResult,
   MoveResult,
   CombatLogEntry,
+  Weapon,
   getArmorClass,
   getInitiative,
   getMovement,
@@ -47,6 +48,11 @@ import {
 
 function d20(): number {
   return Math.floor(Math.random() * 20) + 1;
+}
+
+/** Return the flat attack-skill bonus granted by the equipped weapon (0 if none). */
+function weaponBonus(weapon: Weapon | null, skill: string): number {
+  return weapon?.bonus?.[skill] ?? 0;
 }
 
 function d6(): number {
@@ -138,6 +144,12 @@ function recomputeDerived(p: GamePlayer): void {
 
 /** Re-apply passive talent effects. Call after resetting base stats. */
 function applyTalents(p: GamePlayer): void {
+  /* Same caps as the HeroDetails display — prevents all-passive-at-once stacking. */
+  const CAPS: Record<string, number> = {
+    str: 10, dex: 10, con: 10, int: 10,
+    melee: 5, ranged: 5, magic: 5,
+  };
+
   for (const tid of p.talents) {
     const t = TALENTS[tid];
     if (!t || t.type === 'active') continue; // skip active talents — only passive stats
@@ -154,7 +166,9 @@ function applyTalents(p: GamePlayer): void {
         p.currentHP = Math.min(p.currentHP + val, p.maxHP);
         continue;
       }
-      (p as unknown as Record<string, number>)[stat] = ((p as unknown as Record<string, number>)[stat] ?? 0) + val;
+      const rec = p as unknown as Record<string, number>;
+      rec[stat] = (rec[stat] ?? 0) + val;
+      if (stat in CAPS) rec[stat] = Math.min(rec[stat], CAPS[stat]);
     }
   }
 }
@@ -410,12 +424,12 @@ export class GameEngine {
     const dist = manhattan(attacker.position, target.position);
     if (dist > attacker.weapon.range) return null;
 
-    /* Resolve attack skill modifier. */
+    /* Resolve attack skill modifier (base stats + talent bonuses + weapon bonus). */
     let attackMod = 0;
     switch (attacker.weapon.attack_skill) {
-      case 'melee': attackMod = getMeleeAttack(attacker); break;
-      case 'ranged': attackMod = getRangedAttack(attacker); break;
-      case 'magic': attackMod = getMagicAttack(attacker); break;
+      case 'melee':  attackMod = getMeleeAttack(attacker)  + weaponBonus(attacker.weapon, 'melee');  break;
+      case 'ranged': attackMod = getRangedAttack(attacker) + weaponBonus(attacker.weapon, 'ranged'); break;
+      case 'magic':  attackMod = getMagicAttack(attacker)  + weaponBonus(attacker.weapon, 'magic');  break;
     }
 
     const roll = d20();
@@ -743,17 +757,15 @@ export class GameEngine {
    */
   castSpell(casterId: string, spellId: string, targetId?: string, targetPos?: Position): boolean {
     const caster = this.state.players.find((pl) => pl.id === casterId);
-    if (!caster || !caster.alive) { console.log('[ENGINE] castSpell: caster not found or dead', casterId); return false; }
-    if (!this.isPlayerTurn(casterId)) { console.log('[ENGINE] castSpell: not player turn', casterId, 'current:', this.getCurrentPlayer()?.id); return false; }
+    if (!caster || !caster.alive) return false;
+    if (!this.isPlayerTurn(casterId)) return false;
 
     const spell = SPELLS[spellId];
-    if (!spell) { console.log('[ENGINE] castSpell: spell not found', spellId); return false; }
-    if (!caster.spells.includes(spellId)) { console.log('[ENGINE] castSpell: spell not in player spells', spellId, caster.spells); return false; }
-    if (caster.actionPoints < spell.apCost) { console.log('[ENGINE] castSpell: not enough AP', caster.actionPoints, '<', spell.apCost); return false; }
-    if (caster.magicPoints < spell.mpCost) { console.log('[ENGINE] castSpell: not enough MP', caster.magicPoints, '<', spell.mpCost); return false; }
-    if ((caster.cooldowns[spellId] ?? 0) > 0) { console.log('[ENGINE] castSpell: on cooldown', spellId, caster.cooldowns[spellId]); return false; }
-
-    console.log('[ENGINE] castSpell: executing', spellId, { type: spell.type, target: spell.target, targetId, targetPos });
+    if (!spell) return false;
+    if (!caster.spells.includes(spellId)) return false;
+    if (caster.actionPoints < spell.apCost) return false;
+    if (caster.magicPoints < spell.mpCost) return false;
+    if ((caster.cooldowns[spellId] ?? 0) > 0) return false;
 
     /* Pay costs */
     caster.actionPoints -= spell.apCost;
@@ -878,16 +890,14 @@ export class GameEngine {
    */
   activateTalent(casterId: string, talentId: string, targetId?: string, targetPos?: Position): boolean {
     const caster = this.state.players.find((pl) => pl.id === casterId);
-    if (!caster || !caster.alive) { console.log('[ENGINE] activateTalent: caster not found or dead', casterId); return false; }
-    if (!this.isPlayerTurn(casterId)) { console.log('[ENGINE] activateTalent: not player turn', casterId, 'current:', this.getCurrentPlayer()?.id); return false; }
+    if (!caster || !caster.alive) return false;
+    if (!this.isPlayerTurn(casterId)) return false;
 
     const talent = TALENTS[talentId];
-    if (!talent) { console.log('[ENGINE] activateTalent: talent not found', talentId); return false; }
-    if (talent.type !== 'active') { console.log('[ENGINE] activateTalent: not active talent', talentId, talent.type); return false; }
-    if (!caster.talents.includes(talentId)) { console.log('[ENGINE] activateTalent: talent not in player talents', talentId, caster.talents); return false; }
-    if ((caster.cooldowns[talentId] ?? 0) > 0) { console.log('[ENGINE] activateTalent: on cooldown', talentId, caster.cooldowns[talentId]); return false; }
-
-    console.log('[ENGINE] activateTalent: passed all guards, executing', talentId, 'target:', talent.target);
+    if (!talent) return false;
+    if (talent.type !== 'active') return false;
+    if (!caster.talents.includes(talentId)) return false;
+    if ((caster.cooldowns[talentId] ?? 0) > 0) return false;
 
     const effects = talent.effects;
 
@@ -972,7 +982,7 @@ export class GameEngine {
         if (effects.meleeDamage && typeof effects.meleeDamage === 'object') {
           const md = effects.meleeDamage as Record<string, number>;
           const roll = d20();
-          const attackMod = getMeleeAttack(caster);
+          const attackMod = getMeleeAttack(caster) + weaponBonus(caster.weapon, 'melee');
           const total = roll + attackMod;
           const ac = getArmorClass(target);
           if (roll !== 1 && (roll === 20 || total >= ac)) {
@@ -994,7 +1004,7 @@ export class GameEngine {
         if (effects.rangedDamage && typeof effects.rangedDamage === 'object') {
           const rd = effects.rangedDamage as Record<string, number>;
           const roll = d20();
-          const attackMod = getRangedAttack(caster);
+          const attackMod = getRangedAttack(caster) + weaponBonus(caster.weapon, 'ranged');
           const total = roll + attackMod;
           const ac = getArmorClass(target);
           if (roll !== 1 && (roll === 20 || total >= ac)) {
@@ -1063,7 +1073,7 @@ export class GameEngine {
           if (effects.meleeDamage && typeof effects.meleeDamage === 'object') {
             const md = effects.meleeDamage as Record<string, number>;
             const roll = d20();
-            const attackMod = getMeleeAttack(caster);
+            const attackMod = getMeleeAttack(caster) + weaponBonus(caster.weapon, 'melee');
             const total = roll + attackMod;
             const ac = getArmorClass(t);
             if (roll !== 1 && (roll === 20 || total >= ac)) {
@@ -1079,7 +1089,7 @@ export class GameEngine {
             }
           } else if (typeof effects.ranged_aoe === 'number') {
             const roll = d20();
-            const attackMod = getRangedAttack(caster);
+            const attackMod = getRangedAttack(caster) + weaponBonus(caster.weapon, 'ranged');
             const total = roll + attackMod;
             const ac = getArmorClass(t);
             if (roll !== 1 && (roll === 20 || total >= ac)) {

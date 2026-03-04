@@ -32,6 +32,10 @@ function GlobalChat() {
 	const [userId, setUserId] = useState<string | null>(null);
 
 	useEffect(() => {
+		if (NO_CHAT_ROUTES.includes(location.pathname)) {
+			setUserId(null);
+			return;
+		}
 		getCurrentUser().then((u) => setUserId(u?.id ?? null));
 	}, [location.pathname]);
 

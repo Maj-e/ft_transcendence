@@ -34,47 +34,61 @@ export function useChatSocket(userId: string | null, events?: ChatSocketEvents) 
   useEffect(() => {
     if (!userId || !CHAT_SOCKET_URL) return;
 
-    const socket = io(`${CHAT_SOCKET_URL}/chat`, {
-      path: "/chat/socket.io/",
-      transports: ["websocket"],
-      autoConnect: true,
-    });
+    // Delay with setTimeout(0) so React StrictMode's immediate cleanup can
+    // cancel this before the socket is created, avoiding a phantom
+    // connect→disconnect that produces "connection interrupted" errors in
+    // the browser console during development.
+    let cancelled = false;
 
-    socketRef.current = socket;
+    const timer = setTimeout(() => {
+      if (cancelled) return;
 
-    socket.on("connect", () => {
-      setConnected(true);
-      socket.emit("chat:join", { userId });
-    });
+      const socket = io(`${CHAT_SOCKET_URL}/chat`, {
+        path: "/chat/socket.io/",
+        transports: ["websocket"],
+        autoConnect: true,
+      });
 
-    socket.on("disconnect", () => {
-      setConnected(false);
-    });
+      socketRef.current = socket;
 
-    socket.on("chat:message", (msg: ChatMessage) => {
-      eventsRef.current?.onMessage?.(msg);
-    });
+      socket.on("connect", () => {
+        setConnected(true);
+        socket.emit("chat:join", { userId });
+      });
 
-    socket.on("chat:read", (data: { readBy: string; count: number }) => {
-      eventsRef.current?.onRead?.(data);
-    });
+      socket.on("disconnect", () => {
+        setConnected(false);
+      });
 
-    socket.on("chat:typing", (data: { userId: string }) => {
-      eventsRef.current?.onTyping?.(data);
-    });
+      socket.on("chat:message", (msg: ChatMessage) => {
+        eventsRef.current?.onMessage?.(msg);
+      });
 
-    socket.on("chat:stopTyping", (data: { userId: string }) => {
-      eventsRef.current?.onStopTyping?.(data);
-    });
+      socket.on("chat:read", (data: { readBy: string; count: number }) => {
+        eventsRef.current?.onRead?.(data);
+      });
 
-    socket.on("chat:error", (data: { message: string }) => {
-      console.error("[chat:error]", data.message);
-      eventsRef.current?.onError?.(data);
-    });
+      socket.on("chat:typing", (data: { userId: string }) => {
+        eventsRef.current?.onTyping?.(data);
+      });
+
+      socket.on("chat:stopTyping", (data: { userId: string }) => {
+        eventsRef.current?.onStopTyping?.(data);
+      });
+
+      socket.on("chat:error", (data: { message: string }) => {
+        console.error("[chat:error]", data.message);
+        eventsRef.current?.onError?.(data);
+      });
+    }, 0);
 
     return () => {
-      socket.disconnect();
-      socketRef.current = null;
+      cancelled = true;
+      clearTimeout(timer);
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
+      }
       setConnected(false);
     };
   }, [userId]);

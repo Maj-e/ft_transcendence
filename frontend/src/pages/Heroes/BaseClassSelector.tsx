@@ -53,7 +53,6 @@ export default function BaseClassSelector() {
       });
       if (!res.ok) throw new Error("Failed to create character");
       const data = await res.json();
-      console.log("Character created:", data);
       // Redirect to HeroDetails page for the new character
       navigate(`/heroes/${data.id}`);
     } catch (err: any) {
