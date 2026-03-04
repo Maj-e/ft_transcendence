@@ -3,7 +3,7 @@ COMPOSE_FILE=docker-compose.yml
 # SERVICE=<nombre> para targets que operan sobre un servicio concreto
 SERVICE ?=
 
-.PHONY: all up restart rebuild down clean fclean install-local logs seed-test-users
+.PHONY: all up restart health rebuild down clean fclean install-local logs seed-test-users
 
 # ── Primera vez o tras cambiar Dockerfile / package.json ─────────────────────
 all:
@@ -39,6 +39,9 @@ logs:
 	else \
 		docker compose -f $(COMPOSE_FILE) logs --tail=50 -f $(SERVICE); \
 	fi
+
+health:
+	curl -k https://localhost:8443/api/health
 
 # ── Instalar dependencias locales para VS Code IntelliSense ──────────────────
 install-local:

@@ -67,10 +67,14 @@ export function castSpell(caster, players, action) {
     }
 
     let targetsToAffect = null;
+    let d20roll = null;
+    let attackMod = null;
     let rollResult = null;
     const alwaysHit = spell.effects.damage?.alwaysHit || spell.effects.aoeDamage?.alwaysHit || spell.effects.chainDamage?.alwaysHit;
     if (spell.target !== "self" && spell.target !== "ally" && !alwaysHit) {
-        rollResult = (caster.magicAttack ?? caster.magic) + rolld20();
+        d20roll    = rolld20();
+        attackMod  = caster.magicAttack ?? caster.magic ?? 0;
+        rollResult = attackMod + d20roll;
         targetsToAffect = targets.filter(t => rollResult >= t.armorClass);
     } else {
         targetsToAffect = targets;
@@ -84,10 +88,30 @@ export function castSpell(caster, players, action) {
             target: t.name,
             targetId: t.id,
             effects: applied,
+            d20: d20roll,
+            attackMod,
             roll: rollResult,
-            armorClass: t.armorClass
+            armorClass: t.armorClass,
+            hit: true,
         });
     });
+
+    // Track targets that were in range but the roll didn't beat their AC (misses)
+    if (d20roll !== null) {
+        const hitIds = new Set(targetsToAffect.map(t => t.id));
+        targets.filter(t => !hitIds.has(t.id)).forEach(t => {
+            effectsLog.push({
+                target: t.name,
+                targetId: t.id,
+                effects: null,
+                d20: d20roll,
+                attackMod,
+                roll: rollResult,
+                armorClass: t.armorClass,
+                hit: false,
+            });
+        });
+    }
 
     // Set cooldown
     caster.cooldowns[action.spellId] = spell.cooldown;

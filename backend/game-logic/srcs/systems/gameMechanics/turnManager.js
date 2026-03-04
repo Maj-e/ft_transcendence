@@ -402,15 +402,33 @@ class   TurnManager {
         currentPlayer.hasCommitted = true;
         
         if (combatResult.hit) {
-            const dmgText = combatResult.damage != null ? ` → ${combatResult.damage} damage` : '';
-            this._addLog(`${currentPlayer.name} hits ${target.name}${dmgText}`, 'attack', { attackerId: currentPlayer.id, targetId: target.id });
+            const roll = combatResult.roll ?? 0;
+            const attackMod = combatResult.attackValue ?? 0;
+            const total = roll + attackMod;
+            const ac = combatResult.defenderAC ?? '?';
+            const dmgText = combatResult.damage != null ? ` → ${combatResult.damage} dmg` : '';
+            const critText = roll === 20 ? '⚡CRIT ' : '';
+            this._addLog(
+                `${critText}${currentPlayer.name} hits ${target.name} (${roll}+${attackMod}=${total} vs AC ${ac})${dmgText}`,
+                'attack',
+                { attackerId: currentPlayer.id, targetId: target.id, roll, attackMod, total, ac, damage: combatResult.damage ?? 0 }
+            );
             if (target.isDead) this._addLog(`💀 ${target.name} has been slain!`, 'kill', { attackerId: currentPlayer.id, targetId: target.id });
             this._lastCombatResult = combatResult;
             return { success: true, _endTurn: true };
         }
         
         // Miss - the attack failed but the action was taken → end turn
-        this._addLog(`${currentPlayer.name} misses ${target.name}`, 'miss', { attackerId: currentPlayer.id, targetId: target.id });
+        const roll = combatResult.roll ?? 0;
+        const attackMod = combatResult.attackValue ?? 0;
+        const total = roll + attackMod;
+        const ac = combatResult.defenderAC ?? '?';
+        const critMissText = roll === 1 ? '💨FUMBLE ' : '';
+        this._addLog(
+            `${critMissText}${currentPlayer.name} misses ${target.name} (${roll}+${attackMod}=${total} vs AC ${ac})`,
+            'miss',
+            { attackerId: currentPlayer.id, targetId: target.id, roll, attackMod, total, ac }
+        );
         this._lastCombatResult = combatResult;
         return {
             success: true,
@@ -428,18 +446,37 @@ class   TurnManager {
             const spellName = spellData?.name ?? action.spellId;
             if (result.targets && result.targets.length > 0) {
                 for (const t of result.targets) {
+                    /* Build roll-detail string when a d20 was rolled (not self/ally/alwaysHit spells) */
+                    const rollDetail = (t.d20 != null && t.attackMod != null && t.armorClass != null)
+                        ? ` (${t.d20}+${t.attackMod}=${t.roll} vs AC ${t.armorClass})`
+                        : '';
+
+                    if (!t.hit) {
+                        /* Spell missed this specific target */
+                        const critMissText = t.d20 === 1 ? '💨FUMBLE ' : '';
+                        this._addLog(
+                            `${critMissText}${caster.name} casts ${spellName} on ${t.target} — MISS${rollDetail}`,
+                            'miss',
+                            { casterId: caster.id, targetId: t.targetId, spellId: action.spellId,
+                              roll: t.d20, attackMod: t.attackMod, total: t.roll, ac: t.armorClass }
+                        );
+                        continue;
+                    }
+
                     const parts = [];
-                    if (t.effects?.damage) parts.push(`${t.effects.damage} damage`);
-                    if (t.effects?.aoeDamage) parts.push(`${t.effects.aoeDamage} AoE damage`);
-                    if (t.effects?.chainDamage) parts.push(`${t.effects.chainDamage} chain damage`);
-                    if (t.effects?.heal) parts.push(`heals ${t.effects.heal} HP`);
-                    if (t.effects?.buff) parts.push('buff applied');
-                    if (t.effects?.debuff) parts.push('debuff applied');
+                    if (t.effects?.damage)      parts.push(`${t.effects.damage} dmg`);
+                    if (t.effects?.aoeDamage)   parts.push(`${t.effects.aoeDamage} AoE dmg`);
+                    if (t.effects?.chainDamage) parts.push(`${t.effects.chainDamage} chain dmg`);
+                    if (t.effects?.heal)        parts.push(`heals ${t.effects.heal} HP`);
+                    if (t.effects?.buff)        parts.push('buff applied');
+                    if (t.effects?.debuff)      parts.push('debuff applied');
                     const effectStr = parts.length > 0 ? ` → ${parts.join(', ')}` : '';
+                    const critText  = t.d20 === 20 ? '⚡CRIT ' : '';
                     this._addLog(
-                        `${caster.name} casts ${spellName} on ${t.target}${effectStr}`,
+                        `${critText}${caster.name} casts ${spellName} on ${t.target}${rollDetail}${effectStr}`,
                         'spell',
-                        { casterId: caster.id, targetId: t.targetId, spellId: action.spellId }
+                        { casterId: caster.id, targetId: t.targetId, spellId: action.spellId,
+                          roll: t.d20, attackMod: t.attackMod, total: t.roll, ac: t.armorClass }
                     );
                     // Check if target was killed
                     const targetPlayer = this.players.find(p => p.id === t.targetId);
