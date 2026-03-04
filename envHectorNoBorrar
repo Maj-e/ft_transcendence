@@ -21,6 +21,8 @@ JWT_EXPIRATION=7d
 # URLs
 # ============================================
 FRONTEND_URL=https://10.12.7.4:8443
+# Vite HMR host - set to the IP/hostname used to access the dev server
+VITE_HMR_HOST=10.12.7.4
 
 # ============================================
 # INTERNAL_SERVICE_SECRET, generar con openssl rand -hex 32
@@ -29,6 +31,10 @@ INTERNAL_SERVICE_SECRET=0f7a2c2f4b4bc6ccd8d7663cd91632c6391c689302335c90b7217027
 COOKIE_SECURE=true
 COOKIE_SAMESITE=none
 
+# ============================================
+# CSRF protection secret (generar con openssl rand -hex 32)
+# ============================================
+CSRF_SECRET=b99b5d5a14f30483f8c83dbe4ce3df1fa9494f9df8be29c129fbc8f3762ed3ae
 
 # ============================================
 # Gateway Configuration

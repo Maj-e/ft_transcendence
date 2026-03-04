@@ -69,19 +69,12 @@ export class GameService implements OnModuleInit {
     };
   }
 
-  async joinGame(gameId: string, userId: string, characterId: string) {
+  async joinGame(gameId: string, userId: string, name: string, classType: string) {
     const game = this.getGame(gameId);
 
-    const [coalitionInfo, dbCharacter] = await Promise.all([
-      this.characterService.resolveUserCoalition(userId),
-      this.characterService.fetchCharacterForUser(characterId, userId),
-    ]);
-
-    if (!dbCharacter) {
-      return { success: false, message: 'Character not found or does not belong to this user' };
-    }
-
-    return game.addPlayer(userId, dbCharacter.name, dbCharacter.className, coalitionInfo, dbCharacter);
+    // CharacterService/TypeORM unavailable (Alpine + better-sqlite3 incompatibility).
+    // Accept character info directly from the client for now.
+    return game.addPlayer(userId, name, classType, null, null);
   }
 
   startGame(gameId: string) {

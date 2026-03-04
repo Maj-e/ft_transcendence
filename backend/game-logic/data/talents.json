@@ -184,7 +184,7 @@
       "cooldown": 3,
       "cost": 28,
       "effects": {
-        "meleeDamage": 3
+        "meleeDamage": {"amount": 3}
       },
       "description": "Counter an attack with a powerful strike dealing +3 melee damage."
     }
@@ -275,7 +275,7 @@
       "cooldown": 3,
       "cost": 18,
       "effects": {
-        "armor": 3
+        "buff": {"armor": 3, "duration": 1}
       },
       "description": "Convert mana into a protective shield, gaining +3 Armor Class until your next turn."
     },
@@ -289,7 +289,7 @@
       "cooldown": 4,
       "cost": 34,
       "effects": {
-        "magic": 2
+        "buff": {"magic": 2, "duration": 1}
       },
       "description": "Amplify your next spell, gaining +2 magic attack for your next cast."
     }
@@ -337,10 +337,13 @@
       "class": "rogue",
       "name": "Stunning Arrow",
       "type": "active",
+      "target": "enemy",
+      "range": 15,
       "cooldown": 2,
       "cost": 10,
       "effects": {
-        "movement": -10
+        "rangedDamage": {"amount": 1},
+        "debuff": {"mov": -10, "duration": 1}
       },
       "description": "Fire a stunning arrow at an enemy, dealing minor damage and stunning them for 1 turn."
     },
@@ -350,6 +353,7 @@
       "class": "rogue",
       "name": "Shadow Step",
       "type": "active",
+      "target": "self",
       "cooldown": 3,
       "cost": 16,
       "effects": {
@@ -363,10 +367,12 @@
       "class": "rogue",
       "name": "Poison Dagger",
       "type": "active",
+      "target": "enemy",
+      "range": 1,
       "cooldown": 2,
       "cost": 10,
       "effects": {
-        "melee": 1,
+        "meleeDamage": {"amount": 1},
         "poison": 2
       },
       "description": "Coat your dagger with poison, dealing +1 melee damage and applying a poison effect that deals 2 damage over 3 turns."
@@ -375,14 +381,15 @@
       "id": "ta24",
       "talentId": "rogue_dodge",
       "class": "rogue",
-      "name": "Evasion",
+      "name": "Dodge",
       "type": "active",
+      "target": "self",
       "cooldown": 3,
       "cost": 10,
       "effects": {
-        "armor": 2
+        "buff": {"armor": 2, "duration": 1}
       },
-      "description": "Focus on evasion, gaining +2 Armor Class until your next turn."
+      "description": "Focus on dodging, gaining +2 Armor Class until your next turn."
     },
     {
       "id": "ta43",
@@ -434,7 +441,7 @@
       "cooldown": 2,
       "cost": 26,
       "effects": {
-        "melee": 2
+        "meleeDamage": {"amount": 2}
       },
       "description": "Strike twice, gaining +2 melee attack modifier for this action."
     },
@@ -449,7 +456,7 @@
       "cooldown": 3,
       "cost": 38,
       "effects": {
-        "melee": 4
+        "meleeDamage": {"amount": 4}
       },
       "description": "Deliver a devastating killing blow with +4 melee attack modifier."
     }
@@ -497,6 +504,8 @@
       "class": "ranger",
       "name": "Multi-Shot",
       "type": "active",
+      "target": "area",
+      "range": 15,
       "cooldown": 2,
       "cost": 12,
       "effects": {
@@ -510,6 +519,8 @@
       "class": "ranger",
       "name": "Trap Master",
       "type": "active",
+      "target": "area",
+      "range": 10,
       "cooldown": 3,
       "cost": 12,
       "effects": {
@@ -523,6 +534,7 @@
       "class": "ranger",
       "name": "Camouflage",
       "type": "active",
+      "target": "self",
       "cooldown": 3,
       "cost": 14,
       "effects": {
@@ -580,7 +592,7 @@
       "cooldown": 2,
       "cost": 20,
       "effects": {
-        "ranged": 2
+        "rangedDamage": {"amount": 2}
       },
       "description": "Take careful aim, gaining +2 ranged attack modifier for this shot."
     },
@@ -643,12 +655,14 @@
       "class": "barbarian",
       "name": "Earth Shatter",
       "type": "active",
+      "target": "area",
+      "range": 1,
       "cooldown": 3,
       "cost": 12,
       "effects": {
-        "melee_aoe": 2
+        "meleeDamage": {"amount": 2}
       },
-      "description": "Smash the ground with your weapon, dealing +2 melee damage to all enemies in a small area and knocking them back."
+      "description": "Smash the ground with your weapon, dealing +2 melee damage to all adjacent enemies."
     },
     {
       "id": "ta29",
@@ -656,10 +670,11 @@
       "class": "barbarian",
       "name": "Berserk",
       "type": "active",
+      "target": "self",
       "cooldown": 3,
       "cost": 14,
       "effects": {
-        "str": 3,
+        "buff": {"str": 3, "duration": 3},
         "hp_loss": 2
       },
       "description": "Enter a berserk state, gaining +3 Strength but losing 2 HP at the end of each turn for 3 turns."
@@ -670,12 +685,13 @@
       "class": "barbarian",
       "name": "Frenzy",
       "type": "active",
+      "target": "self",
       "cooldown": 2,
       "cost": 8,
       "effects": {
-        "melee": 2
+        "buff": {"melee": 2, "duration": 1}
       },
-      "description": "Go into a frenzy, gaining +2 melee attack modifier for your next attack. Usable once per battle."
+      "description": "Go into a frenzy, gaining +2 melee attack modifier for your next attack."
     },
     {
       "id": "ta31",
@@ -683,11 +699,11 @@
       "class": "barbarian",
       "name": "War Cry",
       "type": "active",
+      "target": "aoe_ally",
       "cooldown": 3,
       "cost": 15,
       "effects": {
-        "str": 1,
-        "armor": 1
+        "buff": {"str": 1, "armor": 1, "duration": 2}
       },
       "description": "Let out a powerful war cry, granting +1 Strength and +1 Armor Class to yourself and all allies for 2 turns."
     },
@@ -697,10 +713,11 @@
       "class": "barbarian",
       "name": "Iron Skin",
       "type": "active",
+      "target": "self",
       "cooldown": 3,
       "cost": 12,
       "effects": {
-        "armor": 3
+        "buff": {"armor": 3, "duration": 2}
       },
       "description": "Harden your skin, gaining +3 Armor Class for 2 turns."
     },
@@ -715,10 +732,9 @@
       "cooldown": 2,
       "cost": 18,
       "effects": {
-        "melee": 2,
-        "str": 1
+        "meleeDamage": {"amount": 3}
       },
-      "description": "Enter a rampage, gaining +2 melee and +1 Strength for your next attack."
+      "description": "Enter a rampage, dealing +3 melee damage to a nearby enemy."
     },
     {
       "id": "ta54",
@@ -731,7 +747,7 @@
       "cooldown": 3,
       "cost": 32,
       "effects": {
-        "melee_aoe": 3
+        "meleeDamage": {"amount": 3}
       },
       "description": "Unleash a devastating strike that deals +3 melee damage to all enemies in range."
     },

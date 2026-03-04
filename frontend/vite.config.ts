@@ -5,6 +5,7 @@ import path from "path";
 export default defineConfig(({ mode }) => {
 	const env = loadEnv(mode, process.cwd(), "");
 	const apiTarget = env.VITE_DEV_API_TARGET || process.env.VITE_DEV_API_TARGET;
+	const hmrHost = env.VITE_HMR_HOST || process.env.VITE_HMR_HOST || 'localhost';
 
 	return {
 		plugins: [react()],
@@ -23,7 +24,7 @@ export default defineConfig(({ mode }) => {
 				},
 				hmr: {
 					protocol: 'wss',
-					host: 'localhost',
+					host: hmrHost,
 					clientPort: 8443,
 				},
 				proxy: apiTarget ? {

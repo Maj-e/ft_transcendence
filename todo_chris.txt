@@ -12,9 +12,9 @@
 
 // scroll panels
 
-active talents for other people
+// active talents for other people
 
-coalition back and front
+//nope //coalition back and front
 
 boton back
 mejorar login
