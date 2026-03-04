@@ -317,6 +317,10 @@ export class AuthService {
   /**
    * Delega la validación de credenciales locales al Accounts Service.
    * Retorna un AuthenticatedUser si las credenciales son válidas.
+   *
+   * After a successful login, fires a background (non-blocking) sync of
+   * the user's 42 intra data so that profileData stays fresh even when
+   * logging in with email/password instead of OAuth2.
    */
   async loginWithLocalCredentials(email: string, password: string): Promise<AuthenticatedUser> {
     const url = `${authConfig.accountsServiceUrl}/login-local`;
@@ -359,6 +363,11 @@ export class AuthService {
 
       const account = await response.json() as AccountResult["account"];
 
+      // ── Fire-and-forget: sync 42 intra data in background ──
+      if (account.ftId) {
+        this.syncFtDataInBackground(account.ftId).catch(() => {});
+      }
+
       return {
         accountId: account.id,
         login: account.login,
@@ -374,6 +383,138 @@ export class AuthService {
       throw new InternalServerErrorException(
         "Accounts Service is unavailable",
       );
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 42 INTRA AUTO-SYNC (best-effort, non-blocking)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Obtains an application-level token from the 42 API using the
+   * client_credentials grant.  This token can call public endpoints
+   * like /v2/users/:id without a user-specific OAuth2 token.
+   *
+   * @returns The access_token string, or null on failure.
+   */
+  private async getAppToken(): Promise<string | null> {
+    if (!authConfig.ft.clientId || !authConfig.ft.clientSecret) {
+      this.logger.warn("42 OAuth credentials not set — skipping app token request");
+      return null;
+    }
+
+    const body = new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: authConfig.ft.clientId,
+      client_secret: authConfig.ft.clientSecret,
+    });
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
+
+    try {
+      const response = await fetch(authConfig.ft.tokenUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString(),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorText = await response.text().catch(() => "");
+        this.logger.error(`App token request failed (${response.status}): ${errorText}`);
+        return null;
+      }
+
+      const data = (await response.json()) as { access_token: string };
+      return data.access_token;
+    } catch (error: any) {
+      clearTimeout(timeout);
+      this.logger.error(`App token request error: ${error.message}`);
+      return null;
+    }
+  }
+
+  /**
+   * Fetches a user's public profile from /v2/users/:ftId using an
+   * application token (client_credentials).  The response shape is
+   * identical to /v2/me so we reuse FtApiUserResponse.
+   *
+   * @returns The raw 42 user object, or null on failure.
+   */
+  private async fetchUserByFtId(ftId: number, appToken: string): Promise<FtApiUserResponse | null> {
+    const url = `https://api.intra.42.fr/v2/users/${ftId}`;
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
+
+    try {
+      const response = await fetch(url, {
+        headers: { Authorization: `Bearer ${appToken}` },
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        const errorText = await response.text().catch(() => "");
+        this.logger.error(`Fetch user ${ftId} failed (${response.status}): ${errorText}`);
+        return null;
+      }
+
+      return (await response.json()) as FtApiUserResponse;
+    } catch (error: any) {
+      clearTimeout(timeout);
+      this.logger.error(`Fetch user ${ftId} error: ${error.message}`);
+      return null;
+    }
+  }
+
+  /**
+   * Best-effort background sync of a user's 42 intra data.
+   *
+   * Flow:
+   *   1. Obtain an app-level token (client_credentials grant)
+   *   2. GET /v2/users/:ftId → raw user data
+   *   3. GET /v2/users/:ftId/coalitions → coalition info
+   *   4. POST Accounts /find-or-create → upsert the fresh data
+   *
+   * This method NEVER throws — all errors are logged and swallowed so
+   * the local login flow is never interrupted.
+   */
+  private async syncFtDataInBackground(ftId: number): Promise<void> {
+    try {
+      this.logger.log(`[sync-42] Starting background sync for ftId=${ftId}`);
+
+      // 1. App token
+      const appToken = await this.getAppToken();
+      if (!appToken) {
+        this.logger.warn("[sync-42] Could not obtain app token — aborting sync");
+        return;
+      }
+
+      // 2. Fetch user data
+      const ftUser = await this.fetchUserByFtId(ftId, appToken);
+      if (!ftUser) {
+        this.logger.warn(`[sync-42] Could not fetch user ${ftId} — aborting sync`);
+        return;
+      }
+
+      // 3. Transform + enrich with coalition
+      const accountPayload = this.transformFtUser(ftUser);
+      const coalitionData = await this.fetchUserCoalition(ftId, appToken);
+      accountPayload.profileData.coalition = coalitionData?.name ?? null;
+      accountPayload.profileData.coalitionColor = coalitionData?.color ?? null;
+
+      // 4. Upsert via Accounts Service (same endpoint used by OAuth2 callback)
+      await this.callAccountsService(accountPayload);
+
+      this.logger.log(`[sync-42] Background sync complete for ${ftUser.login} (ftId=${ftId})`);
+    } catch (error: any) {
+      // Never propagate — this is a best-effort background job
+      this.logger.error(`[sync-42] Background sync failed for ftId=${ftId}: ${error.message}`);
     }
   }
 

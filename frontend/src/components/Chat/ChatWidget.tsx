@@ -2,6 +2,7 @@
 //
 // Floating chat widget — toggle button + panel with conversation list / messages.
 // Completely independent from the game chat.
+// 100% Tailwind — no external CSS file.
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useChatSocket } from "../../hooks/useChatSocket";
@@ -15,7 +16,6 @@ import {
   type ConversationPreview,
 } from "../../lib/chatApi";
 import { apiFetch } from "../../lib/api";
-import "./Chat.css";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -45,7 +45,7 @@ function getInitial(name: string): string {
 // ── Icons ──────────────────────────────────────────────────────────────────
 
 const ChatIcon = () => (
-  <svg viewBox="0 0 24 24">
+  <svg viewBox="0 0 24 24" className="h-6 w-6 fill-white">
     <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.17L4 17.17V4h16v12z" />
     <path d="M7 9h10v2H7zm0-3h10v2H7zm0 6h7v2H7z" />
   </svg>
@@ -65,13 +65,13 @@ const BackIcon = () => (
 );
 
 const SendIcon = () => (
-  <svg viewBox="0 0 24 24">
+  <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white">
     <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
   </svg>
 );
 
 const EmptyIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="mb-3 h-12 w-12 opacity-50">
     <path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
   </svg>
 );
@@ -319,12 +319,15 @@ export default function ChatWidget({ currentUserId, userNames = {} }: ChatWidget
   // ── Render ───────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center chat-widget">
+    <div className="fixed bottom-5 right-5 z-[10000] font-sans">
       {/* Toggle Button */}
-      <button className="chat-toggle-btn" onClick={() => setOpen(!open)}>
+      <button
+        className="relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 shadow-[0_4px_20px_rgba(99,102,241,0.4)] transition-transform hover:scale-[1.08] hover:shadow-[0_6px_25px_rgba(99,102,241,0.5)]"
+        onClick={() => setOpen(!open)}
+      >
         {open ? <CloseIcon /> : <ChatIcon />}
         {!open && totalUnread > 0 && (
-          <span className="chat-unread-badge">
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white shadow-[0_2px_8px_rgba(239,68,68,0.4)]">
             {totalUnread > 99 ? "99+" : totalUnread}
           </span>
         )}
@@ -332,12 +335,12 @@ export default function ChatWidget({ currentUserId, userNames = {} }: ChatWidget
 
       {/* Chat Panel */}
       {open && (
-        <div className="chat-panel">
+        <div className="fixed bottom-[90px] right-5 flex h-[520px] w-[380px] flex-col overflow-hidden rounded-2xl border border-indigo-500/20 bg-[rgba(15,15,25,0.95)] shadow-[0_20px_60px_rgba(0,0,0,0.5)] backdrop-blur-xl max-[480px]:right-2.5 max-[480px]:bottom-20 max-[480px]:h-[calc(100vh-120px)] max-[480px]:w-[calc(100vw-20px)]">
           {/* Header */}
-          <div className="chat-panel-header">
+          <div className="flex min-h-[52px] items-center gap-2.5 border-b border-indigo-500/15 bg-indigo-500/10 px-4 py-3.5">
             {view === "conversation" && (
               <button
-                className="chat-back-btn"
+                className="flex items-center rounded-md border-none bg-transparent p-1 text-slate-400 transition-colors hover:bg-white/5 hover:text-slate-200"
                 onClick={() => {
                   setView("list");
                   setActiveConv(null);
@@ -346,59 +349,64 @@ export default function ChatWidget({ currentUserId, userNames = {} }: ChatWidget
                 <BackIcon />
               </button>
             )}
-            <h3>
-              {view === "list"
-                ? "Messages"
-                : getName(activeConv || "")}
+            <h3 className="m-0 flex-1 text-[15px] font-semibold text-slate-200">
+              {view === "list" ? "Messages" : getName(activeConv || "")}
             </h3>
             <div
-              className={`chat-connection-dot ${connected ? "connected" : "disconnected"}`}
+              className={`h-2 w-2 flex-shrink-0 rounded-full ${
+                connected
+                  ? "bg-green-500 shadow-[0_0_6px_rgba(34,197,94,0.5)]"
+                  : "bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.5)]"
+              }`}
               title={connected ? "Connected" : "Disconnected"}
             />
-            <button className="chat-close-btn" onClick={() => setOpen(false)}>
+            <button
+              className="flex items-center rounded-md border-none bg-transparent p-1 text-slate-400 transition-colors hover:text-slate-200"
+              onClick={() => setOpen(false)}
+            >
               <CloseIcon />
             </button>
           </div>
 
           {/* Content */}
           {view === "list" ? (
-            <div className="chat-conversations">
+            <div className="flex-1 overflow-y-auto p-2">
               {conversations.length === 0 ? (
-                <div className="chat-empty">
+                <div className="flex h-full flex-col items-center justify-center p-5 text-center text-slate-500">
                   <EmptyIcon />
-                  <p>No conversations yet</p>
-                  <p style={{ fontSize: 12, marginTop: 4, color: "#475569" }}>
-                    Visit a friend's profile to start chatting
+                  <p className="m-0 text-sm">No conversations yet</p>
+                  <p className="m-0 mt-1 text-xs text-slate-600">
+                    Visit a friend&apos;s profile to start chatting
                   </p>
                 </div>
               ) : (
                 conversations.map((conv) => (
                   <div
                     key={conv.id}
-                    className="chat-conv-item"
+                    className="flex cursor-pointer items-center gap-3 rounded-[10px] px-3 py-2.5 transition-colors hover:bg-indigo-500/[0.08]"
                     onClick={() => openConversation(conv.otherUserId)}
                   >
-                    <div className="chat-conv-avatar">
+                    <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-purple-500 text-base font-semibold text-white">
                       {getInitial(getName(conv.otherUserId))}
                     </div>
-                    <div className="chat-conv-info">
-                      <div className="chat-conv-name">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-medium text-slate-200">
                         {getName(conv.otherUserId)}
                       </div>
-                      <div className="chat-conv-preview">
+                      <div className="truncate text-xs text-slate-500">
                         {conv.lastMessage
                           ? conv.lastMessage.content
                           : "No messages yet"}
                       </div>
                     </div>
-                    <div className="chat-conv-meta">
+                    <div className="flex-shrink-0 text-right">
                       {conv.lastMessage && (
-                        <div className="chat-conv-time">
+                        <div className="text-[11px] text-slate-500">
                           {formatTime(conv.lastMessage.createdAt)}
                         </div>
                       )}
                       {conv.unreadCount > 0 && (
-                        <div className="chat-conv-unread">
+                        <div className="mt-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-[9px] bg-indigo-500 px-1 text-[11px] font-semibold text-white">
                           {conv.unreadCount}
                         </div>
                       )}
@@ -410,20 +418,30 @@ export default function ChatWidget({ currentUserId, userNames = {} }: ChatWidget
           ) : (
             <>
               {/* Messages */}
-              <div className="chat-messages">
+              <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto px-4 py-3">
                 {messages.map((msg) => (
                   <div
                     key={msg.id}
-                    className={`chat-msg ${msg.senderId === currentUserId ? "sent" : "received"}`}
+                    className={`max-w-[80%] break-words rounded-xl px-3 py-2 text-[13px] leading-[1.4] ${
+                      msg.senderId === currentUserId
+                        ? "self-end rounded-br-sm bg-gradient-to-br from-indigo-500 to-violet-600 text-white"
+                        : "self-start rounded-bl-sm bg-white/[0.06] text-slate-200"
+                    }`}
                   >
                     {msg.content}
-                    <div className="chat-msg-time">
+                    <div
+                      className={`mt-1 text-[10px] ${
+                        msg.senderId === currentUserId
+                          ? "text-white/40"
+                          : "text-slate-500"
+                      }`}
+                    >
                       {formatMsgTime(msg.createdAt)}
                     </div>
                   </div>
                 ))}
                 {activeConv && typingUsers.has(activeConv) && (
-                  <div className="chat-typing-indicator">
+                  <div className="py-1 text-xs italic text-slate-400">
                     {getName(activeConv)} is typing...
                   </div>
                 )}
@@ -431,9 +449,9 @@ export default function ChatWidget({ currentUserId, userNames = {} }: ChatWidget
               </div>
 
               {/* Input */}
-              <div className="chat-input-area">
+              <div className="flex gap-2 border-t border-indigo-500/15 p-3">
                 <input
-                  className="chat-input"
+                  className="flex-1 rounded-full border border-indigo-500/20 bg-white/5 px-4 py-2 text-[13px] text-slate-200 outline-none transition-colors placeholder:text-slate-600 focus:border-indigo-500/50"
                   type="text"
                   placeholder="Type a message..."
                   value={input}
@@ -447,7 +465,7 @@ export default function ChatWidget({ currentUserId, userNames = {} }: ChatWidget
                   maxLength={2000}
                 />
                 <button
-                  className="chat-send-btn"
+                  className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 transition-transform hover:scale-[1.08] disabled:scale-100 disabled:cursor-not-allowed disabled:opacity-40"
                   onClick={handleSend}
                   disabled={!input.trim()}
                 >

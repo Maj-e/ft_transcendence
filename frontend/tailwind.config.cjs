@@ -27,6 +27,10 @@ module.exports = {
           },
           "100%": { transform: "translateX(-50%) scale(1)" },
         },
+        chatSlideUp: {
+          "0%": { opacity: "0", transform: "translateY(20px) scale(0.95)" },
+          "100%": { opacity: "1", transform: "translateY(0) scale(1)" },
+        },
       },
       animation: {
         "spin-cw": "spin-cw 160s linear infinite",
