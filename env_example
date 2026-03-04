@@ -6,25 +6,35 @@
 # ============================================
 FT_CLIENT_ID=
 FT_CLIENT_SECRET=
-FT_REDIRECT_URI=https://TU_IP:8443/api/auth/callback
+FT_REDIRECT_URI=https://TUIP:8443/api/auth/callback
 
 # ============================================
 # JWT Secret (generar con: node -e "console.log(require('crypto').randomBytes(64).toString('hex'))")
+# JWT_SECRET=<TOKEN generado con 
+# NEW_SECRET=$(openssl rand -base64 64 | tr -d '\n')
+# make echo $NEW_SECRET
 # ============================================
-JWT_SECRET=<TOKEN generado con "openssl rand -base64 128">
+JWT_SECRET=
 JWT_EXPIRATION=7d
 
 # ============================================
 # URLs
 # ============================================
-FRONTEND_URL=https://TU_IP:8443
+FRONTEND_URL=https://TUIP:8443
+# Vite HMR host - set to the IP/hostname used to access the dev server
+VITE_HMR_HOST=TUIP
 
 # ============================================
 # INTERNAL_SERVICE_SECRET, generar con openssl rand -hex 32
 # ============================================
-INTERNAL_SERVICE_SECRET=************************************
+INTERNAL_SERVICE_SECRET=
 COOKIE_SECURE=true
-COOKIE_SAMESITE=lax
+COOKIE_SAMESITE=none
+
+# ============================================
+# CSRF protection secret (generar con openssl rand -hex 32)
+# ============================================
+CSRF_SECRET=
 
 # ============================================
 # Gateway Configuration
@@ -37,7 +47,7 @@ GATEWAY_PORT=3000
 # ============================================
 USERS_SERVICE_URL=http://users:3000
 AUTH_SERVICE_URL=http://auth:3000
-GAME_CHAT_SERVICE_URL=http://game_chat:3000
+CHAT_SERVICE_URL=http://chat:3000
 GAME_SERVICE_URL=http://game:3000
 DASHBOARD_SERVICE_URL=http://dashboard:3000
 NOTIFICATION_SERVICE_URL=http://notification:3000
@@ -50,21 +60,14 @@ HEALTH_SERVICE_PORT=3001
 MONITOR_SERVICE_PORT=3003
 USERS_SERVICE_PORT=3004
 AUTH_SERVICE_PORT=3005
-GAME_CHAT_SERVICE_PORT=3006
+CHAT_SERVICE_PORT=3006
 GAME_SERVICE_PORT=3007
 DASHBOARD_SERVICE_PORT=3008
 NOTIFICATION_SERVICE_PORT=3009
 
 # ============================================
-# Security: Inter-service authentication
-# Shared secret for service-to-service calls (x-service-secret header)
-# Generate with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# Game Database (PostgreSQL)
 # ============================================
-INTERNAL_SERVICE_SECRET=
-
-# ============================================
-# Security: CSRF protection
-# Secret used for HMAC-SHA256 CSRF token generation
-# Generate with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-# ============================================
-CSRF_SECRET=
+GAME_DB_USER=game
+GAME_DB_PASSWORD=game_secret
+GAME_DB_NAME=game_db

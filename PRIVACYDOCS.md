@@ -1,7 +1,7 @@
 Privacy Policy
 
 Project: ft_transcendence
-Last updated: [insert date]
+Last updated: March 05 2026
 
 1. Introduction
 
