@@ -70,10 +70,19 @@ export class GameService implements OnModuleInit {
     };
   }
 
-  async joinGame(gameId: string, userId: string, name: string, classType: string) {
+  async joinGame(gameId: string, userId: string, characterId: string) {
     const game = this.getGame(gameId);
-    const coalitionInfo = await this.characterService.resolveUserCoalition(userId);
-    return game.addPlayer(userId, name, classType, coalitionInfo);
+
+    const [coalitionInfo, dbCharacter] = await Promise.all([
+      this.characterService.resolveUserCoalition(userId),
+      this.characterService.fetchCharacterForUser(characterId, userId),
+    ]);
+
+    if (!dbCharacter) {
+      return { success: false, message: 'Character not found or does not belong to this user' };
+    }
+
+    return game.addPlayer(userId, dbCharacter.name, dbCharacter.className, coalitionInfo, dbCharacter);
   }
 
   startGame(gameId: string) {

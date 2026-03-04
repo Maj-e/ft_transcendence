@@ -17,11 +17,13 @@ function loadTalents() {
         const talentsPath = join(__dirname, '../../../data/talents.json');
         const data = JSON.parse(readFileSync(talentsPath, 'utf-8'));
         
-        // Convert from class-organized format to flat ID-indexed format
+        // Convert from class-organized format to flat talentId-indexed format
+        // Keys must be talentId (e.g. "fighter_power_strike") because that is
+        // what CharacterFactory, the player-service DB, and all callers use.
         talents = {};
         for (const className in data) {
             for (const talent of data[className]) {
-                talents[talent.id] = talent;
+                talents[talent.talentId] = talent;
             }
         }
         

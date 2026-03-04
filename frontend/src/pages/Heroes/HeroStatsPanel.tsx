@@ -33,7 +33,7 @@ export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem: _s
           <HeroModelViewer classType={hero.class} />
         </div>
         <div className="hero-total-stats-block">
-          <ul className="grid grid-cols-2 gap-x-2 gap-y-2 p-0 m-0 text-white">
+          <ul className="grid grid-cols-2 gap-x-5 gap-y-2 p-0 m-0 text-white">
             {Object.entries(hero.stats).map(([key, value]) => (
               <li key={key} className="uppercase flex items-center justify-between ">
                 <span className="font-semibold">{key}</span>
@@ -63,7 +63,7 @@ export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem: _s
                     <span className="text-3xl">+</span>
                   </button>
                 ) : (
-                  <button className="w-24 h-10 flex items-center justify-center rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-2xl focus:outline-none ml-2 transition-all duration-200" title="Moins" onClick={() => onUnequip(selectedItem!)}>
+                  <button className="w-24 h-10 flex items-center justify-center rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-2xl focus:outline-none ml-2 transition-all duration-200" title="Sell" onClick={() => onUnequip(selectedItem!)}>
                     <span className="text-3xl">-</span>
                   </button>
                 )}
@@ -71,6 +71,12 @@ export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem: _s
               <div className="text-[#c4a35a] mb-2">{selectedItem.type}</div>
               <div className="mb-2">{selectedItem.description}</div>
               <div className="mb-2">Cost: {selectedItem.cost}</div>
+              {selectedItem.costMP != null && (
+                <div className="mb-1"><span className="font-semibold">MP cost</span>: {selectedItem.costMP}</div>
+              )}
+              {selectedItem.cooldown != null && (
+                <div className="mb-1"><span className="font-semibold">Cooldown</span>: {selectedItem.cooldown} turns</div>
+              )}
               {selectedItem.stats && Object.keys(selectedItem.stats).length > 0 && (
                 <ul className="list-none p-0 m-0">
                   {Object.entries(selectedItem.stats).map(([key, value]) => (

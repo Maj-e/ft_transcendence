@@ -203,6 +203,10 @@ services:
       - ./backend/game-service:/app
       - ./backend/game-logic:/app/node_modules/@game/logic
       - /app/node_modules
+    environment:
+      - PLAYER_SERVICE_URL=http://player:3000
+      - ACCOUNTS_SERVICE_URL=http://users:3000
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-}
     networks:
       - service-net
 

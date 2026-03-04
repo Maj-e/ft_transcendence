@@ -38,14 +38,17 @@ export default function HeroDetails() {
     const bonuses: Record<string, number> = {};
     const ownedTalentIds = new Set<string>(rawHero.talents ?? []);
     const equippedItemIds = new Set<string>(rawHero.equippedItems ?? []);
+    const equippedWeaponIds = new Set<string>(rawHero.equippedWeapons ?? []);
 
     items.forEach(item => {
       const isPassiveTalent =
         item.type === 'talent' && item.subtype === 'passive' && ownedTalentIds.has(item.id);
       const isEquippedPassiveItem =
         equippedItemIds.has(item.id) && item.subtype === 'passive';
+      const isEquippedWeapon =
+        item.type === 'weapon' && equippedWeaponIds.has(item.id);
 
-      if (isPassiveTalent || isEquippedPassiveItem) {
+      if (isPassiveTalent || isEquippedPassiveItem || isEquippedWeapon) {
         Object.entries(item.stats ?? {}).forEach(([key, val]) => {
           bonuses[key] = (bonuses[key] ?? 0) + (val as number);
         });
@@ -70,13 +73,13 @@ export default function HeroDetails() {
         DEXTERITY: dex,
         CONSTITUTION: con,
         INTELLIGENCE: int_,
-        "Melee attack":    cap((rawHero.melee  ?? 0) + (bonuses.melee  ?? 0), 5),
-        "Ranged attack":   cap((rawHero.ranged ?? 0) + (bonuses.ranged ?? 0), 5),
-        "Magic attack":    cap((rawHero.magic  ?? 0) + (bonuses.magic  ?? 0), 5),
-        Movement: movement,
-        MaxHP:    maxHP,
+        MELEE:    cap((rawHero.melee  ?? 0) + (bonuses.melee  ?? 0), 5),
+        RANGED:   cap((rawHero.ranged ?? 0) + (bonuses.ranged ?? 0), 5),
+        MAGIC:    cap((rawHero.magic  ?? 0) + (bonuses.magic  ?? 0), 5),
         Armor:    armorClass,
-        Special:  (rawHero.talentPoints ?? 0) + (bonuses.talentPoints ?? 0),
+        Movement: movement,
+        "Hit points":    maxHP,
+        Mana:  (rawHero.magicPoints ?? 0) + (bonuses.magicPoints ?? 0),
         Money:    rawHero.currentCustomizationPoints,
       },
       available: [
@@ -110,12 +113,15 @@ export default function HeroDetails() {
               className: el.className,
               description: el.description ?? '',
               cost: el.cost ?? 0,
+              costMP: typeof el.raw?.costMP === 'number' ? el.raw.costMP : undefined,
+              cooldown: typeof el.raw?.cooldown === 'number' ? el.raw.cooldown : undefined,
               subtype: el.raw?.type ?? '',
               category: el.raw?.category ?? '',
               stats: Object.fromEntries(
                 Object.entries({
                   ...(typeof el.raw?.effects === 'object' && el.raw.effects !== null ? el.raw.effects as Record<string, unknown> : {}),
                   ...(typeof el.raw?.effect === 'object' && el.raw.effect !== null ? el.raw.effect as Record<string, unknown> : {}),
+                  ...(typeof el.raw?.bonus === 'object' && el.raw.bonus !== null ? el.raw.bonus as Record<string, unknown> : {}),
                 }).filter(([, v]) => typeof v === 'number')
               ) as Record<string, number>,
             }))

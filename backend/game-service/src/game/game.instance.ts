@@ -1,4 +1,4 @@
-import { TurnManager, CharacterFactory, map, getAllSpells } from "@game/logic";
+import { TurnManager, CharacterFactory, map, getAllSpells, applyTalents, getWeapon } from "@game/logic";
 import { CoalitionInfo, normalizeCoalitionName, resolveCoalitionColor } from "../shared/coalitions";
 
 const TEAMS = ['red', 'blue'];
@@ -22,17 +22,82 @@ export class GameInstance {
         this.turnManager = new TurnManager([], map, gameMode);
     }
 
-    addPlayer(userId:string, name:string, classType:string, coalitionInfo?: CoalitionInfo | null) {
+    /**
+     * Hydrates a game-logic character instance from a persisted DB record.
+     * Base stats, inventory, talents, spells and equipped items are all
+     * restored.  `applyTalents` is called to recompute passive bonuses and
+     * derived stats; currentHP is then restored from the DB value so that
+     * damage taken between sessions is preserved.
+     */
+    private hydrateFromDbCharacter(dbChar: any) {
+        const char = CharacterFactory.create(dbChar.className, dbChar.name);
+
+        // Base stats (may differ from class defaults due to upgrades)
+        char.str    = dbChar.str    ?? char.str;
+        char.dex    = dbChar.dex    ?? char.dex;
+        char.int    = dbChar.int    ?? char.int;
+        char.con    = dbChar.con    ?? char.con;
+        char.melee  = dbChar.melee  ?? char.melee;
+        char.ranged = dbChar.ranged ?? char.ranged;
+        char.magic  = dbChar.magic  ?? char.magic;
+
+        // Progression arrays
+        char.inventory      = [...(dbChar.inventory      ?? [])];
+        char.talents        = [...(dbChar.talents        ?? [])];
+        char.spells         = [...(dbChar.spells         ?? [])];
+        char.equippedSpells  = [...(dbChar.equippedSpells  ?? [])];
+        char.equippedTalents = [...(dbChar.equippedTalents ?? [])];
+        char.equippedItems   = [...(dbChar.equippedItems   ?? [])];
+        char.equippedPotion  = dbChar.equippedPotion ?? null;
+
+        // Convert equippedWeapons from ID strings to weapon data objects,
+        // matching what BaseClass.equipWeapon() stores in each slot.
+        char.equippedWeapons = (dbChar.equippedWeapons ?? []).map((wId: string) => {
+            try { return getWeapon(wId); } catch { return null; }
+        }).filter(Boolean);
+
+        // Set the active weapon (char.weapon) from the first equipped slot,
+        // falling back to the first inventory entry if no equipped weapon.
+        const primaryWeaponId = dbChar.equippedWeapons?.[0] ?? dbChar.inventory?.[0];
+        if (primaryWeaponId) {
+            try {
+                char.weapon = getWeapon(primaryWeaponId);
+            } catch {
+                // weapon id not in catalog — keep class default
+            }
+        }
+
+        // Apply passive talent bonuses and recalculate derived stats
+        applyTalents(char);
+
+        // Sync maxMagicPoints with talent bonuses (applyTalents updates
+        // char.magicPoints but not maxMagicPoints used during gameplay)
+        if (typeof char.maxMagicPoints === 'number') {
+            const bonusMP = char.bonuses?.magicPoints ?? 0;
+            char.maxMagicPoints    = 10 + bonusMP;
+            char.currentMagicPoints = char.maxMagicPoints;
+        }
+
+        // Restore current HP from DB (preserves damage between sessions)
+        char.currentHP = dbChar.currentHP ?? char.maxHP;
+
+        return char;
+    }
+
+    addPlayer(userId:string, name:string, classType:string, coalitionInfo?: CoalitionInfo | null, dbCharacter?: any) {
         const existing = this.getPlayer(userId);
         if (existing) return { success: true, playerId: userId, state: this.state() };
 
         if (this.started)
             return { success:false, message:"Game already started" };
 
-        if (!this.turnManager.isValidName(name))
+        const charName = dbCharacter?.name ?? name;
+        if (!this.turnManager.isValidName(charName))
             return { success:false, message:"Name taken" };
 
-        const char = CharacterFactory.create(classType, name);
+        const char = dbCharacter
+            ? this.hydrateFromDbCharacter(dbCharacter)
+            : CharacterFactory.create(classType, name);
         char.id = userId;
         char.position = this.turnManager.generateRandomPosition();
         if (coalitionInfo) {

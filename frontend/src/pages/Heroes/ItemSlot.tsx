@@ -8,6 +8,8 @@ export type Item = {
   description: string;
   stats: Record<string, number>;
   cost?: number;
+  costMP?: number;
+  cooldown?: number;
   className?: string;
   subtype?: string;   // talents: 'active' | 'passive'
   category?: string;  // items: 'potion' | etc

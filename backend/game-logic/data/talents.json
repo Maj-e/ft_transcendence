@@ -210,7 +210,7 @@
       "type": "passive",
       "cost": 6,
       "effects": {
-        "mana": 3
+        "magicPoints": 3
       },
       "description": "Increase your maximum mana by 3 points."
     },
