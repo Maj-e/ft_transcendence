@@ -13,33 +13,29 @@ export default function Web() {
 	const [lastError, setLastError] = useState<string | null>(null);
 
 	useEffect(() => {
-		const socket = io(window.location.origin, {
-			path: "/api/prueba/socket.io",
-		});
-
-		socketRef.current = socket;
-
-		const onHelloWorld = (data: HelloWorldPayload) => {
-			setLastMessage(data.message);
-		};
-
-		socket.on("helloWorld", onHelloWorld);
-		socket.on("connect", () => setStatus("connected"));
-		socket.on("disconnect", () => setStatus("disconnected"));
-		socket.on("connect_error", (err) => {
-			setStatus("error");
-			setLastError(err?.message ?? "connect_error");
-		});
-
-		return () => {
-			socket.off("helloWorld", onHelloWorld);
-			socket.off("connect");
-			socket.off("disconnect");
-			socket.off("connect_error");
-			socket.disconnect();
-			socketRef.current = null;
-		};
-	}, []);
+			const socket = io(window.location.origin, {
+				path: "/api/prueba/socket.io",
+			});
+			socketRef.current = socket;
+			const onHelloWorld = (data: HelloWorldPayload) => {
+				setLastMessage(data.message);
+			};
+			socket.on("helloWorld", onHelloWorld);
+			socket.on("connect", () => setStatus("connected"));
+			socket.on("disconnect", () => setStatus("disconnected"));
+			socket.on("connect_error", (err) => {
+				setStatus("error");
+				setLastError(err?.message ?? "connect_error");
+			});
+			return () => {
+				socket.off("helloWorld", onHelloWorld);
+				socket.off("connect");
+				socket.off("disconnect");
+				socket.off("connect_error");
+				socket.disconnect();
+				socketRef.current = null;
+			};
+		}, []);
 
 	const sendHello = () => {
 		socketRef.current?.emit("hello", { from: "web" });

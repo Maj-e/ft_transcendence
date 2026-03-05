@@ -1,10 +1,11 @@
 // backend/gateway/src/routes/health.route.ts
 
-import { Request, Response } from "express";
+import type { IncomingMessage, ServerResponse } from "http";
 import { buildHealthPayload } from "../config/services/health.config";
 
-/*Manejador de la ruta de salud del sistema*/
-export function handleHealth(req: Request, res: Response) {
+/*System health route handler*/
+export function handleHealth(req: IncomingMessage, res: ServerResponse) {
   const payload = buildHealthPayload();
-  res.status(200).json(payload); // Express se encarga de headers y stringify
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(payload));
 }

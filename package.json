@@ -1,0 +1,25 @@
+{
+  "name": "ft_transcendence",
+  "private": true,
+  "scripts": {
+    "dev:gateway": "dotenv -e .env -- npm run dev --prefix backend/gateway",
+    "dev:health": "dotenv -e .env -- sh -c 'PORT=$HEALTH_SERVICE_PORT npm run dev --prefix backend/services/health'",
+    "dev:monitor": "dotenv -e .env -- sh -c 'PORT=$MONITOR_SERVICE_PORT npm run dev --prefix backend/services/monitor'",
+    "dev:prueba": "dotenv -e .env -- sh -c 'PORT=$PRUEBA_SERVICE_PORT npm run dev --prefix backend/services/prueba'",
+    "dev:frontend": "dotenv -e .env -- npm run dev --prefix frontend",
+    "dev:mock-backend": "node scripts/mock-backend.mjs",
+    "dev:frontend:integration": "dotenv -e .env -- sh -c 'VITE_DEV_API_TARGET=${VITE_DEV_API_TARGET:-http://localhost:3100} npm run dev --prefix frontend'",
+    "dev:integration": "bash scripts/dev-integration.sh"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.7",
+    "@react-three/fiber": "^9.5.0",
+    "@types/three": "^0.182.0",
+    "framer-motion": "^12.34.3",
+    "recharts": "^3.7.0",
+    "three": "^0.182.0"
+  },
+  "devDependencies": {
+    "dotenv-cli": "^11.0.0"
+  }
+}

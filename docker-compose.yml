@@ -9,6 +9,7 @@ services:
       - /app/node_modules
     environment:
       - CHOKIDAR_USEPOLLING=true
+      - VITE_HMR_HOST=${VITE_HMR_HOST:-localhost}
     networks:
       - frontend-net
   gateway:
@@ -19,6 +20,8 @@ services:
     volumes:
       - ./backend/gateway:/app
       - /app/node_modules
+    environment:
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-}
     networks:
       - backend-net
       - service-net
@@ -37,11 +40,17 @@ services:
       context: ./backend/proxy
       dockerfile: Dockerfile
     container_name: proxy
+    restart: unless-stopped
+    depends_on:
+      - gateway
+      - frontend
+      - chat
     ports:
       - "8443:8443"
     networks:
       - frontend-net
       - backend-net
+      - service-net
 
   monitor:
     build:
@@ -54,16 +63,266 @@ services:
     networks:
       - service-net
 
-  prueba:
+  auth:
     build:
-      context: ./backend/services/prueba
+      context: ./backend/services/auth
       dockerfile: Dockerfile.dev
-    container_name: prueba
+    container_name: auth
     volumes:
-      - ./backend/services/prueba:/app
+      - ./backend/services/auth:/app
+      - ./shared:/app/shared
+      - /app/node_modules
+    environment:
+      - PORT=3000
+      - FT_CLIENT_ID=${FT_CLIENT_ID}
+      - FT_CLIENT_SECRET=${FT_CLIENT_SECRET}
+      - FT_REDIRECT_URI=${FT_REDIRECT_URI}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRATION=${JWT_EXPIRATION:-1h}
+      - JWT_REFRESH_EXPIRATION=${JWT_REFRESH_EXPIRATION:-7d}
+      - COOKIE_SECURE=${COOKIE_SECURE:-true}
+      - COOKIE_SAMESITE=${COOKIE_SAMESITE:-lax}
+      - COOKIE_MAX_AGE_MS=${COOKIE_MAX_AGE_MS:-3600000}
+      - FRONTEND_URL=${FRONTEND_URL:-https://localhost:8443}
+      - ACCOUNTS_SERVICE_URL=http://users:3000
+      - PLAYER_SERVICE_URL=http://player:3000
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-}
+      - CSRF_SECRET=${CSRF_SECRET:-}
+    networks:
+      - backend-net
+      - service-net
+    depends_on:
+      - gateway
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # ACCOUNTS (Identidad & Datos 42)
+  # ══════════════════════════════════════════════════════════════════════════
+
+  postgres-accounts:
+    image: postgres:16-alpine
+    container_name: postgres-accounts
+    environment:
+      - POSTGRES_USER=${ACCOUNTS_DB_USER:-accounts}
+      - POSTGRES_PASSWORD=${ACCOUNTS_DB_PASSWORD:-accounts_secret}
+      - POSTGRES_DB=${ACCOUNTS_DB_NAME:-accounts_db}
+    volumes:
+      - accounts-db-data:/var/lib/postgresql/data
+    networks:
+      - service-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ACCOUNTS_DB_USER:-accounts} -d ${ACCOUNTS_DB_NAME:-accounts_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  users:
+    build:
+      context: ./backend/services/users
+      dockerfile: Dockerfile.dev
+    container_name: users
+    volumes:
+      - ./backend/services/users:/app
+      - ./shared:/app/shared
+      - ./backend/game-logic:/app/node_modules/@game/logic
+      - /app/node_modules
+    environment:
+      - PORT=3000
+      - DB_HOST=postgres-accounts
+      - DB_PORT=5432
+      - DB_USER=${ACCOUNTS_DB_USER:-accounts}
+      - DB_PASSWORD=${ACCOUNTS_DB_PASSWORD:-accounts_secret}
+      - DB_NAME=${ACCOUNTS_DB_NAME:-accounts_db}
+      - DB_SYNC=true
+      - DB_LOGGING=false
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-}
+      - PLAYER_SERVICE_URL=http://player:3000
+      - FRIENDS_SERVICE_URL=http://friends:3000
+      - BCRYPT_SALT_ROUNDS=${BCRYPT_SALT_ROUNDS:-12}
+      - LOCKOUT_MAX_ATTEMPTS=${LOCKOUT_MAX_ATTEMPTS:-5}
+      - LOCKOUT_DURATION_MS=${LOCKOUT_DURATION_MS:-900000}
+    networks:
+      - backend-net
+      - service-net
+    depends_on:
+      postgres-accounts:
+        condition: service_healthy
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # PLAYER (Lógica de Juego / RPG)
+  # ══════════════════════════════════════════════════════════════════════════
+
+  postgres-player:
+    image: postgres:16-alpine
+    container_name: postgres-player
+    environment:
+      - POSTGRES_USER=${PLAYER_DB_USER:-player}
+      - POSTGRES_PASSWORD=${PLAYER_DB_PASSWORD:-player_secret}
+      - POSTGRES_DB=${PLAYER_DB_NAME:-player_db}
+    volumes:
+      - player-db-data:/var/lib/postgresql/data
+    networks:
+      - service-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PLAYER_DB_USER:-player} -d ${PLAYER_DB_NAME:-player_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  player:
+    build:
+      context: ./backend/services/player
+      dockerfile: Dockerfile.dev
+    container_name: player
+    volumes:
+      - ./backend/services/player:/app
+      - ./shared:/app/shared
+      - ./backend/game-logic:/app/node_modules/@game/logic
+      - /app/node_modules
+    environment:
+      - PORT=3000
+      - DB_HOST=postgres-player
+      - DB_PORT=5432
+      - DB_USER=${PLAYER_DB_USER:-player}
+      - DB_PASSWORD=${PLAYER_DB_PASSWORD:-player_secret}
+      - DB_NAME=${PLAYER_DB_NAME:-player_db}
+      - DB_SYNC=true
+      - DB_LOGGING=false
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-}
+    networks:
+      - backend-net
+      - service-net
+    depends_on:
+      postgres-player:
+        condition: service_healthy
+
+  game:
+    build:
+      context: ./backend/game-service
+      dockerfile: Dockerfile.dev
+    container_name: game
+    volumes:
+      - ./backend/game-service:/app
+      - ./backend/game-logic:/app/node_modules/@game/logic
+      - /app/node_modules
+    environment:
+      - PLAYER_SERVICE_URL=http://player:3000
+      - ACCOUNTS_SERVICE_URL=http://users:3000
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-}
+    networks:
+      - service-net
+
+  game_chat:
+    build:
+      context: ./backend/services/game_chat
+      dockerfile: Dockerfile.dev
+    container_name: game_chat
+    volumes:
+      - ./backend/services/game_chat:/app
       - /app/node_modules
     networks:
       - service-net
+
+  # ══════════════════════════════════════════════════════════════════════════
+  # FRIENDS (Sistema de Amistades)
+  # ══════════════════════════════════════════════════════════════════════════
+
+  postgres-friends:
+    image: postgres:16-alpine
+    container_name: postgres-friends
+    environment:
+      - POSTGRES_USER=${FRIENDS_DB_USER:-friends}
+      - POSTGRES_PASSWORD=${FRIENDS_DB_PASSWORD:-friends_secret}
+      - POSTGRES_DB=${FRIENDS_DB_NAME:-friends_db}
+    volumes:
+      - friends-db-data:/var/lib/postgresql/data
+    networks:
+      - service-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${FRIENDS_DB_USER:-friends} -d ${FRIENDS_DB_NAME:-friends_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  friends:
+    build:
+      context: ./backend/services/friends
+      dockerfile: Dockerfile.dev
+    container_name: friends
+    volumes:
+      - ./backend/services/friends:/app
+      - ./shared:/app/shared
+      - /app/node_modules
+    environment:
+      - PORT=3000
+      - DB_HOST=postgres-friends
+      - DB_PORT=5432
+      - DB_USER=${FRIENDS_DB_USER:-friends}
+      - DB_PASSWORD=${FRIENDS_DB_PASSWORD:-friends_secret}
+      - DB_NAME=${FRIENDS_DB_NAME:-friends_db}
+      - DB_SYNC=true
+      - DB_LOGGING=false
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-}
+    networks:
+      - backend-net
+      - service-net
+    depends_on:
+      postgres-friends:
+        condition: service_healthy
+
+  chat:
+    build:
+      context: ./backend/services/chat
+      dockerfile: Dockerfile.dev
+    container_name: chat
+    volumes:
+      - ./backend/services/chat:/app
+      - ./shared:/app/shared
+      - /app/node_modules
+    environment:
+      - PORT=3000
+      - DB_HOST=postgres-chat
+      - DB_PORT=5432
+      - DB_USER=${CHAT_DB_USER:-chat}
+      - DB_PASSWORD=${CHAT_DB_PASSWORD:-chat_secret}
+      - DB_NAME=${CHAT_DB_NAME:-chat_db}
+      - DB_SYNC=true
+      - DB_LOGGING=false
+      - INTERNAL_SERVICE_SECRET=${INTERNAL_SERVICE_SECRET:-}
+      - FRIENDS_SERVICE_URL=http://friends:3000
+      - FRONTEND_URL=${FRONTEND_URL:-https://localhost:8443}
+    networks:
+      - backend-net
+      - service-net
+    depends_on:
+      postgres-chat:
+        condition: service_healthy
+
+  postgres-chat:
+    image: postgres:16-alpine
+    container_name: postgres-chat
+    environment:
+      - POSTGRES_USER=${CHAT_DB_USER:-chat}
+      - POSTGRES_PASSWORD=${CHAT_DB_PASSWORD:-chat_secret}
+      - POSTGRES_DB=${CHAT_DB_NAME:-chat_db}
+    volumes:
+      - chat-db-data:/var/lib/postgresql/data
+    networks:
+      - service-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${CHAT_DB_USER:-chat} -d ${CHAT_DB_NAME:-chat_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  accounts-db-data:
+    name: accounts-db-data
+  player-db-data:
+    name: player-db-data
+  friends-db-data:
+    name: friends-db-data
+  chat-db-data:
+    name: chat-db-data
       
 networks:
   frontend-net:

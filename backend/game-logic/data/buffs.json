@@ -1,0 +1,28 @@
+{
+  "barbarian_rage": {
+    "id": "buff01",
+    "name": "Barbarian rage",
+    "duration": 2,
+    "effects": {
+      "str": 2
+    }
+  },
+
+  "stunned": {
+    "id": "buff02",
+    "name": "Stunned",
+    "duration": 1,
+    "effects": {
+      "armor": -3
+    }
+  },
+
+  "battle_focus": {
+    "id": "buff03",
+    "name": "Battle Focus",
+    "duration": 2,
+    "effects": {
+      "melee": 2
+    }
+  }
+}

@@ -6,7 +6,6 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-package-lock.json
 yarn.lock
 .pnpm-debug.log
 
@@ -82,3 +81,14 @@ proxy/letsencrypt/*
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+
+# =========================================
+# Cosas mías
+# =========================================
+docs/DOCUJUAN.MD
+
+# =========================================
+# Héctor
+# =========================================
+setup-local.sh
+docker-compose-override.yml
