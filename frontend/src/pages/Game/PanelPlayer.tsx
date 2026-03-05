@@ -270,10 +270,10 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
       {/* Base Stats — compact 2×2 grid */}
       <div style={sectionTitle}>Stats</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 8px', fontSize: 10 }}>
-        <StatRow label="STR" value={player.str} color="#cc6633" />
-        <StatRow label="DEX" value={player.dex} color="#33aa66" />
-        <StatRow label="CON" value={player.con} color="#aa6633" />
-        <StatRow label="INT" value={player.int} color="#6666cc" />
+        <StatRow label="STR" value={player.str + (player.bonuses?.str ?? 0)} color="#cc6633" />
+        <StatRow label="DEX" value={player.dex + (player.bonuses?.dex ?? 0)} color="#33aa66" />
+        <StatRow label="CON" value={player.con + (player.bonuses?.con ?? 0)} color="#aa6633" />
+        <StatRow label="INT" value={player.int + (player.bonuses?.int ?? 0)} color="#6666cc" />
       </div>
 
       {/* Derived — compact 2×3 grid */}
@@ -282,9 +282,9 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
         <StatRow label="AC" value={ac} />
         <StatRow label="Init" value={init >= 0 ? `+${init}` : `${init}`} />
         <StatRow label="Mov" value={mov} />
-        <StatRow label="Melee" value={meleeAtk >= 0 ? `+${meleeAtk}` : `${meleeAtk}`} />
-        <StatRow label="Range" value={rangedAtk >= 0 ? `+${rangedAtk}` : `${rangedAtk}`} />
-        <StatRow label="Magic" value={magicAtk >= 0 ? `+${magicAtk}` : `${magicAtk}`} />
+        <StatRow label="Melee" value={player.melee + (player.bonuses?.melee ?? 0)} />
+        <StatRow label="Range" value={player.ranged + (player.bonuses?.ranged ?? 0)} />
+        <StatRow label="Magic" value={player.magic + (player.bonuses?.magic ?? 0)} />
       </div>
 
       {/* Weapon retiré */}

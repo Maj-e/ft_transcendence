@@ -373,7 +373,7 @@ export class GameInstance {
         return counts.red <= counts.blue ? 'red' : 'blue';
     }
 
-     updatePlayerClass(userId: string, classType: string) {
+     updatePlayerClass(userId: string, classType: string, dbCharacter?: any) {
         if (this.started) {
             return { success: false, message: "Cannot change class after game started" };
         }
@@ -383,8 +383,10 @@ export class GameInstance {
             return { success: false, message: "Player not found" };
         }
 
-        // Update the player's class type
-        const newChar = CharacterFactory.create(classType, player.name);
+        // Update the player — use DB character data if available, otherwise factory defaults
+        const newChar = dbCharacter
+            ? this.hydrateFromDbCharacter(dbCharacter)
+            : CharacterFactory.create(classType, player.name);
         newChar.id = userId;
         newChar.position = player.position;
         if (this.gameMode === 'teams') {

@@ -47,7 +47,7 @@ export class GameController {
     if (!body?.name || !body?.classType) {
       throw new BadRequestException('name and classType are required');
     }
-    return this.game.joinGame(gameId, userId, body.name, body.classType);
+    return this.game.joinGame(gameId, userId, body.name, body.classType, body.characterId);
   }
 
   @Post(':gameId/start')
@@ -110,11 +110,11 @@ export class GameController {
   @Post(':gameId/updateClass')
   updateClass(
     @Param('gameId') gameId: string,
-    @Body() body: { classType: string },
+    @Body() body: { classType: string; characterId?: string },
     @Headers() headers: any
   ) {
     const userId = this.getTempUserId(headers);
-    return this.game.updatePlayerClass(gameId, userId, body.classType);
+    return this.game.updatePlayerClass(gameId, userId, body.classType, body.characterId);
   }
 
   @Post(':gameId/setMode')

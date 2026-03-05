@@ -308,7 +308,7 @@
 
 [Repository](https://github.com/Maj-e/ft_transcendence)
 
-[Insights](https://github.com/Maj-e/ft_transcendence/graphs/commit-activity)
+[Insights](https://github.com/Maj-e/ft_transcendence/graphs/contributors)
 
 ## Instructions
 

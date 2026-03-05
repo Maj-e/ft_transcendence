@@ -41,6 +41,14 @@ export class CatalogService {
     return element.className === "any" || element.className === className;
   }
 
+  /**
+   * Reload catalog from disk (e.g., after updating JSON files).
+   * Exposed via endpoint for dev/admin use.
+   */
+  reloadCatalog(): void {
+    this.loadCatalog();
+  }
+
   private loadCatalog(): void {
     const dataDir = this.resolveDataDirectory();
     const talents = this.readJsonFile<TalentsJson>(join(dataDir, "talents.json"));

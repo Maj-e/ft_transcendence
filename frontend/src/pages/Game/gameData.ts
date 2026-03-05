@@ -886,7 +886,7 @@ export const BUFFS: Record<string, BuffTemplate> = {
     id: 'mage_armor_buff',
     name: 'Mage Armor',
     duration: 3,
-    effects: { dex: 3 },   // +3 AC via dex (AC = 10 + dex_mod)
+    effects: { armor: 3 },   // +3 AC via armor bonus
   },
   frost_slow: {
     id: 'frost_slow',
@@ -905,7 +905,7 @@ export const BUFFS: Record<string, BuffTemplate> = {
     id: 'stun_debuff',
     name: 'Stunned',
     duration: 1,
-    effects: { dex: -6 },
+    effects: { armor: -6 },
   },
   silence_debuff: {
     id: 'silence_debuff',
@@ -924,7 +924,7 @@ export const BUFFS: Record<string, BuffTemplate> = {
     id: 'parry_buff',
     name: 'Parry',
     duration: 2,
-    effects: { dex: 2 },
+    effects: { armor: 2 },
   },
   battle_cry_buff: {
     id: 'battle_cry_buff',
@@ -936,7 +936,7 @@ export const BUFFS: Record<string, BuffTemplate> = {
     id: 'shield_bash_debuff',
     name: 'Bashed',
     duration: 1,
-    effects: { dex: -4 },
+    effects: { armor: -4 },
   },
   berserk_buff: {
     id: 'berserk_buff',
@@ -954,38 +954,38 @@ export const BUFFS: Record<string, BuffTemplate> = {
     id: 'war_cry_buff',
     name: 'War Cry',
     duration: 2,
-    effects: { str: 1, dex: 1 },
+    effects: { str: 1, armor: 1 },
   },
   iron_skin_buff: {
     id: 'iron_skin_buff',
     name: 'Iron Skin',
     duration: 2,
-    effects: { dex: 3 },
+    effects: { armor: 3 },
   },
   evasion_buff: {
     id: 'evasion_buff',
     name: 'Evasion',
     duration: 2,
-    effects: { dex: 2 },
+    effects: { armor: 2 },
   },
   stunning_arrow_debuff: {
     id: 'stunning_arrow_debuff',
     name: 'Stunned',
     duration: 1,
-    effects: { dex: -6 },
+    effects: { armor: -6 },
   },
   camouflage_buff: {
     id: 'camouflage_buff',
     name: 'Camouflage',
     duration: 2,
-    effects: { dex: 2 },
+    effects: { armor: 2 },
   },
   /* ── Spell buff/debuff templates ── */
   mirror_image_buff: {
     id: 'mirror_image_buff',
     name: 'Mirror Image',
     duration: 2,
-    effects: { dex: 4 },   // +4 AC dodge = very hard to hit
+    effects: { armor: 4 },   // +4 AC dodge = very hard to hit
   },
   segfault_debuff: {
     id: 'segfault_debuff',
@@ -1208,7 +1208,48 @@ export const MAGE_SPELLS = [
 ];
 
 /* ──────────────────────────────────────────────
- * 6. AI ENEMY PRESETS
+ * 6. ITEMS (equipment, potions, consumables)
+ * ────────────────────────────────────────────── */
+
+export interface Item {
+  id: string;
+  name: string;
+  category: string;
+  type: 'passive' | 'active';
+  description: string;
+  class?: CharacterClass;
+  cost?: number;
+  uses?: number;
+  effect: Record<string, number>;
+}
+
+export const ITEMS: Record<string, Item> = {
+  small_healing_potion: { id: 'it01', name: 'Small healing potion', category: 'potion', type: 'active', description: 'Recover 10 hit points', uses: 1, cost: 4, effect: { hp: 10 } },
+  small_shield: { id: 'it02', name: 'Small shield', category: 'shield', type: 'passive', description: '+2 Armor class', class: 'fighter', cost: 5, effect: { armor: 2 } },
+  leather_armor: { id: 'it03', name: 'Leather armor', category: 'equipment', type: 'passive', description: '+3 Armor class', cost: 7, effect: { armor: 3 } },
+  full_armor: { id: 'it04', name: 'Full armor', category: 'equipment', type: 'passive', description: '+4 Armor class, -2 Movement', class: 'fighter', cost: 12, effect: { armor: 4, movement: -2 } },
+  speed_boots: { id: 'it05', name: 'Speed boots', category: 'equipment', type: 'passive', description: '+2 Movement', cost: 6, effect: { movement: 2 } },
+  small_mana_potion: { id: 'it06', name: 'Small mana potion', category: 'potion', type: 'active', description: '+5 magic points', uses: 1, cost: 5, effect: { magicPoints: 5 } },
+  large_shield: { id: 'it07', name: 'Large shield', category: 'shield', type: 'passive', description: '+3 Armor class, -1 movement', class: 'fighter', cost: 12, effect: { armor: 3, movement: -1 } },
+  large_healing_potion: { id: 'it08', name: 'Large healing potion', category: 'potion', type: 'active', description: 'Recover 20 hit points', uses: 1, cost: 12, effect: { hp: 20 } },
+  large_mana_potion: { id: 'it09', name: 'Large mana potion', category: 'potion', type: 'active', description: '+10 magic points', uses: 1, cost: 12, effect: { magicPoints: 10 } },
+  leather_helmet: { id: 'it10', name: 'Leather helmet', category: 'equipment', type: 'passive', description: '+1 Armor class', cost: 5, effect: { armor: 1 } },
+  ring_of_protection: { id: 'it11', name: 'Ring of Protection', category: 'equipment', type: 'passive', description: '+1 Armor class', cost: 5, effect: { armor: 1 } },
+  amulet_of_vitality: { id: 'it12', name: 'Amulet of Vitality', category: 'equipment', type: 'passive', description: '+8 Max HP', cost: 10, effect: { hp: 8 } },
+  chainmail: { id: 'it13', name: 'Chainmail', category: 'equipment', type: 'passive', description: '+4 Armor class', class: 'fighter', cost: 16, effect: { armor: 4 } },
+  boots_of_haste: { id: 'it14', name: 'Boots of Haste', category: 'equipment', type: 'passive', description: '+3 Movement', cost: 17, effect: { movement: 3 } },
+  greater_healing_potion: { id: 'it15', name: 'Greater Healing Potion', category: 'potion', type: 'active', description: 'Recover 35 hit points', uses: 1, cost: 20, effect: { hp: 35 } },
+  greater_mana_potion: { id: 'it16', name: 'Greater Mana Potion', category: 'potion', type: 'active', description: '+20 magic points', uses: 1, cost: 20, effect: { magicPoints: 20 } },
+  elven_cloak: { id: 'it17', name: 'Elven Cloak', category: 'equipment', type: 'passive', description: '+2 Armor class, +1 Movement', cost: 22, effect: { armor: 2, movement: 1 } },
+  wizards_robe: { id: 'it18', name: "Wizard's Robe", category: 'equipment', type: 'passive', description: '+2 Armor class, +5 Max HP, +2 Magic points recovered per turn', class: 'mage', cost: 25, effect: { armor: 2, hp: 5, magicPointsRecoveredPerTurn: 2 } },
+  knights_plate: { id: 'it19', name: "Knight's Plate", category: 'equipment', type: 'passive', description: '+5 Armor class, -1 Movement', class: 'fighter', cost: 29, effect: { armor: 5, movement: -1 } },
+  supreme_healing_potion: { id: 'it20', name: 'Supreme Healing Potion', category: 'potion', type: 'active', description: 'Recover 50 hit points', uses: 1, cost: 30, effect: { hp: 50 } },
+  supreme_mana_potion: { id: 'it21', name: 'Supreme Mana Potion', category: 'potion', type: 'active', description: '+35 magic points', uses: 1, cost: 30, effect: { magicPoints: 35 } },
+  dragon_scale_armor: { id: 'it22', name: 'Dragon Scale Armor', category: 'equipment', type: 'passive', description: '+6 Armor class, -2 Movement', class: 'fighter', cost: 30, effect: { armor: 6, movement: -2 } },
+};
+
+/* ──────────────────────────────────────────────
+ * 7. AI ENEMY PRESETS
  * ────────────────────────────────────────────── */
 
 export interface AIPreset {

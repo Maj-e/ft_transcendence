@@ -125,11 +125,13 @@ export default function Game() {
   /* ── Core phase state ── */
   const [phase, setPhase]               = useState<GamePhase>('modeSelect');
   const [playerName, setPlayerName]     = useState('');
+  const [authUserId, setAuthUserId]     = useState<string | undefined>(undefined);
   const navigate = useNavigate();
 
   /* ── Auto-fetch player name from authenticated user on mount ── */
   useEffect(() => {
     getCurrentUser().then((u) => {
+      if (u?.id) setAuthUserId(u.id);
       if (u?.login) setPlayerName(u.login);
       else if (u?.username) setPlayerName(u.username);
       else if (u?.displayName) setPlayerName(u.displayName);
@@ -139,6 +141,7 @@ export default function Game() {
   }, [navigate]);
   const [gameMode, setGameMode]         = useState<GameMode>('local');
   const [selectedClass, setSelectedClass] = useState<CharacterClass>('fighter');
+  const [selectedCharacterId, setSelectedCharacterId] = useState<string | undefined>(undefined);
   const [onlineJoinType, setOnlineJoinType] = useState<OnlineJoinType | null>(null);
 
   /* ── Game engine (local mode) ── */
@@ -146,7 +149,7 @@ export default function Game() {
   const [gameState, setGameState] = useState<GameState | null>(null);
 
   /* ── Multiplayer hook ── */
-  const [mpState, mpActions] = useMultiplayer();
+  const [mpState, mpActions] = useMultiplayer(authUserId);
 
   /* ── Normalised spell catalog (server→frontend shape) ── */
   const spellCatalog = useMemo<Record<string, any>>(() => {
@@ -402,6 +405,7 @@ export default function Game() {
       alreadyAttacked: sp.hasCommitted ?? false,
       str: sp.str ?? 5, dex: sp.dex ?? 5, con: sp.con ?? 5, int: sp.int ?? 5,
       melee: sp.melee ?? 0, ranged: sp.ranged ?? 0, magic: sp.magic ?? 0,
+      bonuses: sp.bonuses ?? {},
       maxHP: sp.maxHP ?? 20, currentHP: sp.currentHP ?? 20,
       movement: sp.movement ?? 6, weapon: sp.weapon ?? null,
       inventory: sp.inventory ?? [], talents: sp.talents ?? [],
@@ -720,13 +724,14 @@ export default function Game() {
   }, []);
 
   /** Start a new game (called from ClassSelect). */
-  const startGame = useCallback(async (classType: CharacterClass, charData?: import('./ClassSelect').CharacterData) => {
+  const startGame = useCallback(async (classType: CharacterClass, charData?: import('./ClassSelect').CharacterData, characterId?: string) => {
     setSelectedClass(classType);
+    setSelectedCharacterId(characterId);
     if (gameMode === 'online') {
       if (onlineJoinType === 'create') {
         /* Room was already created in joinType phase with a placeholder class.
           Now update to the real class the player picked. */
-        await mpActions.updatePlayerClass(classType);
+        await mpActions.updatePlayerClass(classType, characterId);
         setPhase('lobby');
       } else if (onlineJoinType === 'join') {
         /* Use stored gameId from room browser selection, or fall back to resolving */
@@ -738,7 +743,7 @@ export default function Game() {
           return;
         }
         /* Join BEFORE transitioning to lobby so serverState has gameMode */
-        const success = await mpActions.joinGame(gameId, playerName, classType);
+        const success = await mpActions.joinGame(gameId, playerName, classType, characterId);
         if (success) {
           setPhase('lobby');
         } else {
@@ -1734,13 +1739,13 @@ export default function Game() {
         serverGameMode={mpState.serverState?.gameMode ?? null}
         isSpectator={isSpectator}
         spectators={mpState.serverState?.spectators ?? []}
-        onCreateRoom={(mode) => mpActions.createGame(playerName, selectedClass, mode)}
+        onCreateRoom={(mode) => mpActions.createGame(playerName, selectedClass, mode, selectedCharacterId)}
         onSetGameMode={(mode) => mpActions.setGameMode(mode)}
         onJoinRoom={() => {
           void (async () => {
             const gameId = await resolveGameId(false);
             if (!gameId) return;
-            await mpActions.joinGame(gameId, playerName, selectedClass);
+            await mpActions.joinGame(gameId, playerName, selectedClass, selectedCharacterId);
           })();
         }}
         onStartGame={async (_mode, _teams) => {
@@ -1755,11 +1760,13 @@ export default function Game() {
             classType: (p.classType ?? 'fighter') as CharacterClass,
             isAI: false,
             actionPoints: 1, defaultActionPoints: 1, alreadyAttacked: false,
-            str: 5, dex: 5, con: 5, int: 5, melee: 0, ranged: 0, magic: 0,
-            maxHP: 20, currentHP: 20, movement: 6, weapon: null, inventory: [],
-            talents: [], buffs: [], hasMoved: false, hasCommitted: false,
-            alive: true, teamId: p.teamId ?? null,
-            magicPoints: 0, maxMagicPoints: 0, spells: [], cooldowns: {},
+            str: p.str ?? 5, dex: p.dex ?? 5, con: p.con ?? 5, int: p.int ?? 5,
+            melee: p.melee ?? 0, ranged: p.ranged ?? 0, magic: p.magic ?? 0,
+            bonuses: p.bonuses ?? {},
+            maxHP: p.maxHP ?? 20, currentHP: p.currentHP ?? 20, movement: p.movement ?? 6, weapon: p.weapon ?? null, inventory: p.inventory ?? [],
+            talents: p.talents ?? [], buffs: p.buffs ?? [], hasMoved: p.hasMoved ?? false, hasCommitted: p.hasCommitted ?? false,
+            alive: p.alive ?? true, teamId: p.teamId ?? null,
+            magicPoints: p.magicPoints ?? 0, maxMagicPoints: p.maxMagicPoints ?? 0, spells: p.spells ?? [], cooldowns: p.cooldowns ?? {},
           }));
           setGameState({ players: fakePlayers, currentTurnIndex: 0, turnNumber: 1, phase: 'playing', log: [], winner: null } as any);
           initAnims(fakePlayers);

@@ -293,6 +293,10 @@ export class PlayerService {
     return this.catalog.get(type, id);
   }
 
+  reloadCatalog(): void {
+    this.catalog.reloadCatalog();
+  }
+
   getClassBaseStats(): CharacterClassBaseStats[] {
     return Object.values(ClassName).map((className) => {
       const defaults = CLASS_DEFAULTS[className];

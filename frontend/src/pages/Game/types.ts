@@ -151,6 +151,14 @@ export interface GamePlayer {
   /* Armor bonus (from talents/buffs) */
   armor: number;
 
+  /** Talent/item stat bonuses from the backend (bonuses.str, bonuses.magic, etc.) */
+  bonuses?: {
+    str?: number; dex?: number; int?: number; con?: number;
+    melee?: number; ranged?: number; magic?: number;
+    armor?: number; movement?: number; hp?: number;
+    magicPoints?: number; talentPoints?: number;
+  };
+
   /**
    * DB base stats (str/dex/con/int/melee/ranged/magic before talent bonuses).
    * When present, rebuildStats uses these instead of the hardcoded CLASS_DEFS
@@ -168,12 +176,12 @@ export interface GamePlayer {
  * ────────────────────────────────────────────── */
 
 export function mod(stat: number): number { return stat - 5; }
-export function getArmorClass(p: GamePlayer): number { return 10 + mod(p.dex) + (p.armor ?? 0); }
+export function getArmorClass(p: GamePlayer): number { return 10 + mod(p.dex) + (p.armor ?? 0) + (p.bonuses?.armor ?? 0); }
 export function getInitiative(p: GamePlayer): number { return mod(p.dex); }
-export function getMovement(p: GamePlayer): number { return 6 + mod(p.dex); }
-export function getMeleeAttack(p: GamePlayer): number { return p.melee + mod(p.str); }
-export function getRangedAttack(p: GamePlayer): number { return p.ranged + mod(p.dex); }
-export function getMagicAttack(p: GamePlayer): number { return p.magic + mod(p.int); }
+export function getMovement(p: GamePlayer): number { return 6 + mod(p.dex) + (p.bonuses?.movement ?? 0); }
+export function getMeleeAttack(p: GamePlayer): number { return p.melee + mod(p.str) + (p.bonuses?.melee ?? 0); }
+export function getRangedAttack(p: GamePlayer): number { return p.ranged + mod(p.dex) + (p.bonuses?.ranged ?? 0); }
+export function getMagicAttack(p: GamePlayer): number { return p.magic + mod(p.int) + (p.bonuses?.magic ?? 0); }
 
 /** Manhattan (4-directional / taxicab) distance — used for movement. */
 export function manhattan(a: Position, b: Position): number {

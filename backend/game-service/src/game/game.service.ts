@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { Injectable, NotFoundException, OnModuleInit, Logger } from '@nestjs/common';
 import { TurnManager, CharacterFactory, getSpell } from '@game/logic';
 import { map } from '@game/logic';
 import { GameInstance } from './game.instance';
@@ -8,8 +8,13 @@ const TEAMS = ['red', 'blue'];
 
 @Injectable()
 export class GameService implements OnModuleInit {
+  private readonly logger = new Logger(GameService.name);
   private games = new Map<string, GameInstance>();
   private cleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly playerServiceUrl =
+    process.env.PLAYER_SERVICE_URL ?? 'http://player:3000';
+  private readonly serviceSecret =
+    process.env.INTERNAL_SERVICE_SECRET ?? '';
 
   // private turnManager: TurnManager;
   // private nextPlayerId = 1;
@@ -69,12 +74,15 @@ export class GameService implements OnModuleInit {
     };
   }
 
-  async joinGame(gameId: string, userId: string, name: string, classType: string) {
+  async joinGame(gameId: string, userId: string, name: string, classType: string, characterId?: string) {
     const game = this.getGame(gameId);
 
-    // CharacterService/TypeORM unavailable (Alpine + better-sqlite3 incompatibility).
-    // Accept character info directly from the client for now.
-    return game.addPlayer(userId, name, classType, null, null);
+    let dbCharacter: any = null;
+    if (characterId) {
+      dbCharacter = await this.fetchCharacter(characterId, userId);
+    }
+
+    return game.addPlayer(userId, name, classType, null, dbCharacter);
   }
 
   startGame(gameId: string) {
@@ -175,14 +183,60 @@ export class GameService implements OnModuleInit {
     return game.removeSpectator(userId);
   }
 
-  updatePlayerClass(gameId: string, userId: string, classType: string) {
+  async updatePlayerClass(gameId: string, userId: string, classType: string, characterId?: string) {
     const game = this.getGame(gameId);
-    return game.updatePlayerClass(userId, classType);
+
+    let dbCharacter: any = null;
+    if (characterId) {
+      dbCharacter = await this.fetchCharacter(characterId, userId);
+    }
+
+    return game.updatePlayerClass(userId, classType, dbCharacter);
   }
 
   setGameMode(gameId: string, gameMode: 'ffa' | 'teams') {
     const game = this.getGame(gameId);
     return game.setGameMode(gameMode);
+  }
+
+  /* ── Fetch character from player-service ── */
+  private async fetchCharacter(characterId: string, userId: string): Promise<any | null> {
+    const url = `${this.playerServiceUrl}/characters/${encodeURIComponent(characterId)}`;
+    const headers: Record<string, string> = {};
+    if (this.serviceSecret) {
+      headers['x-service-secret'] = this.serviceSecret;
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+
+    try {
+      const response = await fetch(url, { headers, signal: controller.signal });
+      clearTimeout(timeout);
+
+      if (!response.ok) {
+        this.logger.warn(
+          `Player service responded ${response.status} for character ${characterId}`,
+        );
+        return null;
+      }
+
+      const character = await response.json();
+      if (character.userId !== userId) {
+        this.logger.warn(
+          `Character ${characterId} does not belong to user ${userId}`,
+        );
+        return null;
+      }
+
+      return character;
+    } catch (error: any) {
+      clearTimeout(timeout);
+      this.logger.warn(
+        `Unable to fetch character ${characterId}: ${error?.message ?? error}`,
+      );
+      return null;
+    }
   }
 
   /* ── Deferred cleanup helpers ── */

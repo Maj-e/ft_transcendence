@@ -183,6 +183,13 @@ export class PlayerController {
   // Catalog + progression endpoints
   // ══════════════════════════════════════════════════════════════════════════
 
+  @Post("catalog/reload")
+  @HttpCode(HttpStatus.OK)
+  reloadCatalog() {
+    this.playerService.reloadCatalog();
+    return { message: "Catalog reloaded successfully" };
+  }
+
   @Get("catalog")
   getCatalog(
     @Query("type") type?: CatalogType,
