@@ -254,7 +254,7 @@
 | 11 | **Implement advanced 3D graphics** (Three.js) | Major | 2 | chanin | 3D environment, characters and animations. Camera movement system. |
 | 12 | **Game customization options** | Minor | 1 | hgamiz-g / mjeannin | Character customization based on 42 progress, character customization shop and in-game special abilities |
 | 13 | **Spectator mode** | Minor | 1 | chanin | Users can join any game as spectators and watch it in real-time |
-| 14 | **Backend as microservices** | Major | 2 | team | Separated responsabilities among differente services, each can run on its own. REST APIs for communication. |
+| 14 | **Backend as microservices** | Major | 2 | team | Separated responsabilities among different services, each can run on its own. REST APIs for communication. |
 | 15 | **Music and sound effects** | Major | 2 | chanin | Music and sound effects during game, volume controls on the interface |
 | 16 | **Custom-made design system** | Minor | 1 | mjeannin | Reusable components, including a proper color palette, typography, and icons |
 
@@ -275,11 +275,14 @@
 - Defined the 42-progress → customization-points conversion system, linking academic scores to in-game character growth
 - **Challenges:** The game logic went through several major refactoring cycles as new features (team modes, spectators, spell system, talent tree) were added mid-development. The main difficulty was keeping the combat engine consistent and reliable while being consumed simultaneously by the game frontend, the lobby service, the character service, and the database layer — each with different data contracts and timing requirements.
 
-### \<login2\> — \<Role\>
+### jmondon — Project Manager
 
-- \<Feature 1\>
-- \<Feature 2\>
-- **Challenges:** \<description\>
+- Architected and deployed a multi-database infrastructure using PostgreSQL and TypeORM, ensuring strict data isolation between microservices (Accounts, Player, Chat, and Auth).
+- Developed a Hybrid Authentication System: Integrated a full OAuth2 code-exchange flow with the 42 API, complemented by a mandatory Bcrypt-hashed email/password registration to meet security standards.
+- Engineered Advanced Security Layers: Implemented HttpOnly JWT cookie rotation, sliding-window refresh tokens, and HMAC-SHA256 CSRF protection for all state-changing requests.
+- Built Real-time Communication Infrastructure: Developed a platform-wide WebSocket system supporting private messaging and friend-gated rooms.
+- User & Social Ecosystem: Designed and implemented the full-stack logic for User Profiles (syncing 42 API data like levels and coalitions) and a comprehensive Friends System (requests, blocking, and real-time status).
+- **Challenges**: The primary difficulty was orchestrating the "Post-OAuth" registration flow. Balancing the requirement for local password security (hashing/salting) with the exclusivity of 42 Intra students required a complex middleware logic to validate identity before allowing credential creation. Additionally, maintaining real-time consistency across multiple isolated database instances required a rigorous synchronization strategy between the Gateway and the backend microservices.
 
 ### \<login3\> — \<Role\>
 
