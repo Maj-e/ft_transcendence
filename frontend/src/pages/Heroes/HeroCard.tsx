@@ -8,11 +8,13 @@ type Hero = {
   name: string;
   class: string;
   stats: Record<string, number>;
+  equippedWeapons?: string[];
 };
 
  export default function HeroCard({ hero, onSelect }: { hero: Hero; onSelect?: (id: string) => void }) {
   const navigate = useNavigate();
   if (!hero) return null;
+  const equippedWeaponId = hero.equippedWeapons?.[0] ?? null;
   const handleClick = () => {
     if (onSelect) onSelect(hero.id);
     else navigate(`/heroes/${hero.id}`);
@@ -23,7 +25,7 @@ type Hero = {
       onClick={handleClick}
     >
       <div className="w-full flex flex-col items-center">
-        <HeroModelViewer classType={hero.class} />
+        <HeroModelViewer classType={hero.class} weaponId={equippedWeaponId} />
       </div>
       <div className="w-full flex flex-col items-center bg-gray-800 rounded-xl p-4 mt-2">
         <div className="flex items-center gap-4 mb-4">

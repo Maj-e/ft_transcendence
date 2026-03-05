@@ -423,6 +423,7 @@ Open **https://localhost:8443** in your browser.
 - **Game state via REST polling** — The game service is REST-only for game state; the frontend polls every 500 ms. Real-time chat, however, is fully WebSocket-based (Socket.io) across the whole platform.
 - **Game room player cap** — Each game room supports up to 6 players (`MAX_PLAYERS = 6` in `game.instance.ts`), but can be modified.
 - **Self-signed TLS** — Browser trust warning on first visit; acceptable for local dev/evaluation.
+- **WebGL context was lost** — THREE.JS warning due to browser limitation. Can be eliminated by not having animated characters but we chose to implement it this way.
 
 ---
 
