@@ -86,9 +86,9 @@ export function ModeSelectScreen({ playerName, onSelectMode, onBack }: ModeSelec
   return (
     <>
       {/* Effet ombragé en dernier plan */}
-      <div className="fixed inset-0 opacity-0 pointer-events-none">
-        <div className="w-full h-full opacity-0 bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)] shadow-[0_0_120px_40px_rgba(0,0,0,0.7)]" />
-      </div>
+{/*       <div className="fixed inset-0 opacity-0 pointer-events-none">
+        <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)] text-[#e8d5b0] font-sans gap-8 p-6 pt-16" />
+      </div> */}
       <div className="flex flex-col items-center justify-center min-h-screen font-sans gap-6 relative bg-transparent ">
         {/* Back button */}
         <button
@@ -225,15 +225,7 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
   const finishedRooms = rooms.filter(r => r.status === 'finished');
 
   return (
-    <div
-      style={{
-        display: 'flex', flexDirection: 'column', alignItems: 'center',
-        justifyContent: 'flex-start', minHeight: '100vh', background: THEME.bgGradient,
-        fontFamily: "'Segoe UI', sans-serif", gap: 16, position: 'relative',
-        padding: '48px 24px',
-        overflowY: 'auto',
-      }}
-    >
+    <div className="min-h-screen w-full flex flex-col items-center justify-start font-sans gap-4 relative bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)]" style={{padding: '48px 24px', overflowY: 'auto', position: 'relative'}}>
       {/* Back button */}
       <button
         onClick={onBack}

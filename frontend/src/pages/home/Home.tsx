@@ -1,11 +1,8 @@
 // frontend/src/pages/home/Home.tsx
 
 import { useNavigate } from "react-router-dom";
-import HealthButton from "../../components/HealthButton/HealthButton";
-import UserInfo from "../../components/UserInfo/UserInfo";
 import Navbar from "../../components/Navbar/Navbar";
 import { getHealth } from "../../lib/api";
-import FirefliesBackground from "../../FirefliesBackground";
 
 
 export default function Home()
