@@ -66,12 +66,12 @@ export default function BaseClassSelector() {
   if (error) return <p className="text-red-400">{error}</p>;
 
   return (
-    <div className="mb-12">
+    <div className="mb-12 relative z-10">
       <h2 className="text-2xl font-bold mb-4">Choose a Base Class</h2>
       {!selectedClass ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8">
           {baseClasses.map(cls => (
-            <div key={cls.className} className="flex z-[2] flex-col items-center bg-gray-800 rounded-lg p-6 shadow-lg cursor-pointer hover:bg-gray-700 transition" onClick={() => handleSelect(cls.className)}>
+            <div key={cls.className} className="flex relative z-10 flex-col items-center bg-gray-800 rounded-lg p-6 shadow-lg cursor-pointer hover:bg-gray-700 transition" onClick={() => handleSelect(cls.className)}>
               <HeroModelViewer classType={cls.className} />
               <div className="mt-4 w-full">
                 <h3 className="text-xl font-bold mb-2 capitalize text-center">{cls.className}</h3>
@@ -92,12 +92,14 @@ export default function BaseClassSelector() {
           ))}
         </div>
       ) : (
-        <form className="flex flex-col items-center mt-8" onSubmit={handleSubmit}>
-          <HeroModelViewer classType={selectedClass} />
-          <h3 className="text-xl font-bold mb-4 capitalize text-center">{selectedClass}</h3>
+        <form className="relative flex flex-col items-center mt-8" onSubmit={handleSubmit}>
+          <div className="relative z-0">
+            <HeroModelViewer classType={selectedClass} />
+          </div>
+          <h3 className="relative z-10 text-xl font-bold mb-4 capitalize text-center">{selectedClass}</h3>
           <input
             type="text"
-            className="px-4 py-2 rounded bg-gray-900 text-white border border-gray-700 mb-4 w-64 text-center"
+            className="relative z-10 px-4 py-2 rounded bg-gray-900 text-white border border-gray-700 mb-4 w-64 text-center"
             placeholder="Enter character name"
             value={name}
             onChange={e => setName(e.target.value)}
@@ -106,7 +108,7 @@ export default function BaseClassSelector() {
           />
           <button
             type="submit"
-            className="px-6 py-2 bg-green-500 hover:bg-green-600 text-white font-bold rounded transition shadow"
+            className="relative z-10 px-6 py-2 bg-green-500 hover:bg-green-600 text-white font-bold rounded transition shadow"
             disabled={submitting || !name}
           >
             {submitting ? "Creating..." : "Create Character"}
@@ -114,7 +116,7 @@ export default function BaseClassSelector() {
           {submitError && <p className="text-red-400 mt-2">{submitError}</p>}
           <button
             type="button"
-            className="mt-4 text-gray-400 underline"
+            className="relative z-10 mt-4 text-gray-400 underline"
             onClick={() => setSelectedClass(null)}
             disabled={submitting}
           >
