@@ -62,7 +62,7 @@ export default function LeftSidebar({
   return (
     <div
       onWheel={(e) => e.stopPropagation()}
-      className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[100] w-[min(900px,90vw)] min-h-[180px] pointer-events-auto bg-zinc-900/90 shadow-2xl rounded-2xl border border-zinc-700 backdrop-blur-md"
+      className="fixed bottom-8 left-[20vw] z-[100] w-[min(900px,90vw)] min-h-[120px] pointer-events-auto bg-zinc-900/90 shadow-2xl rounded-2xl border border-zinc-700 backdrop-blur-md"
       style={{ boxShadow: '0 8px 32px 0 rgba(30,30,40,0.45)', border: '1.5px solid #23233a' }}
     >
       <div className="flex flex-row gap-3 w-full p-2">

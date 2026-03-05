@@ -1,3 +1,33 @@
+// EndTurnBar: bouton End Turn en haut
+export function EndTurnBar({
+  isPlayerTurn,
+  onEndTurn,
+}: {
+  isPlayerTurn: boolean;
+  onEndTurn: () => void;
+}) {
+  return (
+    <div style={{
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      zIndex: 40,
+      padding: '12px 0',
+      pointerEvents: 'auto',
+    }}>
+      <HUDButton
+        label="End Turn"
+        onClick={onEndTurn}
+        color={THEME.gold}
+        disabled={!isPlayerTurn}
+      />
+    </div>
+  );
+}
 /**
  * HUD.tsx — Heads-up display: turn banner, action buttons, player list.
  *
@@ -126,76 +156,60 @@ export function ActionBar({
       left: 0,
       right: 0,
       display: 'flex',
-      justifyContent: 'center',
+      justifyContent: 'space-between',
       alignItems: 'center',
       gap: 12,
-      padding: '14px 0',
+      padding: '14px 32px',
       background: 'linear-gradient(0deg, rgba(26,15,10,0.9) 0%, transparent 100%)',
-      zIndex: 20,
+      zIndex: 40,
     }}>
-      {isGameOver ? (
-        <>
-          <HUDButton label="New Game" onClick={onRestart} color={THEME.gold} />
-          {onBackToMenu && (
-            <HUDButton label="Back to Menu" onClick={onBackToMenu} color="#888" />
-          )}
-        </>
-      ) : (
-        <>
-          {/* Turn status display */}
-          {humanPlayer && (
-            <div style={{
-              display: 'flex',
-              gap: 6,
-              alignItems: 'center',
-              marginRight: 8,
-              fontFamily: "'Segoe UI', sans-serif",
-              color: THEME.textSecondary,
-              fontSize: 11,
-            }}>
-              <span style={{
-                padding: '2px 8px',
-                borderRadius: 4,
-                background: !humanPlayer.hasMoved ? 'rgba(90,196,120,0.2)' : 'rgba(100,100,100,0.2)',
-                border: `1px solid ${!humanPlayer.hasMoved ? '#5ac478' : '#555'}`,
-                color: !humanPlayer.hasMoved ? '#7ed89a' : '#777',
-                fontWeight: 600,
-              }}>
-                Move {humanPlayer.hasMoved ? '✓' : '○'}
-              </span>
-              <span style={{
-                padding: '2px 8px',
-                borderRadius: 4,
-                background: !humanPlayer.hasCommitted ? 'rgba(196,90,90,0.2)' : 'rgba(100,100,100,0.2)',
-                border: `1px solid ${!humanPlayer.hasCommitted ? '#c45a5a' : '#555'}`,
-                color: !humanPlayer.hasCommitted ? '#d88a7e' : '#777',
-                fontWeight: 600,
-              }}>
-                Action {humanPlayer.hasCommitted ? '✓' : '○'}
-              </span>
-            </div>
-          )}
-
-          {/* Hint text */}
-          {isPlayerTurn && humanPlayer && humanPlayer.hasCommitted && (
+      {/* Move/Action à gauche */}
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        {humanPlayer && (
+          <>
             <span style={{
-              color: THEME.hpYellow,
-              fontSize: 11,
-              marginRight: 8,
-              fontStyle: 'italic',
+              padding: '2px 8px',
+              borderRadius: 4,
+              background: !humanPlayer.hasMoved ? 'rgba(90,196,120,0.2)' : 'rgba(100,100,100,0.2)',
+              border: `1px solid ${!humanPlayer.hasMoved ? '#5ac478' : '#555'}`,
+              color: !humanPlayer.hasMoved ? '#7ed89a' : '#777',
+              fontWeight: 600,
             }}>
-              Turn complete — end your turn
+              Move {humanPlayer.hasMoved ? '✓' : '○'}
             </span>
-          )}
-
-          <HUDButton
-            label="End Turn"
-            onClick={onEndTurn}
-            color={THEME.gold}
-            disabled={!isPlayerTurn}
-          />
-        </>
-      )}
+            <span style={{
+              padding: '2px 8px',
+              borderRadius: 4,
+              background: !humanPlayer.hasCommitted ? 'rgba(196,90,90,0.2)' : 'rgba(100,100,100,0.2)',
+              border: `1px solid ${!humanPlayer.hasCommitted ? '#c45a5a' : '#555'}`,
+              color: !humanPlayer.hasCommitted ? '#d88a7e' : '#777',
+              fontWeight: 600,
+            }}>
+              Action {humanPlayer.hasCommitted ? '✓' : '○'}
+            </span>
+          </>
+        )}
+        {/* Hint text */}
+        {isPlayerTurn && humanPlayer && humanPlayer.hasCommitted && (
+          <span style={{
+            color: THEME.hpYellow,
+            fontSize: 11,
+            marginLeft: 8,
+            fontStyle: 'italic',
+          }}>
+            Turn complete — end your turn
+          </span>
+        )}
+      </div>
+      {/* End Turn à droite */}
+      <div>
+        <HUDButton
+          label="End Turn"
+          onClick={onEndTurn}
+          color={THEME.gold}
+          disabled={!isPlayerTurn}
+        />
+      </div>
     </div>
   );
 }

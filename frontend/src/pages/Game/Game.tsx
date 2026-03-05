@@ -36,7 +36,7 @@ import { manhattan } from './Actions';
 /* ── Sub-modules ── */
 import { GameEngine } from './GameEngine';
 import ClassSelect from './ClassSelect';
-import { TurnBanner, ActionBar } from './HUD';
+import { ActionBar } from './HUD';
 import LobbyScreen from './LobbyScreen';
 import type { InitiativeRollData } from './InitiativeRoll';
 import { useMultiplayer } from './useMultiplayer';
@@ -1836,9 +1836,9 @@ export default function Game() {
         humanPlayer={humanPlayer}
       />
 
-      {/* Action bar: move, action, end turn — maintenant en haut */}
+      {/* Action panel: move, action, end turn côte à côte en bas */}
       {!showInitiative && (
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full flex justify-center z-30">
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-full flex justify-center z-40">
           <ActionBar
             isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
             isGameOver={isGameOver}
@@ -1908,16 +1908,7 @@ export default function Game() {
         />
       )}
 
-      {/* HUD: Turn banner */}
-      <TurnBanner
-        currentPlayer={currentPlayer} turnNumber={gameState?.turnNumber ?? 0}
-        isPlayerTurn={isPlayerTurn} isGameOver={isGameOver}
-        winner={gameState?.winner ?? null}
-        humanPlayerId={gameMode === 'online' ? mpState.playerId : null}
-        isSpectator={isSpectator}
-        winningTeam={mpState.serverState?.winningTeam ?? null}
-        myTeamId={humanPlayer?.teamId ?? null}
-      />
+      {/* TurnBanner retiré du haut de l'écran */}
 
       {/* HUD: Action bar */}
       <ActionBar
