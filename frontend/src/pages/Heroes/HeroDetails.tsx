@@ -222,7 +222,14 @@ export default function HeroDetails() {
   };
 
   return (
-    <div className="rmin-h-screen w-full flex flex-col items-center justify-center text-[#e8d5b0] font-sans gap-8 p-6 pt-16">
+    <div className="min-h-screen w-full flex flex-col items-center justify-center text-[#e8d5b0] font-sans gap-8 p-6 pt-16">
+      {/* Bouton Back */}
+      <button
+        className="absolute top-8 left-8 bg-black/40 border border-yellow-200/30 rounded-lg text-yellow-100 text-sm font-semibold px-4 py-2 flex items-center gap-2 transition hover:bg-yellow-200/25 z-50"
+        onClick={() => navigate('/heroes')}
+      >
+        ← Back
+      </button>
       {/* Error toast */}
       {actionError && (
         <div

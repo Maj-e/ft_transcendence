@@ -244,7 +244,7 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
       </button>
 
       <h1 style={{ color: THEME.gold, fontSize: 28, fontWeight: 700, marginBottom: 4, letterSpacing: 2 }}>
-        ⚔ Multiplayer Arena
+        ⚔ Multiplayer Arena ⚔
       </h1>
       <p style={{ color: THEME.textSecondary, fontSize: 13, marginBottom: 8 }}>
         Welcome, <span style={{ color: THEME.gold }}>{playerName}</span>
