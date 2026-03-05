@@ -1656,6 +1656,16 @@ export default function Game() {
     }
   }, [handleAreaTalentSelect, handleSelfTalent, showAbilityToast]);
 
+  /** Use equipped potion (free action — doesn't end turn) */
+  const handleUsePotion = useCallback(() => {
+    if (!humanPlayer?.equippedPotion) return;
+    if (gameMode === 'online') {
+      mpActions.sendAction({ type: 'usePotion' });
+    }
+    // Local mode: potions come from the DB shop, so they're only
+    // available in online games. The button simply won't show locally.
+  }, [humanPlayer, gameMode, mpActions]);
+
   /* ══════════════════════════════════════════
    * RENDER
    * ══════════════════════════════════════════ */
@@ -1863,6 +1873,7 @@ export default function Game() {
           allAbilities={allAbilities}
           onAbilityClick={handleAbilityClick}
           areaTalentPending={areaTalentPending}
+          onUsePotion={handleUsePotion}
         />
       )}
 

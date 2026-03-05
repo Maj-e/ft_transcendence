@@ -365,6 +365,7 @@ class   TurnManager {
                 coalition: p.coalition ?? null,
                 coalitionColor: p.coalitionColor ?? null,
                 leftGame: p.leftGame || false,
+                equippedPotion: p.equippedPotion ?? null,
             })),
             actionLog: this.actionLog,
         };

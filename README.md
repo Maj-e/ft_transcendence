@@ -292,9 +292,15 @@
 
 ### chanin — Developer
 
-- \<Feature 1\>
-- \<Feature 2\>
-- **Challenges:** \<description\>
+- Built the entire 3D game frontend using React Three Fiber and Three.js: game scene with configurable camera, shadow-mapped lighting, OrbitControls, and WebGL crash recovery
+- Implemented 3D character rendering with KayKit Adventurers models, 10 animation states (idle, walk, attack, death, etc.) with transitions, and weapon attachment to hand bones
+- Created the medieval arena environment (castle walls, towers, torches with animated flame, banners, props, trees) and the game board with multi-layer cell highlighting (movement, attack, team)
+- Developed the full AI opponent system for local mode
+- Designed and implemented the sound system mapping 18 game events to audio files, random variant selection, master volume control, and SFX mute toggle
+- Built the spectator mode with dedicated join/leave lifecycle
+- Implemented front-end-side game engine for local play: d20 combat, Manhattan distance movement, buff tick-down, talent passives, AP system, and spell casting
+- Created all in-game UI components: HUD (action bar, turn banner), initiative roll animation, class selection, lobby screen, game overlays, combat log, sidebars, player stats panel, and action panel
+- **Challenges:** The main difficulty was keeping the 3D rendering layer synchronized with both the local game engine and the remote server state. Animation timing had to be carefully sequenced (walk → pause → attack → hit reaction) so that AI turns were visually readable, while multiplayer state polling required a versioning system to prevent stale server responses from overwriting the results of the player's own actions. Additionally, skeleton retargeting across different model rigs (Medium vs Large for Barbarian) and reliable hand-bone detection for weapon attachment (10+ bone-naming conventions across asset packs) demanded extensive trial-and-error.
 
 ### \<login5\> — \<Role\>
 
