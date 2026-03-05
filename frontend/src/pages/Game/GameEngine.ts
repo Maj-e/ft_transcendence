@@ -196,7 +196,7 @@ function tickBuffs(p: GamePlayer): void {
  * Called at the start of each player's turn.
  */
 function rebuildStats(p: GamePlayer): void {
-  const def = CLASS_DEFS[p.classType];
+  const def = p.charBase ?? CLASS_DEFS[p.classType];
   p.str = def.str;
   p.dex = def.dex;
   p.con = def.con;
@@ -267,9 +267,87 @@ export class GameEngine {
 
   /* ── Player management ── */
 
-  addPlayer(name: string, classType: CharacterClass, isAI: boolean): GamePlayer {
+  addPlayer(
+    name: string,
+    classType: CharacterClass,
+    isAI: boolean,
+    charData?: import('./ClassSelect').CharacterData,
+  ): GamePlayer {
     const pos = this.findSpawnPosition(isAI);
     const player = createPlayer(name, classType, pos, isAI);
+
+    if (charData) {
+      /* ── Base stats: store as charBase so rebuildStats uses them every turn ── */
+      player.charBase = {
+        str:    charData.str,
+        dex:    charData.dex,
+        con:    charData.con,
+        int:    charData.int,
+        melee:  charData.melee,
+        ranged: charData.ranged,
+        magic:  charData.magic,
+      };
+
+      /* ── Talents: passive ones are always active once unlocked;
+       *   active ones use equippedTalents (slotted) if available,
+       *   otherwise fall back to all active ones from charData.talents.
+       *   Only falls through to class defaults when the DB has nothing at all. ── */
+      if (charData.talents.length > 0 || charData.equippedTalents.length > 0) {
+        const passiveTalents = charData.talents.filter(id => TALENTS[id]?.type === 'passive');
+        const activeEquipped = charData.equippedTalents.length > 0
+          ? charData.equippedTalents
+          : charData.talents.filter(id => TALENTS[id]?.type === 'active');
+        player.talents = [...new Set([...passiveTalents, ...activeEquipped])];
+      }
+
+      /* ── Active spells: equippedSpells > unlocked spells > class defaults ── */
+      if (charData.equippedSpells.length > 0) {
+        player.spells = [...charData.equippedSpells];
+      } else if (charData.spells.length > 0) {
+        player.spells = [...charData.spells];
+      }
+
+      /* ── Rebuild stats from DB base + active talents + recompute HP ── */
+      rebuildStats(player);
+
+      /* ── HP: DB value is authoritative — it already includes passive talent
+       *   bonuses (hp talents, con upgrades) computed server-side.
+       *   rebuildStats may arrive at a different value if the talent formula
+       *   differs, so we override here. Players always start a session at full HP. ── */
+      if (charData.maxHP > 0) {
+        player.maxHP     = charData.maxHP;
+        player.currentHP = charData.maxHP;
+      }
+
+      /* ── Movement (not covered by rebuildStats) ── */
+      if (charData.movement > 0) player.movement = charData.movement;
+
+      /* ── Magic / talent resource pools ── */
+      if (charData.magicPoints > 0) {
+        player.maxMagicPoints = charData.magicPoints;
+        player.magicPoints    = charData.magicPoints;
+      }
+      if (charData.talentPoints > 0) {
+        player.talentPoints    = charData.talentPoints;
+        player.maxTalentPoints = charData.talentPoints;
+      }
+
+      /* ── Inventory: merge DB items with class weapon defaults ── */
+      if (charData.inventory.length > 0) {
+        player.inventory = [...new Set([...player.inventory, ...charData.inventory])];
+      }
+
+      /* ── Equipped weapon ── */
+      const equippedId = charData.equippedWeapons?.[0];
+      if (equippedId) {
+        const weapon = WEAPONS[equippedId];
+        if (weapon) {
+          player.weapon = weapon;
+          if (!player.inventory.includes(equippedId)) player.inventory.push(equippedId);
+        }
+      }
+    }
+
     this.state.players.push(player);
     return player;
   }

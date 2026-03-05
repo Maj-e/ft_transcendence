@@ -720,7 +720,7 @@ export default function Game() {
   }, []);
 
   /** Start a new game (called from ClassSelect). */
-  const startGame = useCallback(async (classType: CharacterClass) => {
+  const startGame = useCallback(async (classType: CharacterClass, charData?: import('./ClassSelect').CharacterData) => {
     setSelectedClass(classType);
     if (gameMode === 'online') {
       if (onlineJoinType === 'create') {
@@ -766,7 +766,7 @@ export default function Game() {
     /* Local mode: create engine, spawn AI, roll initiative */
     const engine = new GameEngine(GRID_SIZE);
     engine.onStateChange((state: GameState) => setGameState(state));
-    engine.addPlayer(playerName, classType, false);
+    engine.addPlayer(playerName, classType, false, charData);
     engine.spawnEnemies(NUM_ENEMIES);
     const rollData = engine.startGame();
     engineRef.current = engine;

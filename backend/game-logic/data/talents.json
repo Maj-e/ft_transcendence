@@ -520,7 +520,7 @@
       "name": "Trap Master",
       "type": "active",
       "target": "area",
-      "range": 10,
+      "range": 6,
       "cooldown": 3,
       "cost": 12,
       "effects": {

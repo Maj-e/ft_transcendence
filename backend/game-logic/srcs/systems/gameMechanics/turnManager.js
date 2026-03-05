@@ -406,10 +406,19 @@ class   TurnManager {
             const attackMod = combatResult.attackValue ?? 0;
             const total = roll + attackMod;
             const ac = combatResult.defenderAC ?? '?';
-            const dmgText = combatResult.damage != null ? ` → ${combatResult.damage} dmg` : '';
             const critText = roll === 20 ? '⚡CRIT ' : '';
+
+            const parts = [];
+            if (combatResult.damage != null)          parts.push(`${combatResult.damage} dmg`);
+            if (combatResult.effects?.aoeDamage)      parts.push(`${combatResult.effects.aoeDamage} AoE dmg`);
+            if (combatResult.effects?.chainDamage)    parts.push(`${combatResult.effects.chainDamage} chain dmg`);
+            if (combatResult.effects?.heal)           parts.push(`heals ${combatResult.effects.heal} HP`);
+            if (combatResult.effects?.buff)           parts.push('buff applied');
+            if (combatResult.effects?.debuff)         parts.push('debuff applied');
+            const effectStr = parts.length > 0 ? ` → ${parts.join(', ')}` : '';
+
             this._addLog(
-                `${critText}${currentPlayer.name} hits ${target.name} (${roll}+${attackMod}=${total} vs AC ${ac})${dmgText}`,
+                `${critText}${currentPlayer.name} hits ${target.name} (${roll}+${attackMod}=${total} vs AC ${ac})${effectStr}`,
                 'attack',
                 { attackerId: currentPlayer.id, targetId: target.id, roll, attackMod, total, ac, damage: combatResult.damage ?? 0 }
             );
@@ -429,6 +438,21 @@ class   TurnManager {
             'miss',
             { attackerId: currentPlayer.id, targetId: target.id, roll, attackMod, total, ac }
         );
+
+        /* Some attacks apply effects even on miss (AoE splash, debuffs, etc.) */
+        const missParts = [];
+        if (combatResult.effects?.aoeDamage)   missParts.push(`${combatResult.effects.aoeDamage} AoE dmg`);
+        if (combatResult.effects?.chainDamage) missParts.push(`${combatResult.effects.chainDamage} chain dmg`);
+        if (combatResult.effects?.heal)        missParts.push(`heals ${combatResult.effects.heal} HP`);
+        if (combatResult.effects?.buff)        missParts.push('buff applied');
+        if (combatResult.effects?.debuff)      missParts.push('debuff applied');
+        if (missParts.length > 0) {
+            this._addLog(
+                `${currentPlayer.name} misses but: ${missParts.join(', ')}`,
+                'attack',
+                { attackerId: currentPlayer.id, targetId: target.id }
+            );
+        }
         this._lastCombatResult = combatResult;
         return {
             success: true,

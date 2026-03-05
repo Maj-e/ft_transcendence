@@ -150,6 +150,17 @@ export interface GamePlayer {
 
   /* Armor bonus (from talents/buffs) */
   armor: number;
+
+  /**
+   * DB base stats (str/dex/con/int/melee/ranged/magic before talent bonuses).
+   * When present, rebuildStats uses these instead of the hardcoded CLASS_DEFS
+   * defaults so that player stat upgrades from the progression system persist
+   * through turn-start stat resets.
+   */
+  charBase?: {
+    str: number; dex: number; con: number; int: number;
+    melee: number; ranged: number; magic: number;
+  };
 }
 
 /* ──────────────────────────────────────────────

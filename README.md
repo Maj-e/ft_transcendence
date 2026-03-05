@@ -223,7 +223,7 @@
 | 13 | Talent tree | hgamiz-g | Class-specific talents unlocked via 42 project score points |
 | 14 | Weapon system | hgamiz-g | Weapon types mapped to class skills, equip/unequip logic |
 | 15 | 42-progress → game progression | hgamiz-g | Project scores converted to customization points (2 + floor((mark−80)/10)) |
-| 16 | API Gateway | jmondon | HTTP + WebSocket proxy, service registry, CORS, security headers |
+| 16 | API Gateway | mjeannin | HTTP + WebSocket proxy, service registry, CORS, security headers |
 | 17 | Real-time monitor dashboard | mjeannin | SSE event stream, event creation, statistics charts, type filtering |
 | 18 | Service health checks | mjeannin | Health endpoint across all services, exposed through gateway |
 | 19 | Nginx SSL reverse proxy | mjeannin | TLS termination on :8443, HTTP and WS routing, self-signed cert for dev |
