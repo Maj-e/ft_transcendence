@@ -59,7 +59,7 @@ export default function SelectHeroes() {
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center text-white font-mono pt-16 bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)]">
+    <div className="min-h-screen w-full flex flex-col items-center justify-center text-white font-mono pt-16">
       <Navbar />
       <div className="max-w-7xl mx-auto mt-16">
         {!gameId && (
@@ -67,7 +67,7 @@ export default function SelectHeroes() {
         )}
         {error && (
           <div
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-red-700/90 text-white px-6 py-3 rounded-xl shadow-lg font-semibold text-sm cursor-pointer"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-red-700/90 text-white px-6 py-3 rounded-xl shadow-lg font-semibold text-sm cursor-pointer"
             onClick={() => setError(null)}
           >
             {error}
@@ -78,7 +78,7 @@ export default function SelectHeroes() {
             <div className="text-gray-400 col-span-3">No heroes found.</div>
           )}
           {heroes.slice(0, visibleCount).map((hero: any) => (
-            <div key={hero.id} className={joining ? 'opacity-50 pointer-events-none' : ''}>
+            <div key={hero.id} className={joining ? 'pointer-events-none' : ''}>
               <HeroCard hero={hero} onSelect={handleSelectHero} />
             </div>
           ))}
