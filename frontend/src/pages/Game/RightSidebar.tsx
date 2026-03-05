@@ -45,13 +45,13 @@ export default function RightSidebar({
     }}>
 
       <Collapsible title="Combat Log" defaultOpen>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, height: 260, maxHeight: 320 }}>
           {/* TurnOrder: fixe en haut */}
-          <div style={{ flexShrink: 0, minHeight: 0 }}>
+          <div style={{ flexShrink: 0 }}>
             <TurnOrder players={players} currentPlayerId={currentPlayerId} />
           </div>
-          {/* CombatLog: scrollable en dessous */}
-          <div style={{ flex: 1, maxHeight: 200, overflowY: 'auto' }}>
+          {/* CombatLog: scrollable, occupe tout l'espace restant */}
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
             <CombatLog entries={combatLog} />
           </div>
         </div>
