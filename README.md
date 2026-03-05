@@ -243,17 +243,17 @@
 |---|--------|------|--------|----------|---------------------|
 | 1 | **Use a framework for both the frontend and backend** (React + NestJS) | Major | 2 | mjeannin / hgamiz-g | All stateful microservices (Auth, Users, Player, Chat, Friends, Health) built with NestJS 10. Frontend design using React. |
 | 2 | **Implement real-time features using WebSockets or similar technology** (Websockets) | Major | 2 | jmondon / chanin | Chat across the platform and in-game |
-| 3 | **Allow users to interact with other users** | Major | 2 | jmondon | Chat system, profile system and friends system |
+| 3 | **Allow users to interact with other users** | Major | 2 | jmondon / chanin | Chat system, profile system and friends system |
 | 4 | **Use an ORM for the database** (PostgreSQL) | Minor | 1 | jmondon / hgamiz-g | Database-per-Service pattern; 4 independent PostgreSQL 16 instances managed via TypeORM |
 | 5 | **Standard user management, authentication** | Major | 2 | jmondon | Users can update their profile information, upload an avatar, add other users as friends and see their online status. Users have a profile page displaying their information |
 | 6 | **Implementing a remote authentication** (42 OAuth2) | Minor | 1 | jmondon | 42 Intra API OAuth2 code-exchange, token validation, auto user creation |
 | 7 | **AI Opponent for games** | Major | 2 | chanin | Users can play local games against an AI |
-| 8 | **Implement a complete web-based game where users can play against each other** | Major | 2 | whole team | The core of the project. Turn based rpg with focus on team estrategy |
+| 8 | **Implement a complete web-based game where users can play against each other** | Major | 2 | whole team | The core of the project. Turn based rpg with focus on team strategy |
 | 9 | **Remote players — Enable two players on separate computers to play the same game in real-time** | Major | 2 | whole team | Disconnection/Reconnection handlers, smooth user experience from different computers |
 | 10 | **Multiplayer game (more than two players)** | Major | 2 | whole team | Multiple concurrent independent game rooms, each supporting up to 6 players. Finished rooms are cleaned up automatically after 30 s. |
 | 11 | **Implement advanced 3D graphics** (Three.js) | Major | 2 | chanin | 3D environment, characters and animations. Camera movement system. |
 | 12 | **Game customization options** | Minor | 1 | hgamiz-g / mjeannin | Character customization based on 42 progress, character customization shop and in-game special abilities |
-| 13 | **Spectator mode** | Minor | 1 | chanin | Users can join any game as spectators and watch it in real-time |
+| 13 | **Spectator mode** | Minor | 1 | chanin | Users can join any game as spectators, watch it in real-time and use the game chat |
 | 14 | **Backend as microservices** | Major | 2 | team | Separated responsabilities among different services, each can run on its own. REST APIs for communication. |
 | 15 | **Music and sound effects** | Major | 2 | chanin | Music and sound effects during game, volume controls on the interface |
 | 16 | **Custom-made design system** | Minor | 1 | mjeannin | Reusable components, including a proper color palette, typography, and icons |
@@ -290,7 +290,7 @@
 - \<Feature 2\>
 - **Challenges:** \<description\>
 
-### \<login4\> — \<Role\>
+### chanin — Developer
 
 - \<Feature 1\>
 - \<Feature 2\>
