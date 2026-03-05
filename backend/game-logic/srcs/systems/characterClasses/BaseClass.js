@@ -89,7 +89,8 @@ export default class BaseClass {
 
 	//	Derived live
 	get	armorClass() {
-		return 10 + this.dex_mod + this.bonuses.armor;
+		const effectiveDex = this.dex + (this.bonuses.dex || 0);
+		return 10 + (effectiveDex - 5) + this.bonuses.armor;
 	}
 
 	get	initiative() {
