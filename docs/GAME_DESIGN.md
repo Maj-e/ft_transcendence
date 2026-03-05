@@ -50,7 +50,9 @@ MaxHP = 15 + (CON \* 2)
 
 ## 6) Defensa
 
-ArmorClass = 10 + DEX_Mod
+ArmorClass = 10 + DEX_Mod + Bonuses
+
+> DEX_Mod usa DEX efectivo (base + bonuses de talentos/items).
 
 ------------------------------------------------------------------------
 

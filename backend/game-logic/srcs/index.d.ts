@@ -131,6 +131,10 @@ export function loadTalentsFromData(talentsData: Record<string, any[]>): void;
 export function getSpell(spellId: string): any;
 export function getAllSpells(): any;
 
+// AI Engine
+export function executeAITurn(tm: TurnManager): any;
+export function runAITurns(tm: TurnManager): any;
+
 // Weapon System
 export function getWeapon(id: string): any;
 export function getAllWeapons(): Record<string, any>;

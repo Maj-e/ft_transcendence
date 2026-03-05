@@ -32,6 +32,25 @@ export class GameController {
     return this.game.createGame(mapSize, gameMode);
   }
 
+  @Post('create-local')
+  async createLocal(
+    @Body() body: { name: string; classType: string; characterId?: string; enemyCount?: number; mapSize?: number },
+    @Headers() headers: any,
+  ) {
+    const userId = this.getTempUserId(headers);
+    if (!body?.name || !body?.classType) {
+      throw new BadRequestException('name and classType are required');
+    }
+    return this.game.createLocalGame(
+      userId,
+      body.name,
+      body.classType,
+      body.enemyCount ?? 3,
+      body.characterId,
+      body.mapSize ?? 20,
+    );
+  }
+
   @Get()
   listGames(){
     return this.game.listGames();

@@ -97,7 +97,7 @@ game-logic/
 | `dex_mod` | `dex - 5` | Modificador de destreza |
 | `int_mod` | `int - 5` | Modificador de inteligencia |
 | `con_mod` | `con - 5` | Modificador de constitución |
-| `armorClass` | `10 + dex_mod` | Clase de armadura (defensa) |
+| `armorClass` | `10 + effective_dex_mod + bonuses.armor` | Clase de armadura (effective_dex = dex + bonuses.dex) |
 | `initiative` | `dex_mod` | Orden de turno |
 | `movement` | `6 + dex_mod` | Casillas de movimiento por turno |
 | `maxHP` | `15 + (con * 2)` | Vida máxima |
