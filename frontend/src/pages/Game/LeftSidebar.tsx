@@ -205,11 +205,7 @@ export default function LeftSidebar({
       </>
       )}
 
-      <Collapsible title="Turn Order" open={activePanel === 'turns'} onToggle={() => toggle('turns')} maxHeight={200}>
-        <div style={{ padding: 6 }}>
-          <TurnOrder players={players} currentPlayerId={currentPlayerId} />
-        </div>
-      </Collapsible>
+      {/* TurnOrder supprimé du panneau gauche */}
     </div>
   );
 }
