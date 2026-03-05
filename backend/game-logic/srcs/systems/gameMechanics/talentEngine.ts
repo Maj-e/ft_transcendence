@@ -69,7 +69,7 @@ export function activateTalent(activeCharacter: BaseClass, characters: BaseClass
 
     // Set cooldown and mark action committed
     (activeCharacter.cooldowns as Record<string, number>)[action.talentId] = talent.cooldown ?? 0;
-    activeCharacter.hasCommitted = true;
+    activeCharacter.hasCommitted = false;
 
     return {
         success: true,

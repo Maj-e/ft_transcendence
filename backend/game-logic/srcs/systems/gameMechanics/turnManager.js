@@ -185,6 +185,18 @@ class   TurnManager {
                 
                 // Does NOT call nextTurn() - player can still move
                 return { success: true, message: changeResult.message, weapon: changeResult.weapon };
+
+            case "activateTalent":
+                const talentActivationResult = this._activateTalent(this.activePlayer, action);
+                if (talentActivationResult.success) {
+                    break; // falls through to nextTurn()
+                }
+                return talentActivationResult;
+
+            case "usePotion":
+                const potionResult = this._usePotion(this.activePlayer, action);
+                // Potion is a free action — never ends the turn
+                return potionResult;
             
             case "attack":
                 const attackResult = this._handleAttack(playerId, action);
@@ -200,12 +212,6 @@ class   TurnManager {
                 }
                 return spellResult;
             
-            case "activateTalent":
-                const talentActivationResult = this._activateTalent(this.activePlayer, action);
-                if (talentActivationResult.success) {
-                    break; // falls through to nextTurn()
-                }
-                return talentActivationResult;
 
             case "endTurn":
                 // Manually end turn without performing any action
@@ -561,6 +567,45 @@ class   TurnManager {
             }
         }
         return result;
+    }
+
+    _usePotion(player, action) {
+        if (!player.equippedPotion) {
+            return { success: false, message: 'No potion equipped' };
+        }
+
+        const potion = player.equippedPotion;
+        const effects = potion.effect ?? {};
+        const parts = [];
+
+        if (typeof effects.hp === 'number' && effects.hp > 0) {
+            const before = player.currentHP;
+            player.heal(effects.hp);
+            const healed = player.currentHP - before;
+            parts.push(`heals ${healed} HP`);
+        }
+
+        if (typeof effects.magicPoints === 'number' && effects.magicPoints > 0 && player.currentMagicPoints != null) {
+            const before = player.currentMagicPoints;
+            player.currentMagicPoints = Math.min(
+                player.currentMagicPoints + effects.magicPoints,
+                player.maxMagicPoints,
+            );
+            const restored = player.currentMagicPoints - before;
+            parts.push(`restores ${restored} MP`);
+        }
+
+        // Consume the potion (one-time use)
+        player.equippedPotion = null;
+
+        const effectStr = parts.length > 0 ? ` → ${parts.join(', ')}` : '';
+        this._addLog(
+            `🧪 ${player.name} drinks ${potion.name}${effectStr}`,
+            'potion',
+            { playerId: player.id, potionId: potion.id }
+        );
+
+        return { success: true, message: `Used ${potion.name}`, effects: parts };
     }
 
 }

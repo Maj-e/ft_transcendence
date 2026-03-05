@@ -132,14 +132,13 @@ function createPlayer(
  * Stat helpers
  * ────────────────────────────────────────────── */
 
-/** Recompute maxHP after stat changes (won't reduce currentHP below 1). */
+/**
+ * Sync currentHP after maxHP changes (won't reduce currentHP below 1).
+ * Does NOT recalculate maxHP — that is set by rebuildStats + applyTalents.
+ */
 function recomputeDerived(p: GamePlayer): void {
-  const newMax = 15 + p.con * 2;
-  if (newMax !== p.maxHP) {
-    const diff = newMax - p.maxHP;
-    p.maxHP = newMax;
-    p.currentHP = Math.max(1, p.currentHP + diff);
-  }
+  p.currentHP = Math.min(p.currentHP, p.maxHP);
+  p.currentHP = Math.max(1, p.currentHP);
 }
 
 /** Re-apply passive talent effects. Call after resetting base stats. */
@@ -205,9 +204,24 @@ function rebuildStats(p: GamePlayer): void {
   p.ranged = def.ranged;
   p.magic = def.magic;
   p.armor = 0;
-  applyTalents(p);
-  applyBuffs(p);
-  recomputeDerived(p);
+
+  /* Base maxHP from constitution — talents/buffs add on top. */
+  p.maxHP = 15 + p.con * 2;
+
+  applyTalents(p);   // adds hp, con bonuses → maxHP grows
+  applyBuffs(p);     // adds temporary buffs
+
+  /* Recompute maxHP accounting for con changes from talents/buffs. */
+  p.maxHP = 15 + p.con * 2;
+  /* Re-add direct hp bonuses from passive talents. */
+  for (const tid of p.talents) {
+    const t = TALENTS[tid];
+    if (!t || t.type === 'active') continue;
+    const hpVal = (t.effects as Record<string, unknown>).hp;
+    if (typeof hpVal === 'number') p.maxHP += hpVal;
+  }
+
+  recomputeDerived(p); // clamp currentHP
 }
 
 /* ══════════════════════════════════════════════
@@ -277,6 +291,11 @@ export class GameEngine {
     const player = createPlayer(name, classType, pos, isAI);
 
     if (charData) {
+      /* ── When charData is provided, DB is authoritative.
+       *   createPlayer filled class defaults for AI use; we now replace
+       *   everything with the character's actual DB state so that only
+       *   purchased/unlocked items appear in the game session. ── */
+
       /* ── Base stats: store as charBase so rebuildStats uses them every turn ── */
       player.charBase = {
         str:    charData.str,
@@ -288,39 +307,41 @@ export class GameEngine {
         magic:  charData.magic,
       };
 
-      /* ── Talents: passive ones are always active once unlocked;
-       *   active ones use equippedTalents (slotted) if available,
-       *   otherwise fall back to all active ones from charData.talents.
-       *   Only falls through to class defaults when the DB has nothing at all. ── */
-      if (charData.talents.length > 0 || charData.equippedTalents.length > 0) {
-        const passiveTalents = charData.talents.filter(id => TALENTS[id]?.type === 'passive');
-        const activeEquipped = charData.equippedTalents.length > 0
-          ? charData.equippedTalents
-          : charData.talents.filter(id => TALENTS[id]?.type === 'active');
-        player.talents = [...new Set([...passiveTalents, ...activeEquipped])];
-      }
+      /* ── Talents: passive are always active once unlocked.
+       *   Active ones use equippedTalents (slotted) if any,
+       *   otherwise all owned active talents. ── */
+      const passiveTalents = charData.talents.filter(id => TALENTS[id]?.type === 'passive');
+      const activeEquipped = charData.equippedTalents.length > 0
+        ? charData.equippedTalents
+        : charData.talents.filter(id => TALENTS[id]?.type === 'active');
+      player.talents = [...new Set([...passiveTalents, ...activeEquipped])];
 
-      /* ── Active spells: equippedSpells > unlocked spells > class defaults ── */
+      /* ── Spells: equippedSpells > all owned spells > empty ── */
       if (charData.equippedSpells.length > 0) {
         player.spells = [...charData.equippedSpells];
-      } else if (charData.spells.length > 0) {
+      } else {
         player.spells = [...charData.spells];
+      }
+
+      /* ── Inventory: DB only (no class-default weapons injected) ── */
+      player.inventory = [...charData.inventory];
+
+      /* ── Equipped weapon (or class default as fallback) ── */
+      const equippedId = charData.equippedWeapons?.[0];
+      if (equippedId && WEAPONS[equippedId]) {
+        player.weapon = WEAPONS[equippedId];
+        if (!player.inventory.includes(equippedId)) player.inventory.push(equippedId);
       }
 
       /* ── Rebuild stats from DB base + active talents + recompute HP ── */
       rebuildStats(player);
 
-      /* ── HP: DB value is authoritative — it already includes passive talent
-       *   bonuses (hp talents, con upgrades) computed server-side.
-       *   rebuildStats may arrive at a different value if the talent formula
-       *   differs, so we override here. Players always start a session at full HP. ── */
-      if (charData.maxHP > 0) {
-        player.maxHP     = charData.maxHP;
-        player.currentHP = charData.maxHP;
-      }
+      /* Start the session at full HP (rebuildStats already computed the
+       * correct maxHP from charBase con + passive talent hp/con bonuses). */
+      player.currentHP = player.maxHP;
 
-      /* ── Movement (not covered by rebuildStats) ── */
-      if (charData.movement > 0) player.movement = charData.movement;
+      /* ── Movement: base formula + dex bonus from talents ── */
+      player.movement = 6 + (player.dex - 5);
 
       /* ── Magic / talent resource pools ── */
       if (charData.magicPoints > 0) {
@@ -330,21 +351,6 @@ export class GameEngine {
       if (charData.talentPoints > 0) {
         player.talentPoints    = charData.talentPoints;
         player.maxTalentPoints = charData.talentPoints;
-      }
-
-      /* ── Inventory: merge DB items with class weapon defaults ── */
-      if (charData.inventory.length > 0) {
-        player.inventory = [...new Set([...player.inventory, ...charData.inventory])];
-      }
-
-      /* ── Equipped weapon ── */
-      const equippedId = charData.equippedWeapons?.[0];
-      if (equippedId) {
-        const weapon = WEAPONS[equippedId];
-        if (weapon) {
-          player.weapon = weapon;
-          if (!player.inventory.includes(equippedId)) player.inventory.push(equippedId);
-        }
       }
     }
 
