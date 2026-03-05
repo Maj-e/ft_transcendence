@@ -1005,6 +1005,40 @@ export class GameEngine {
   }
 
   /* ──────────────────────────────────────────────
+   * POTION USAGE
+   * ────────────────────────────────────────────── */
+
+  /**
+   * Use the player's equipped potion (free action).
+   * Applies HP / MP recovery and removes the potion.
+   * @returns true if the potion was used successfully.
+   */
+  usePotion(playerId: string): boolean {
+    const player = this.state.players.find((p) => p.id === playerId);
+    if (!player || !player.alive) return false;
+    if (!player.equippedPotion) return false;
+
+    const potion = player.equippedPotion;
+    const fx = potion.effect ?? {};
+
+    if (fx.hp && fx.hp > 0) {
+      const healed = Math.min(fx.hp, player.maxHP - player.currentHP);
+      player.currentHP = Math.min(player.currentHP + fx.hp, player.maxHP);
+      this.log(`🧪 ${player.name} drinks ${potion.name} → +${healed} HP (${player.currentHP}/${player.maxHP})`, 'heal');
+    }
+    if (fx.magicPoints && fx.magicPoints > 0) {
+      const restored = Math.min(fx.magicPoints, player.maxMagicPoints - player.magicPoints);
+      player.magicPoints = Math.min(player.magicPoints + fx.magicPoints, player.maxMagicPoints);
+      this.log(`🧪 ${player.name} drinks ${potion.name} → +${restored} MP (${player.magicPoints}/${player.maxMagicPoints})`, 'heal');
+    }
+
+    // Consume the potion (one-time use)
+    player.equippedPotion = null;
+    this.emit();
+    return true;
+  }
+
+  /* ──────────────────────────────────────────────
    * SPELL CASTING (from game-logic/castSpell.js)
    * ────────────────────────────────────────────── */
 

@@ -1605,9 +1605,12 @@ export default function Game() {
     if (!humanPlayer?.equippedPotion) return;
     if (gameMode === 'online') {
       mpActions.sendAction({ type: 'usePotion' });
+      return;
     }
-    // Local mode: potions come from the DB shop, so they're only
-    // available in online games. The button simply won't show locally.
+    // Local mode: apply potion via engine
+    if (!engineRef.current) return;
+    engineRef.current.usePotion(humanPlayer.id);
+    setGameState(engineRef.current.getSnapshot());
   }, [humanPlayer, gameMode, mpActions]);
 
   /* ══════════════════════════════════════════
