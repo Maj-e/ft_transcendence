@@ -1891,6 +1891,8 @@ export default function Game() {
           playerName={playerName}
           chatMessages={chat.messages}
           onSendChatMessage={chat.sendMessage}
+          players={gameState?.players ?? []}
+          currentPlayerId={currentPlayer?.id ?? ''}
         />
       )}
 

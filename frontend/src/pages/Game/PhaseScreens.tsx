@@ -85,10 +85,11 @@ interface ModeSelectProps {
 export function ModeSelectScreen({ playerName, onSelectMode, onBack }: ModeSelectProps) {
   return (
     <>
-      <div className="fixed inset-0 z-0 pointer-events-none">
-        <div className="w-full h-full opacity-0 bg-gradient-to-br from-[#1a1a2e] via-[#0f0f1a] to-[#050510]" />
+      {/* Effet ombragé en dernier plan */}
+      <div className="fixed inset-0 pointer-events-none">
+        <div className="w-full h-full bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)] shadow-[0_0_120px_40px_rgba(0,0,0,0.7)]" />
       </div>
-      <div className="flex flex-col items-center  justify-center min-h-screen font-sans gap-6 relative bg-transparent">
+      <div className="flex flex-col items-center justify-center min-h-screen font-sans gap-6 relative bg-transparent bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)] shadow-[0_0_120px_40px_rgba(0,0,0,0.7)]">
         {/* Back button */}
         <button
           onClick={onBack}

@@ -11,6 +11,7 @@ import CombatLog from './CombatLog';
 import Collapsible from './Collapsible';
 import GameChatPanel from './GameChatPanel';
 import type { GameChatMessage } from './useGameChat';
+import { TurnOrder } from './HUD';
 
 export interface RightSidebarProps {
   gameMode: 'local' | 'online';
@@ -18,6 +19,8 @@ export interface RightSidebarProps {
   playerName: string;
   chatMessages: GameChatMessage[];
   onSendChatMessage: (text: string) => void;
+  players: any[];
+  currentPlayerId: string;
 }
 
 export default function RightSidebar({
@@ -26,6 +29,8 @@ export default function RightSidebar({
   playerName,
   chatMessages,
   onSendChatMessage,
+  players,
+  currentPlayerId,
 }: RightSidebarProps) {
   return (
     <div
@@ -38,8 +43,18 @@ export default function RightSidebar({
       scrollbarWidth: 'thin', scrollbarColor: `${THEME.panelBorder} transparent`,
       pointerEvents: 'auto',
     }}>
+
       <Collapsible title="Combat Log" defaultOpen>
-        <CombatLog entries={combatLog} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {/* TurnOrder: fixe en haut */}
+          <div style={{ flexShrink: 0, minHeight: 0 }}>
+            <TurnOrder players={players} currentPlayerId={currentPlayerId} />
+          </div>
+          {/* CombatLog: scrollable en dessous */}
+          <div style={{ flex: 1, maxHeight: 200, overflowY: 'auto' }}>
+            <CombatLog entries={combatLog} />
+          </div>
+        </div>
       </Collapsible>
 
       {gameMode === 'online' && (
