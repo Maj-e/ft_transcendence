@@ -179,7 +179,7 @@ export default function LobbyScreen({
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-start bg-gradient-to-br from-[#1a1a2e] via-[#0f0f1a] to-[#050510] font-sans p-6 relative overflow-y-auto">
+    <div className="min-h-screen w-full flex flex-col items-center justify-center gap-y-8 font-sans p-6 relative overflow-y-auto">
       {/* Back button - top left corner */}
       <button
         onClick={() => onBack()}
@@ -264,7 +264,7 @@ export default function LobbyScreen({
 
       {/* Host view: mode picker + status — all in one panel */}
       {mode === 'create' && (
-        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-8 py-6 min-w-[340px] text-center">
+        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-8 py-6 min-w-[340px] text-center mx-auto">
           <div className="text-xs text-yellow-400 font-bold mb-3 tracking-wide">Game Mode</div>
           <div className="flex gap-2 justify-center mb-4">
             <ModeButton
@@ -293,7 +293,7 @@ export default function LobbyScreen({
       )}
       {/* Join room — auto-joined, show status + server game mode */}
       {mode === 'join' && (
-        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-8 py-6 min-w-[320px] text-center">
+        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-8 py-6 min-w-[320px] text-center mx-auto">
           {serverGameMode ? (
             <div className="flex justify-center gap-2 mb-3">
               <span className={
@@ -311,7 +311,7 @@ export default function LobbyScreen({
       )}
       {/* Spectator mode */}
       {mode === 'spectate' && (
-        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-8 py-6 min-w-[320px] text-center">
+        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-8 py-6 min-w-[320px] text-center mx-auto">
           <div className="text-base text-yellow-400 font-bold mb-2">👁 Spectator Mode</div>
           <div className="text-xs text-yellow-200">
             {serverStatus === 'in-progress'
@@ -325,7 +325,7 @@ export default function LobbyScreen({
 
       {/* Player list */}
       {(mode === 'create' || mode === 'join' || mode === 'spectate') && lobbyPlayers.length > 0 && (
-        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-6 py-4 min-w-[320px] mt-4">
+        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-6 py-4 min-w-[320px] mt-4 mx-auto">
           <div className="text-[10px] font-bold text-yellow-200 uppercase tracking-wide mb-2">Players ({lobbyPlayers.length})</div>
           {lobbyPlayers.map((p, i) => {
             const cls = CLASS_DEFS[p.classType as CharacterClass];
@@ -368,7 +368,7 @@ export default function LobbyScreen({
       )}
       {/* Spectators list */}
       {(mode === 'create' || mode === 'join' || mode === 'spectate') && spectators.length > 0 && (
-        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-6 py-4 min-w-[320px] mt-3">
+        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-6 py-4 min-w-[320px] mt-3 mx-auto">
           <div className="text-[10px] font-bold text-yellow-200 uppercase tracking-wide mb-2">👁 Spectators ({spectators.length})</div>
           {spectators.map((s) => {
             const cls = CLASS_DEFS[s.classType as CharacterClass];
@@ -385,7 +385,7 @@ export default function LobbyScreen({
 
       {/* Lobby Chat — visible as soon as we're in any lobby sub-mode */}
       {mode !== 'choose' && (
-        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl mt-4 min-w-[340px] max-w-[440px] w-full overflow-hidden">
+        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl mt-4 min-w-[340px] max-w-[440px] w-full overflow-hidden mx-auto">
           <div className="text-[10px] font-bold text-yellow-200 uppercase tracking-wide px-3 py-2 border-b border-yellow-900">💬 Lobby Game Chat</div>
           <GameChatPanel
             playerName={playerName}
