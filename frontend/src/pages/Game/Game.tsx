@@ -1810,8 +1810,8 @@ export default function Game() {
   /* ── Phase: Playing / Game Over (main 3-D scene) ── */
   return (
     <div
-      className="min-h-screen w-full flex flex-col items-center justify-center text-white font-mono bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)]"
-      style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', overflow: 'hidden', fontFamily: "'Segoe UI', sans-serif" }}
+      className="min-h-screen w-full text-[#e8d5b0] font-sans p-6 pt-16 bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)]"
+      style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', overflow: 'hidden' }}
       onPointerDown={handlePointerDown}
     >
       {/* Overlays: initiative, countdown, abandon, camera, action panel, AI, select hint */}
