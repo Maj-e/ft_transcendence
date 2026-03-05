@@ -36,7 +36,7 @@ import { manhattan } from './Actions';
 /* ── Sub-modules ── */
 import { GameEngine } from './GameEngine';
 import ClassSelect from './ClassSelect';
-import { TurnBanner, ActionBar } from './HUD';
+import { ActionBar } from './HUD';
 import LobbyScreen from './LobbyScreen';
 import type { InitiativeRollData } from './InitiativeRoll';
 import { useMultiplayer } from './useMultiplayer';
@@ -1810,12 +1810,8 @@ export default function Game() {
   /* ── Phase: Playing / Game Over (main 3-D scene) ── */
   return (
     <div
-      style={{
-        width: '100vw', height: '100vh',
-        background: 'radial-gradient(ellipse at center, #1f1a12 0%, #0d0a06 60%, #050403 100%)',
-        display: 'flex', position: 'fixed', top: 0, left: 0, overflow: 'hidden',
-        fontFamily: "'Segoe UI', sans-serif",
-      }}
+      className="min-h-screen w-full flex flex-col items-center justify-center text-white font-mono bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)]"
+      style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', overflow: 'hidden', fontFamily: "'Segoe UI', sans-serif" }}
       onPointerDown={handlePointerDown}
     >
       {/* Overlays: initiative, countdown, abandon, camera, action panel, AI, select hint */}
@@ -1840,7 +1836,22 @@ export default function Game() {
         humanPlayer={humanPlayer}
       />
 
-      {/* Left sidebar: stats, weapons, spells, turn order */}
+      {/* Action panel: move, action, end turn côte à côte en bas */}
+      {!showInitiative && (
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-full flex justify-center z-40">
+          <ActionBar
+            isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
+            isGameOver={isGameOver}
+            onEndTurn={handleEndTurn}
+            onRestart={handleRestart}
+            onBackToMenu={handleBackToMenu}
+            selectedPlayerId={selectedPlayerId}
+            humanPlayer={humanPlayer}
+          />
+        </div>
+      )}
+
+      {/* LeftSidebar: stats à gauche, weapons/abilities en bas */}
       {!showInitiative && (
         <LeftSidebar
           isSpectator={isSpectator}
@@ -1848,12 +1859,7 @@ export default function Game() {
           isPlayerTurn={isPlayerTurn}
           aiTurnActive={aiTurnActive}
           animBusy={animBusy}
-          players={players}
-          currentPlayerId={currentPlayer?.id ?? null}
           onChangeWeapon={handleChangeWeapon}
-          allSpells={allSpells}
-          onSpellClick={handleSpellClick}
-          areaSpellPending={areaSpellPending}
           allAbilities={allAbilities}
           onAbilityClick={handleAbilityClick}
           areaTalentPending={areaTalentPending}
@@ -1895,19 +1901,12 @@ export default function Game() {
           playerName={playerName}
           chatMessages={chat.messages}
           onSendChatMessage={chat.sendMessage}
+          players={gameState?.players ?? []}
+          currentPlayerId={currentPlayer?.id ?? ''}
         />
       )}
 
-      {/* HUD: Turn banner */}
-      <TurnBanner
-        currentPlayer={currentPlayer} turnNumber={gameState?.turnNumber ?? 0}
-        isPlayerTurn={isPlayerTurn} isGameOver={isGameOver}
-        winner={gameState?.winner ?? null}
-        humanPlayerId={gameMode === 'online' ? mpState.playerId : null}
-        isSpectator={isSpectator}
-        winningTeam={mpState.serverState?.winningTeam ?? null}
-        myTeamId={humanPlayer?.teamId ?? null}
-      />
+      {/* TurnBanner retiré du haut de l'écran */}
 
       {/* HUD: Action bar */}
       <ActionBar

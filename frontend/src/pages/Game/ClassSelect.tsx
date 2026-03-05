@@ -201,7 +201,27 @@ export default function ClassSelect({ playerName, onSelect, onBack }: ClassSelec
       )}
 
       {!loading && characters.length === 0 && (
-        <p style={{ color: '#f59e0b', fontSize: 16 }}>No characters found. Create one in your profile first!</p>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+          <p style={{ color: '#f59e0b', fontSize: 16 }}>No characters found. Create one in your profile first!</p>
+          <button
+            style={{
+              padding: '10px 32px',
+              background: `linear-gradient(135deg, ${THEME.gold}, ${THEME.goldLight})`,
+              color: '#222',
+              fontWeight: 700,
+              fontSize: 15,
+              border: 'none',
+              borderRadius: 8,
+              boxShadow: '0 2px 8px rgba(196,163,90,0.15)',
+              cursor: 'pointer',
+              marginTop: 8,
+              transition: 'background 0.15s',
+            }}
+            onClick={() => window.location.assign('/heroes')}
+          >
+            Go to Heroes Page
+          </button>
+        </div>
       )}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, justifyContent: 'center', maxWidth: 1200 }}>
