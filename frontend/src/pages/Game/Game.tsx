@@ -1836,24 +1836,36 @@ export default function Game() {
         humanPlayer={humanPlayer}
       />
 
-      {/* Left sidebar: stats, weapons, spells, turn order */}
+      {/* Action bar: move, action, end turn — maintenant en haut */}
       {!showInitiative && (
-        <LeftSidebar
-          isSpectator={isSpectator}
-          humanPlayer={humanPlayer}
-          isPlayerTurn={isPlayerTurn}
-          aiTurnActive={aiTurnActive}
-          animBusy={animBusy}
-          players={players}
-          currentPlayerId={currentPlayer?.id ?? null}
-          onChangeWeapon={handleChangeWeapon}
-          allSpells={allSpells}
-          onSpellClick={handleSpellClick}
-          areaSpellPending={areaSpellPending}
-          allAbilities={allAbilities}
-          onAbilityClick={handleAbilityClick}
-          areaTalentPending={areaTalentPending}
-        />
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full flex justify-center z-30">
+          <ActionBar
+            isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
+            isGameOver={isGameOver}
+            onEndTurn={handleEndTurn}
+            onRestart={handleRestart}
+            onBackToMenu={handleBackToMenu}
+            selectedPlayerId={selectedPlayerId}
+            humanPlayer={humanPlayer}
+          />
+        </div>
+      )}
+
+      {/* LeftSidebar: stats, weapons, abilities — maintenant en bas au centre */}
+      {!showInitiative && (
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-full flex justify-center z-30">
+          <LeftSidebar
+            isSpectator={isSpectator}
+            humanPlayer={humanPlayer}
+            isPlayerTurn={isPlayerTurn}
+            aiTurnActive={aiTurnActive}
+            animBusy={animBusy}
+            onChangeWeapon={handleChangeWeapon}
+            allAbilities={allAbilities}
+            onAbilityClick={handleAbilityClick}
+            areaTalentPending={areaTalentPending}
+          />
+        </div>
       )}
 
       {/* 3-D Canvas */}
