@@ -16,7 +16,7 @@ import {
   getMagicAttack,
   getInitiative,
 } from './types';
-import { CLASS_DEFS, TALENTS, BUFFS, SPELLS } from './gameData';
+import { CLASS_DEFS, BUFFS, SPELLS } from './gameData';
 
 /* ──────────────────────────────────────────────
  * Types
