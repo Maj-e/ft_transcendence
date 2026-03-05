@@ -17,9 +17,33 @@ import HeroCard from '../Heroes/HeroCard';
  * Types
  * ────────────────────────────────────────────── */
 
+export interface CharacterData {
+  /* Base stats */
+  str: number;
+  dex: number;
+  con: number;
+  int: number;
+  melee: number;
+  ranged: number;
+  magic: number;
+  /* Derived */
+  maxHP: number;
+  movement: number;
+  magicPoints: number;
+  talentPoints: number;
+  /* Progression */
+  talents: string[];         // all unlocked
+  equippedTalents: string[]; // active/slotted
+  spells: string[];          // all unlocked
+  equippedSpells: string[];  // active/slotted
+  /* Equipment */
+  inventory: string[];
+  equippedWeapons: string[];
+}
+
 interface ClassSelectProps {
   playerName: string;
-  onSelect: (classType: CharacterClass) => void | Promise<void>;
+  onSelect: (classType: CharacterClass, charData?: CharacterData) => void | Promise<void>;
   onBack?: () => void;
 }
 
@@ -35,6 +59,16 @@ interface DBCharacter {
   melee: number;
   ranged: number;
   magic: number;
+  maxHP: number;
+  movement: number;
+  magicPoints: number;
+  talentPoints: number;
+  talents: string[];
+  equippedTalents: string[];
+  spells: string[];
+  equippedSpells: string[];
+  inventory: string[];
+  equippedWeapons: string[];
   stats: Record<string, number>;
 }
 
@@ -105,7 +139,25 @@ export default function ClassSelect({ playerName, onSelect, onBack }: ClassSelec
     if (!hero) return;
     setJoining(true);
     try {
-      await onSelect(hero.className as CharacterClass);
+      await onSelect(hero.className as CharacterClass, {
+        str:             hero.str     ?? 5,
+        dex:             hero.dex     ?? 5,
+        con:             hero.con     ?? 5,
+        int:             hero.int     ?? 5,
+        melee:           hero.melee   ?? 0,
+        ranged:          hero.ranged  ?? 0,
+        magic:           hero.magic   ?? 0,
+        maxHP:           hero.maxHP   ?? 0,
+        movement:        hero.movement    ?? 0,
+        magicPoints:     hero.magicPoints ?? 0,
+        talentPoints:    hero.talentPoints ?? 0,
+        talents:         hero.talents         ?? [],
+        equippedTalents: hero.equippedTalents  ?? [],
+        spells:          hero.spells           ?? [],
+        equippedSpells:  hero.equippedSpells   ?? [],
+        inventory:       hero.inventory        ?? [],
+        equippedWeapons: hero.equippedWeapons  ?? [],
+      });
     } finally {
       setJoining(false);
     }

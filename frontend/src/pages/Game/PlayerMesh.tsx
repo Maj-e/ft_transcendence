@@ -122,7 +122,10 @@ export function CharacterModel({ classType, isEnemy, animState, weaponId, onAnim
    * traversal with safe suffix matching (avoids false-positives like "forearm").
    */
   useEffect(() => {
-    const resolvedId = resolveWeaponDefId(weaponId ?? null, classType);
+    /* undefined = player data not yet loaded; skip and wait for real value */
+    if (weaponId === undefined) return;
+
+    const resolvedId = resolveWeaponDefId(weaponId, classType);
     const isBow = ['we03', 'we07', 'we08', 'we15'].includes(resolvedId) ||
       resolvedId.toLowerCase().includes('bow');
 
@@ -167,7 +170,7 @@ export function CharacterModel({ classType, isEnemy, animState, weaponId, onAnim
     if (stale.length > 0 && import.meta.env.DEV) console.debug(`[PlayerMesh] Cleaned ${stale.length} stale weapon(s) from bone`);
 
     if (import.meta.env.DEV) console.debug(`[PlayerMesh] Weapon useEffect: class=${classType} weaponId=${weaponId} bone=${bone.name} side=${isBow ? 'left' : 'right'}`);
-    return attachWeaponToBone(bone, weaponId ?? null, classType);
+    return attachWeaponToBone(bone, weaponId, classType);
   }, [clonedScene, classType, weaponId]);
 
   /* AnimationMixer bound to the cloned scene */
