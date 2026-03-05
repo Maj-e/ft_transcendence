@@ -10,6 +10,7 @@ import { THEME } from './types';
 import PanelPlayer from './PanelPlayer';
 import WeaponsPanel from './WeaponsPanel';
 import AbilitiesPanel from './AbilitiesPanel';
+import PotionButton from './PotionButton';
 
 /* ── Spell-like object expected from the spell catalog ── */
 export interface SpellEntry {
@@ -43,6 +44,7 @@ export interface LeftSidebarProps {
   allAbilities: TalentEntry[];
   onAbilityClick: (talentId: string) => void;
   areaTalentPending: string | null;
+  onUsePotion: () => void;
 }
 
 export default function LeftSidebar({
@@ -55,6 +57,7 @@ export default function LeftSidebar({
   allAbilities,
   onAbilityClick,
   areaTalentPending,
+  onUsePotion,
 }: LeftSidebarProps) {
   const hasAbilities = allAbilities.length > 0;
   const canAct = isPlayerTurn && !aiTurnActive && !animBusy;
@@ -83,6 +86,15 @@ export default function LeftSidebar({
                   player={humanPlayer}
                   isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
                   onChangeWeapon={onChangeWeapon}
+                />
+              </div>
+              {/* Potion slot */}
+              <div className="flex flex-col items-center justify-center min-w-[90px] bg-zinc-900/95 rounded-xl p-2 mb-1">
+                <div className="font-bold text-[11px] text-zinc-400 mb-1">Potion</div>
+                <PotionButton
+                  humanPlayer={humanPlayer}
+                  canAct={canAct}
+                  onUsePotion={onUsePotion}
                 />
               </div>
               <AbilitiesPanel

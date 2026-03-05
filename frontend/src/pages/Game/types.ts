@@ -159,6 +159,18 @@ export interface GamePlayer {
     magicPoints?: number; talentPoints?: number;
   };
 
+  /* Equipped potion (from shop/inventory) */
+  equippedPotion: {
+    id: string;
+    name: string;
+    category: string;
+    type: string;
+    uses: number;
+    cost: number;
+    effect: Record<string, number>;
+    description: string;
+  } | null;
+
   /**
    * DB base stats (str/dex/con/int/melee/ranged/magic before talent bonuses).
    * When present, rebuildStats uses these instead of the hardcoded CLASS_DEFS
