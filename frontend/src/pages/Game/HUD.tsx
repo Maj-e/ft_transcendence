@@ -163,44 +163,7 @@ export function ActionBar({
       background: 'linear-gradient(0deg, rgba(26,15,10,0.9) 0%, transparent 100%)',
       zIndex: 40,
     }}>
-      {/* Move/Action à gauche */}
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-        {humanPlayer && (
-          <>
-            <span style={{
-              padding: '2px 8px',
-              borderRadius: 4,
-              background: !humanPlayer.hasMoved ? 'rgba(90,196,120,0.2)' : 'rgba(100,100,100,0.2)',
-              border: `1px solid ${!humanPlayer.hasMoved ? '#5ac478' : '#555'}`,
-              color: !humanPlayer.hasMoved ? '#7ed89a' : '#777',
-              fontWeight: 600,
-            }}>
-              Move {humanPlayer.hasMoved ? '✓' : '○'}
-            </span>
-            <span style={{
-              padding: '2px 8px',
-              borderRadius: 4,
-              background: !humanPlayer.hasCommitted ? 'rgba(196,90,90,0.2)' : 'rgba(100,100,100,0.2)',
-              border: `1px solid ${!humanPlayer.hasCommitted ? '#c45a5a' : '#555'}`,
-              color: !humanPlayer.hasCommitted ? '#d88a7e' : '#777',
-              fontWeight: 600,
-            }}>
-              Action {humanPlayer.hasCommitted ? '✓' : '○'}
-            </span>
-          </>
-        )}
-        {/* Hint text */}
-        {isPlayerTurn && humanPlayer && humanPlayer.hasCommitted && (
-          <span style={{
-            color: THEME.hpYellow,
-            fontSize: 11,
-            marginLeft: 8,
-            fontStyle: 'italic',
-          }}>
-            Turn complete — end your turn
-          </span>
-        )}
-      </div>
+      {/* End Turn à droite seulement */}
       {/* End Turn à droite */}
       <div>
         <HUDButton
