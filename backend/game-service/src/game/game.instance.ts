@@ -1,7 +1,60 @@
-import { TurnManager, CharacterFactory, map, getAllSpells, applyTalents, getWeapon } from "@game/logic";
+import { TurnManager, CharacterFactory, map, getAllSpells, applyTalents, getWeapon, getTalent, runAITurns } from "@game/logic";
 import { CoalitionInfo, normalizeCoalitionName, resolveCoalitionColor } from "../shared/coalitions";
 
 const TEAMS = ['red', 'blue'];
+
+const AI_PRESETS = [
+    { name: 'Goblin Scout', classType: 'rogue' },
+    { name: 'Dark Knight', classType: 'fighter' },
+    { name: 'Orc Berserker', classType: 'barbarian' },
+    { name: 'Shadow Mage', classType: 'mage' },
+    { name: 'Forest Stalker', classType: 'ranger' },
+    { name: 'Skeleton Warrior', classType: 'fighter' },
+    { name: 'Bandit Archer', classType: 'ranger' },
+    { name: 'Cave Troll', classType: 'barbarian' },
+];
+
+const AI_MAX_COST = 25;
+const AI_PASSIVE_COUNT = 2;
+const AI_ACTIVE_COUNT  = 2;
+const AI_SPELL_COUNT   = 4;
+
+/** Shuffle array in-place (Fisher-Yates) and return it. */
+function shuffle<T>(arr: T[]): T[] {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+/** Pick a balanced AI talent loadout for a class. */
+function pickAITalents(classType: string, allTalentIds: string[]): string[] {
+    const passives: string[] = [];
+    const actives:  string[] = [];
+    for (const id of allTalentIds) {
+        try {
+            const t = getTalent(id);
+            if (!t || t.class !== classType) continue;
+            if (t.type === 'passive') passives.push(id);
+            else if (t.type === 'active') actives.push(id);
+        } catch { /* skip unknown */ }
+    }
+    return [
+        ...shuffle(passives).slice(0, AI_PASSIVE_COUNT),
+        ...shuffle(actives).slice(0, AI_ACTIVE_COUNT),
+    ];
+}
+
+const MAGE_SPELLS = [
+    'magic_missile', 'healing_word', 'mage_armor', 'heal',
+    'lightning_bolt', 'frost_bolt', 'blindness', 'fireball',
+];
+
+/** Pick a balanced AI spell loadout for mage. */
+function pickAISpells(): string[] {
+    return shuffle([...MAGE_SPELLS]).slice(0, AI_SPELL_COUNT);
+}
 
 export const MAX_PLAYERS    = 6;
 export const MAX_SPECTATORS = 12;
@@ -180,6 +233,9 @@ export class GameInstance {
         this.status = 'in-game';
         this.initiativeRolls = init.rolls ?? [];
 
+        // If the first player after initiative is AI, auto-execute their turns
+        this._runPendingAITurns();
+
         return {
             success:true,
             state:this.state(),
@@ -199,6 +255,9 @@ export class GameInstance {
 
         const result = this.turnManager.performAction(playerId, action);
         this._checkGameOver();
+
+        // If the next active player is AI, auto-execute their turns
+        this._runPendingAITurns();
 
         return result;
     }
@@ -302,6 +361,18 @@ export class GameInstance {
             this.status = 'finished';
             this.turnManager.gameOver = true;
             this.gameOverAt = Date.now();
+            return;
+        }
+
+        // FFA with AI: game over when all human players are dead
+        const hasAI = this.turnManager.players.some(p => p.isAI);
+        if (hasAI) {
+            const aliveHumans = alive.filter(p => !p.isAI);
+            if (aliveHumans.length === 0) {
+                this.status = 'finished';
+                this.turnManager.gameOver = true;
+                this.gameOverAt = Date.now();
+            }
         }
     }
 
@@ -433,5 +504,72 @@ export class GameInstance {
         }
 
         return { success: true, state: this.state() };
+    }
+
+    /* ── AI Player support ── */
+
+    /**
+     * Add an AI-controlled player to the game.
+     * The AI gets a limited (balanced) loadout of talents and spells.
+     */
+    addAIPlayer(name: string, classType: string) {
+        if (this.started)
+            return { success: false, message: "Game already started" };
+        if (this.players.length >= MAX_PLAYERS)
+            return { success: false, message: `Room is full (max ${MAX_PLAYERS})` };
+
+        const char = CharacterFactory.create(classType, name);
+
+        // Give AI a limited, balanced loadout
+        const fullTalents = [...(char.talents ?? [])];
+        char.talents = pickAITalents(classType, fullTalents);
+
+        if (classType === 'mage') {
+            char.spells = pickAISpells();
+        }
+
+        // Apply passive talent bonuses
+        applyTalents(char);
+
+        // Sync maxHP/MP after talent bonuses
+        char.currentHP = char.maxHP;
+        if (typeof char.maxMagicPoints === 'number') {
+            const bonusMP = char.bonuses?.magicPoints ?? 0;
+            char.maxMagicPoints    = 10 + bonusMP;
+            char.currentMagicPoints = char.maxMagicPoints;
+        }
+
+        const aiId = `ai-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        char.id = aiId;
+        char.isAI = true;
+        char.position = this.turnManager.generateRandomPosition();
+
+        this.players.push(char);
+        this.turnManager.addPlayer(char);
+
+        return { success: true, playerId: aiId };
+    }
+
+    /**
+     * Spawn N AI enemies using random presets.
+     */
+    spawnEnemies(count: number) {
+        const shuffled = [...AI_PRESETS].sort(() => Math.random() - 0.5);
+        const results: any[] = [];
+        for (let i = 0; i < Math.min(count, shuffled.length); i++) {
+            const preset = shuffled[i];
+            results.push(this.addAIPlayer(preset.name, preset.classType));
+        }
+        return results;
+    }
+
+    /**
+     * After any action or game start, if the current active player is AI,
+     * automatically execute all consecutive AI turns.
+     */
+    private _runPendingAITurns() {
+        if (!this.started || this.turnManager.gameOver) return;
+        runAITurns(this.turnManager);
+        this._checkGameOver();
     }
 }

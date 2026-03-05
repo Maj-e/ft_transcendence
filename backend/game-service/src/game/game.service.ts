@@ -74,6 +74,50 @@ export class GameService implements OnModuleInit {
     };
   }
 
+  /**
+   * Create a local (single-player) game: create instance, join the human,
+   * spawn AI enemies, and auto-start the game.
+   */
+  async createLocalGame(
+    userId: string,
+    name: string,
+    classType: string,
+    enemyCount: number = 3,
+    characterId?: string,
+    mapSize: number = 20,
+  ) {
+    const gameId = this.generateId();
+    const game = new GameInstance(gameId, mapSize, 'ffa');
+    this.games.set(gameId, game);
+
+    // Join the human player
+    let dbCharacter: any = null;
+    if (characterId) {
+      dbCharacter = await this.fetchCharacter(characterId, userId);
+    }
+    const joinResult = game.addPlayer(userId, name, classType, null, dbCharacter);
+    if (!joinResult.success) {
+      this.games.delete(gameId);
+      return joinResult;
+    }
+
+    // Spawn AI enemies
+    game.spawnEnemies(Math.min(enemyCount, 5));
+
+    // Auto-start the game (rolls initiative + runs AI turns if first)
+    const startResult = game.start();
+    if (!startResult.success) {
+      this.games.delete(gameId);
+      return startResult;
+    }
+
+    return {
+      gameId,
+      status: 'in-game',
+      ...startResult,
+    };
+  }
+
   async joinGame(gameId: string, userId: string, name: string, classType: string, characterId?: string) {
     const game = this.getGame(gameId);
 

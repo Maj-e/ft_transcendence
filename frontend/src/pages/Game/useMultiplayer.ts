@@ -39,6 +39,8 @@ export interface MultiplayerState {
 export interface MultiplayerActions {
   /** Create a new game room and auto-join */
   createGame: (name: string, classType: CharacterClass, gameMode?: 'ffa' | 'teams', characterId?: string) => Promise<string | null>;
+  /** Create a local (single-player) game with AI enemies via backend */
+  createLocalGame: (name: string, classType: CharacterClass, enemyCount?: number, characterId?: string) => Promise<{ gameId: string; state: any; initiative: any[] } | null>;
   /** Join an existing game */
   joinGame: (gameId: string, name: string, classType: CharacterClass, characterId?: string) => Promise<boolean>;
   /** Start the game (host only) — returns raw response data or null */
@@ -199,6 +201,47 @@ export function useMultiplayer(authenticatedUserId?: string): [MultiplayerState,
       doStartPolling();
 
       return gameId;
+    } catch (err: any) {
+      setState((s) => ({ ...s, status: 'error', error: err.message }));
+      return null;
+    }
+  }, [doStartPolling]);
+
+  /* ── Create local game (single-player with AI via backend) ── */
+  const createLocalGame = useCallback(async (
+    name: string,
+    classType: CharacterClass,
+    enemyCount: number = 3,
+    characterId?: string,
+  ): Promise<{ gameId: string; state: any; initiative: any[] } | null> => {
+    setState((s) => ({ ...s, status: 'connecting', error: null }));
+    try {
+      const res = await fetch(buildUrl('/api/game/create-local'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-User-Id': userIdRef.current,
+        },
+        body: JSON.stringify({ name, classType, characterId, enemyCount }),
+      });
+      if (!res.ok) throw new Error(`Create local game failed: ${res.status}`);
+      const data = await res.json();
+      if (data.success === false) throw new Error(data.message ?? 'Create local game failed');
+      const gameId = data.gameId ?? 'default';
+      const payloadState = data.state ?? null;
+      setState((s) => ({
+        ...s,
+        gameId,
+        playerId: userIdRef.current,
+        status: 'playing',
+        serverState: payloadState,
+        lobbyPlayers: [],
+      }));
+
+      /* Start polling */
+      doStartPolling();
+
+      return { gameId, state: payloadState, initiative: data.initiative ?? [] };
     } catch (err: any) {
       setState((s) => ({ ...s, status: 'error', error: err.message }));
       return null;
@@ -474,5 +517,5 @@ export function useMultiplayer(authenticatedUserId?: string): [MultiplayerState,
     }
   }, [getGamePath]);
 
-  return [state, { createGame, joinGame, startGame, sendAction, setGameMode, updatePlayerClass, joinSpectator, pollState, startPolling, stopPolling, disconnect }];
+  return [state, { createGame, createLocalGame, joinGame, startGame, sendAction, setGameMode, updatePlayerClass, joinSpectator, pollState, startPolling, stopPolling, disconnect }];
 }

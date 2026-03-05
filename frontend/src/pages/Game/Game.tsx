@@ -7,7 +7,6 @@
  *   • gameHelpers      – constants, grid↔world, camera math
  *   • useAnimations    – walk / attack / remote-move animation hooks
  *   • useGameActions   – move, attack, end-turn, weapon-change handlers
- *   • useAI            – AI turn loop (local mode only)
  *   • PhaseScreens     – name entry, mode-select, join-type UI
  *   • SimpleZoom       – scroll-wheel zoom component
  *   • CanvasErrorBoundary – 3-D crash recovery
@@ -34,7 +33,6 @@ import type { AnimState } from './PlayerMesh';
 import { manhattan } from './Actions';
 
 /* ── Sub-modules ── */
-import { GameEngine } from './GameEngine';
 import ClassSelect from './ClassSelect';
 import { ActionBar } from './HUD';
 import LobbyScreen from './LobbyScreen';
@@ -55,7 +53,6 @@ import {
 } from './gameHelpers';
 import { useAnimations, type PlayerAnim } from './useAnimations';
 import { useGameActions } from './useGameActions';
-import { useAI } from './useAI';
 import { ModeSelectScreen, JoinTypeScreen } from './PhaseScreens';
 import { getCurrentUser } from '../../lib/auth';
 import type { OnlineJoinType } from './PhaseScreens';
@@ -144,8 +141,7 @@ export default function Game() {
   const [selectedCharacterId, setSelectedCharacterId] = useState<string | undefined>(undefined);
   const [onlineJoinType, setOnlineJoinType] = useState<OnlineJoinType | null>(null);
 
-  /* ── Game engine (local mode) ── */
-  const engineRef = useRef<GameEngine | null>(null);
+  /* ── Game state ── */
   const [gameState, setGameState] = useState<GameState | null>(null);
 
   /* ── Multiplayer hook ── */
@@ -153,11 +149,10 @@ export default function Game() {
 
   /* ── Normalised spell catalog (server→frontend shape) ── */
   const spellCatalog = useMemo<Record<string, any>>(() => {
-    if (gameMode !== 'online') return SPELLS;
     const raw = mpState.serverState?.spellCatalog;
     if (!raw || Object.keys(raw).length === 0) return SPELLS;
     return normalizeServerCatalog(raw);
-  }, [gameMode, mpState.serverState?.spellCatalog]);
+  }, [mpState.serverState?.spellCatalog]);
 
   /* ── Game Chat hook — active during lobby + playing phases in online mode ── */
   const chatActive = gameMode === 'online' && (phase === 'lobby' || phase === 'playing' || phase === 'initiative');
@@ -244,7 +239,8 @@ export default function Game() {
     if (gameMode === 'online') {
       return gameState.players.find((p) => p.id === mpState.playerId && p.alive) ?? null;
     }
-    return gameState.players.find((p) => !p.isAI && p.alive) ?? null;
+    /* Local mode: use mpState.playerId (set by createLocalGame) */
+    return gameState.players.find((p) => p.id === mpState.playerId && p.alive) ?? null;
   }, [gameState, gameMode, mpState.playerId]);
 
   const currentPlayer = useMemo(() => {
@@ -281,19 +277,13 @@ export default function Game() {
     }
   }, []);
 
-  const { doAnimatedMove, doAnimatedAttack, doLocalEndTurn, handleEndTurn, handleChangeWeapon } =
+  const { doAnimatedMove, doAnimatedAttack, handleEndTurn, handleChangeWeapon } =
     useGameActions({
-      engineRef, gameState, gameMode, humanPlayer, isPlayerTurn, animBusy,
+      gameState, humanPlayer, isPlayerTurn, animBusy,
       mpActions,
-      setGameState, setAnimBusy,
-      animateWalk, animateAttack, animatingPlayersRef, setPlayerAnims,
+      setAnimBusy,
+      animateWalk, animateAttack, animatingPlayersRef,
     });
-
-  const { runAITurns } = useAI({
-    engineRef, setGameState, setPlayerAnims,
-    setAiTurnActive, setAnimBusy,
-    animateWalk,
-  });
 
   /* ──────────────────────────────────────────
    * Helper: initialise anim state for a set of players
@@ -381,10 +371,10 @@ export default function Game() {
    * EFFECTS — server state sync, auto-transitions
    * ────────────────────────────────────────── */
 
-  /** Sync server state → local gameState during online play.
+  /** Sync server state → local gameState during play (both online and local modes).
    *  Also runs during 'initiative' so early abandons are detected. */
   useEffect(() => {
-    if (gameMode !== 'online' || (phase !== 'playing' && phase !== 'initiative')) return;
+    if (phase !== 'playing' && phase !== 'initiative') return;
     const ss = mpState.serverState;
     if (!ss || !ss.players || !Array.isArray(ss.players) || ss.players.length === 0) return;
 
@@ -399,7 +389,7 @@ export default function Game() {
       name: sp.name,
       position: sp.position ?? { x: 0, y: 0 },
       classType: (sp.classType ?? 'fighter') as CharacterClass,
-      isAI: false,
+      isAI: sp.isAI ?? false,
       actionPoints: sp.actionPoints ?? 1,
       defaultActionPoints: 1,
       alreadyAttacked: sp.hasCommitted ?? false,
@@ -621,7 +611,7 @@ export default function Game() {
       id: p.id, name: p.name,
       position: p.position ?? { x: 0, y: 0 },
       classType: (p.classType ?? 'fighter') as CharacterClass,
-      isAI: false,
+      isAI: p.isAI ?? false,
       actionPoints: 1, defaultActionPoints: 1, alreadyAttacked: false,
       str: p.str ?? 5, dex: p.dex ?? 5, con: p.con ?? 5, int: p.int ?? 5,
       melee: p.melee ?? 0, ranged: p.ranged ?? 0, magic: p.magic ?? 0,
@@ -664,14 +654,6 @@ export default function Game() {
     }
   }, [mpState.serverState, gameMode, phase, initAnims, isSpectator]);
 
-  /** Trigger AI turns when it's an AI's turn (local mode only). */
-  useEffect(() => {
-    if (gameMode === 'online') return;
-    if (phase !== 'playing') return;
-    if (!currentPlayer || !gameState || isGameOver || aiTurnActive) return;
-    if (currentPlayer.isAI) runAITurns();
-  }, [currentPlayer?.id, isGameOver, gameMode, phase, aiTurnActive, runAITurns, currentPlayer, gameState]);
-
   /** Auto-end-turn when no actions remain. */
   useEffect(() => {
     if (!isPlayerTurn || animBusy || !humanPlayer || isGameOver) return;
@@ -680,18 +662,14 @@ export default function Game() {
     const hasCommitted = humanPlayer.hasCommitted;
     if (moveCount >= 2 || hasCommitted) {
       const timer = setTimeout(() => {
-        if (gameMode === 'online') {
-          mpActions.sendAction({ type: 'endTurn' });
-        } else {
-          doLocalEndTurn();
-        }
+        mpActions.sendAction({ type: 'endTurn' });
         setActionTarget(null);
         setSelectedPlayerId(null);
         setAreaSpellPending(null);
       }, 300);
       return () => clearTimeout(timer);
     }
-  }, [humanPlayer?.hasCommitted, (humanPlayer as any)?.moveCount, isPlayerTurn, animBusy, gameMode, phase, isGameOver, humanPlayer, mpActions, doLocalEndTurn]);
+  }, [humanPlayer?.hasCommitted, (humanPlayer as any)?.moveCount, isPlayerTurn, animBusy, phase, isGameOver, humanPlayer, mpActions]);
 
   /** Play turn-start chime when it becomes the human player's turn. */
   useEffect(() => {
@@ -724,7 +702,7 @@ export default function Game() {
   }, []);
 
   /** Start a new game (called from ClassSelect). */
-  const startGame = useCallback(async (classType: CharacterClass, charData?: import('./ClassSelect').CharacterData, characterId?: string) => {
+  const startGame = useCallback(async (classType: CharacterClass, _charData?: import('./ClassSelect').CharacterData, characterId?: string) => {
     setSelectedClass(classType);
     setSelectedCharacterId(characterId);
     if (gameMode === 'online') {
@@ -768,20 +746,48 @@ export default function Game() {
       }
       return;
     }
-    /* Local mode: create engine, spawn AI, roll initiative */
-    const engine = new GameEngine(GRID_SIZE);
-    engine.onStateChange((state: GameState) => setGameState(state));
-    engine.addPlayer(playerName, classType, false, charData);
-    engine.spawnEnemies(NUM_ENEMIES);
-    const rollData = engine.startGame();
-    engineRef.current = engine;
+    /* Local mode: create game on backend with AI enemies */
+    const localResult = await mpActions.createLocalGame(playerName, classType, NUM_ENEMIES, characterId);
+    if (!localResult) return;
 
-    const snap = engine.getSnapshot();
-    setGameState(snap);
-    initAnims(snap.players);
+    /* Build initial gameState from the response data directly
+     * (mpState.serverState won't be available yet due to batched React updates) */
+    const ss = localResult.state;
+    if (ss && ss.players) {
+      const initialPlayers: GamePlayer[] = ss.players.map((sp: any) => ({
+        id: sp.id, name: sp.name,
+        position: sp.position ?? { x: 0, y: 0 },
+        classType: (sp.classType ?? 'fighter') as CharacterClass,
+        isAI: sp.isAI ?? false,
+        actionPoints: sp.actionPoints ?? 1, defaultActionPoints: 1,
+        alreadyAttacked: sp.hasCommitted ?? false,
+        str: sp.str ?? 5, dex: sp.dex ?? 5, con: sp.con ?? 5, int: sp.int ?? 5,
+        melee: sp.melee ?? 0, ranged: sp.ranged ?? 0, magic: sp.magic ?? 0,
+        bonuses: sp.bonuses ?? {},
+        maxHP: sp.maxHP ?? 20, currentHP: sp.currentHP ?? 20,
+        movement: sp.movement ?? 6, weapon: sp.weapon ?? null,
+        inventory: sp.inventory ?? [], talents: sp.talents ?? [],
+        buffs: sp.buffs ?? [], hasMoved: sp.hasMoved ?? false,
+        hasCommitted: sp.hasCommitted ?? false, moveCount: sp.moveCount ?? 0,
+        alive: sp.alive ?? !sp.isDead,
+        teamId: sp.teamId ?? null,
+        magicPoints: sp.magicPoints ?? 0, maxMagicPoints: sp.maxMagicPoints ?? 0,
+        spells: sp.spells ?? [], cooldowns: sp.cooldowns ?? {},
+        leftGame: sp.leftGame ?? false,
+      }));
+      setGameState({
+        players: initialPlayers, currentTurnIndex: 0,
+        turnNumber: ss.turnNumber ?? 1,
+        phase: 'playing',
+        winner: null, log: [], logIdCounter: 0,
+      } as any);
+      initAnims(initialPlayers);
+    }
 
-    if (rollData && rollData.length > 0) {
-      setInitiativeRolls(rollData.map((r: any, idx: number) => ({
+    /* Show initiative rolls if available */
+    const rolls = localResult.initiative;
+    if (rolls && rolls.length > 0) {
+      setInitiativeRolls(rolls.map((r: any, idx: number) => ({
         id: r.id ?? idx,
         name: r.name ?? r.playerName ?? 'Player',
         roll: r.roll ?? 10, modifier: r.modifier ?? 0,
@@ -851,12 +857,15 @@ export default function Game() {
       return;
     }
 
-    const engine = engineRef.current;
-    if (!engine) return;
-    const clicked = engine.getPlayerAt(cell);
-    if (clicked && clicked.id !== humanPlayer.id) { setActionTarget(clicked); return; }
-    doAnimatedMove(humanPlayer.id, cell);
-    setActionTarget(null);
+    /* Local mode — also uses gameState since backend manages everything */
+    if (gameState) {
+      const clicked = gameState.players.find(
+        (p) => p.alive && p.position.x === cell.x && p.position.y === cell.y,
+      );
+      if (clicked && clicked.id !== humanPlayer.id) { setActionTarget(clicked); return; }
+      doAnimatedMove(humanPlayer.id, cell);
+      setActionTarget(null);
+    }
   }, [humanPlayer, isPlayerTurn, aiTurnActive, animBusy, selectedPlayerId, doAnimatedMove, gameMode, gameState, areaSpellPending, areaTalentPending, spellCatalog]);
 
   /** Click on a player mesh — select own character or pick enemy target. */
@@ -884,54 +893,22 @@ export default function Game() {
       setActionTarget(null);
       playSoundSpell();
 
-      if (gameMode === 'online') {
-        setAnimBusy(true);
-        const angle = Math.atan2(
-          capturedTarget.position.x - humanPlayer.position.x,
-          capturedTarget.position.y - humanPlayer.position.y,
-        );
-        setPlayerAnims((prev) => ({
-          ...prev,
-          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_sword_1h' as AnimState, facingAngle: angle },
-        }));
-        await mpActions.sendAction({ type: 'activateTalent', talentId, targetId: capturedTarget.id });
-        await new Promise((r) => setTimeout(r, 600));
-        setPlayerAnims((prev) => ({
-          ...prev,
-          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
-        }));
-        setAnimBusy(false);
-      } else if (engineRef.current) {
-        setAnimBusy(true);
-        const angle = Math.atan2(
-          capturedTarget.position.x - humanPlayer.position.x,
-          capturedTarget.position.y - humanPlayer.position.y,
-        );
-        setPlayerAnims((prev) => ({
-          ...prev,
-          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_sword_1h' as AnimState, facingAngle: angle },
-        }));
-        engineRef.current.activateTalent(humanPlayer.id, talentId, capturedTarget.id);
-        setGameState(engineRef.current.getSnapshot());
-        await new Promise((r) => setTimeout(r, 300));
-        const updTarget = engineRef.current.state.players.find((p) => p.id === capturedTarget.id);
-        if (updTarget && !updTarget.alive) {
-          playSoundDeath();
-          setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'death' as AnimState } }));
-        } else if (updTarget) {
-          setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'hit' as AnimState } }));
-        }
-        await new Promise((r) => setTimeout(r, 600));
-        setPlayerAnims((prev) => ({
-          ...prev,
-          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
-        }));
-        if (updTarget && updTarget.alive) {
-          setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'idle' as AnimState } }));
-        }
-        setGameState(engineRef.current.getSnapshot());
-        setAnimBusy(false);
-      }
+      setAnimBusy(true);
+      const angle = Math.atan2(
+        capturedTarget.position.x - humanPlayer.position.x,
+        capturedTarget.position.y - humanPlayer.position.y,
+      );
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_sword_1h' as AnimState, facingAngle: angle },
+      }));
+      await mpActions.sendAction({ type: 'activateTalent', talentId, targetId: capturedTarget.id });
+      await new Promise((r) => setTimeout(r, 600));
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
+      }));
+      setAnimBusy(false);
       return;
     }
 
@@ -944,62 +921,27 @@ export default function Game() {
       if (spellInfo?.type === 'debuff') playSoundDebuff();
       else playSoundSpell();
 
-      if (gameMode === 'online') {
-        /* Animate cast then send to server */
-        setAnimBusy(true);
-        const angle = Math.atan2(
-          capturedTarget.position.x - humanPlayer.position.x,
-          capturedTarget.position.y - humanPlayer.position.y,
-        );
-        setPlayerAnims((prev) => ({
-          ...prev,
-          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_ranged' as AnimState, facingAngle: angle },
-        }));
-        await mpActions.sendAction({ type: 'castSpell', spellId, targetId: capturedTarget.id });
-        /* Reset to idle after 600ms */
-        await new Promise((r) => setTimeout(r, 600));
-        setPlayerAnims((prev) => ({
-          ...prev,
-          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
-        }));
-        setAnimBusy(false);
-      } else if (engineRef.current) {
-        /* Animate cast locally */
-        setAnimBusy(true);
-        const angle = Math.atan2(
-          capturedTarget.position.x - humanPlayer.position.x,
-          capturedTarget.position.y - humanPlayer.position.y,
-        );
-        setPlayerAnims((prev) => ({
-          ...prev,
-          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_ranged' as AnimState, facingAngle: angle },
-        }));
-        engineRef.current.castSpell(humanPlayer.id, spellId, capturedTarget.id);
-        setGameState(engineRef.current.getSnapshot());
-        /* Show hit/death on target after 300ms */
-        await new Promise((r) => setTimeout(r, 300));
-        const updTarget = engineRef.current.state.players.find((p) => p.id === capturedTarget.id);
-        if (updTarget && !updTarget.alive) {
-          playSoundDeath();
-          setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'death' as AnimState } }));
-        } else if (updTarget) {
-          setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'hit' as AnimState } }));
-        }
-        await new Promise((r) => setTimeout(r, 600));
-        setPlayerAnims((prev) => ({
-          ...prev,
-          [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
-        }));
-        if (updTarget && updTarget.alive) {
-          setPlayerAnims((prev) => ({ ...prev, [capturedTarget.id]: { ...prev[capturedTarget.id], animState: 'idle' as AnimState } }));
-        }
-        setGameState(engineRef.current.getSnapshot());
-        setAnimBusy(false);
-      }
+      /* Animate cast then send to server */
+      setAnimBusy(true);
+      const angle = Math.atan2(
+        capturedTarget.position.x - humanPlayer.position.x,
+        capturedTarget.position.y - humanPlayer.position.y,
+      );
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_ranged' as AnimState, facingAngle: angle },
+      }));
+      await mpActions.sendAction({ type: 'castSpell', spellId, targetId: capturedTarget.id });
+      /* Reset to idle after 600ms */
+      await new Promise((r) => setTimeout(r, 600));
+      setPlayerAnims((prev) => ({
+        ...prev,
+        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
+      }));
+      setAnimBusy(false);
       return;
     }
 
-    if (gameMode !== 'online' && !engineRef.current) return;
     setActionTarget(null);
     await doAnimatedAttack(humanPlayer.id, actionTarget.id, skill);
   }, [humanPlayer, actionTarget, isPlayerTurn, doAnimatedAttack, gameMode, mpActions, setPlayerAnims, setAnimBusy, spellCatalog]);
@@ -1007,8 +949,7 @@ export default function Game() {
   /** Reset the game and return to class select. */
   const handleRestart = useCallback(() => {
     playSoundClick();
-    if (gameMode === 'online') mpActions.disconnect();
-    engineRef.current = null;
+    mpActions.disconnect();
     setGameState(null);
     setSelectedPlayerId(null);
     setActionTarget(null);
@@ -1028,8 +969,7 @@ export default function Game() {
   /** Return to mode select and clean up. */
   const handleBackToMenu = useCallback(() => {
     playSoundClick();
-    if (gameMode === 'online') mpActions.disconnect();
-    engineRef.current = null;
+    mpActions.disconnect();
     setGameState(null);
     setSelectedPlayerId(null);
     setActionTarget(null);
@@ -1048,10 +988,10 @@ export default function Game() {
     setPhase('modeSelect');
   }, [gameMode, mpActions]);
 
-  /* ── Post-game countdown synced with server (online only) ── */
+  /* ── Post-game countdown (both modes) ── */
   const localGameOverRef = useRef<number | null>(null);
   useEffect(() => {
-    if (!isGameOver || gameMode !== 'online') {
+    if (!isGameOver) {
       setCountdown(null);
       /* Do NOT clear localGameOverRef here – a brief isGameOver=false flicker
        * (e.g. winner disconnects and server list shrinks for one poll cycle)
@@ -1110,11 +1050,10 @@ export default function Game() {
    * forever (leaking WebGL context) and tries to call /leave on a dead game.
    * Detect it here and return to menu immediately. */
   useEffect(() => {
-    if (gameMode !== 'online') return;
     if (mpState.status === 'disconnected' && (phase === 'playing' || phase === 'lobby')) {
       handleBackToMenu();
     }
-  }, [mpState.status, gameMode, phase, handleBackToMenu]);
+  }, [mpState.status, phase, handleBackToMenu]);
 
   /* ──────────────────────────────────────────
    * Computed: movement / attack cell ranges
@@ -1126,22 +1065,19 @@ export default function Game() {
     const moveCount = (humanPlayer as any).moveCount ?? 0;
     if (moveCount >= 2) return [];
 
-    if (gameMode === 'online' && gameState) {
-      const range = humanPlayer.movement ?? 6;
-      const cells: Position[] = [];
-      const occupied = new Set(gameState.players.filter((p) => p.alive).map((p) => `${p.position.x},${p.position.y}`));
-      for (let x = 0; x < GRID_SIZE; x++) {
-        for (let y = 0; y < GRID_SIZE; y++) {
-          if (manhattan(humanPlayer.position, { x, y }) <= range && !occupied.has(`${x},${y}`)) {
-            cells.push({ x, y });
-          }
+    if (!gameState) return [];
+    const range = humanPlayer.movement ?? 6;
+    const cells: Position[] = [];
+    const occupied = new Set(gameState.players.filter((p) => p.alive).map((p) => `${p.position.x},${p.position.y}`));
+    for (let x = 0; x < GRID_SIZE; x++) {
+      for (let y = 0; y < GRID_SIZE; y++) {
+        if (manhattan(humanPlayer.position, { x, y }) <= range && !occupied.has(`${x},${y}`)) {
+          cells.push({ x, y });
         }
       }
-      return cells;
     }
-    if (!engineRef.current) return [];
-    return engineRef.current.getMovementRange(humanPlayer.id);
-  }, [gameState, humanPlayer, isPlayerTurn, selectedPlayerId, gameMode]);
+    return cells;
+  }, [gameState, humanPlayer, isPlayerTurn, selectedPlayerId]);
 
   const attackCells = useMemo(() => {
     if (!humanPlayer || !isPlayerTurn || selectedPlayerId !== humanPlayer.id) return [];
@@ -1149,17 +1085,14 @@ export default function Game() {
     const moveCount = (humanPlayer as any).moveCount ?? 0;
     if (moveCount >= 2) return [];
 
-    if (gameMode === 'online' && gameState) {
-      const weapon = humanPlayer.weapon;
-      const range  = weapon?.range ?? 1;
-      return gameState.players
-        .filter((p) => p.alive && p.id !== humanPlayer.id)
-        .filter((p) => manhattan(humanPlayer.position, p.position) <= range)
-        .map((p) => p.position);
-    }
-    if (!engineRef.current) return [];
-    return engineRef.current.getValidTargets(humanPlayer.id).map((t) => t.position);
-  }, [gameState, humanPlayer, isPlayerTurn, selectedPlayerId, gameMode]);
+    if (!gameState) return [];
+    const weapon = humanPlayer.weapon;
+    const range  = weapon?.range ?? 1;
+    return gameState.players
+      .filter((p) => p.alive && p.id !== humanPlayer.id)
+      .filter((p) => manhattan(humanPlayer.position, p.position) <= range)
+      .map((p) => p.position);
+  }, [gameState, humanPlayer, isPlayerTurn, selectedPlayerId]);
 
   /** Available attack options against the current target. */
   const attackOptions = useMemo(() => {
@@ -1170,12 +1103,8 @@ export default function Game() {
     const isEnemy = !isAlly;
 
     let canHit = false;
-    if (gameMode === 'online') {
-      const range = humanPlayer.weapon?.range ?? 1;
-      canHit = manhattan(humanPlayer.position, actionTarget.position) <= range;
-    } else if (engineRef.current) {
-      canHit = engineRef.current.getValidTargets(humanPlayer.id).some((t) => t.id === actionTarget.id);
-    }
+    const range = humanPlayer.weapon?.range ?? 1;
+    canHit = manhattan(humanPlayer.position, actionTarget.position) <= range;
 
     const weapon = humanPlayer.weapon;
     const options: { label: string; skill: 'melee' | 'ranged' | 'magic'; bonus: number; description: string; spellId?: string }[] = [];
@@ -1203,17 +1132,13 @@ export default function Game() {
     if (humanPlayer.spells && humanPlayer.spells.length > 0) {
       const cooldowns = (humanPlayer as any).cooldowns ?? {};
       const mp = humanPlayer.magicPoints ?? 0;
-      const availableSpellIds = gameMode === 'online'
-        ? humanPlayer.spells.filter((sid: string) => {
+      const availableSpellIds = humanPlayer.spells.filter((sid: string) => {
             const spell = spellCatalog[sid];
             if (!spell) return false;
             if ((cooldowns[sid] ?? 0) > 0) return false;
             if (mp < (spell.mpCost ?? 0)) return false;
             return true;
-          })
-        : engineRef.current
-          ? engineRef.current.getAvailableSpells(humanPlayer.id)
-          : [];
+          });
       for (const spellId of availableSpellIds) {
         const spell = spellCatalog[spellId];
         if (!spell) continue;
@@ -1249,19 +1174,12 @@ export default function Game() {
     /* Active talent options — enemy-targeted talents (damage, debuff) */
     if (isEnemy && humanPlayer.talents && humanPlayer.talents.length > 0) {
       const cooldowns = (humanPlayer as any).cooldowns ?? {};
-      const availableTalentIds = gameMode === 'online'
-        ? humanPlayer.talents.filter((tid: string) => {
+      const availableTalentIds = humanPlayer.talents.filter((tid: string) => {
             const t = TALENTS[tid];
             if (!t || t.type !== 'active' || t.target !== 'enemy') return false;
             if ((cooldowns[tid] ?? 0) > 0) return false;
             return true;
-          })
-        : engineRef.current
-          ? engineRef.current.getAvailableTalents(humanPlayer.id).filter((tid: string) => {
-            const t = TALENTS[tid];
-            return t && t.target === 'enemy';
-          })
-          : [];
+          });
       for (const talentId of availableTalentIds) {
         const talent = TALENTS[talentId];
         if (!talent) continue;
@@ -1305,14 +1223,8 @@ export default function Game() {
     if (spellInfo?.type === 'heal') playSoundHeal();
     else if (spellInfo?.type === 'buff') playSoundBuff();
     else playSoundBuff();
-    if (gameMode === 'online') {
-      mpActions.sendAction({ type: 'castSpell', spellId, targetId: humanPlayer.id });
-      return;
-    }
-    if (!engineRef.current) return;
-    engineRef.current.castSpell(humanPlayer.id, spellId);
-    setGameState(engineRef.current.getSnapshot());
-  }, [humanPlayer, gameMode, mpActions, spellCatalog]);
+    mpActions.sendAction({ type: 'castSpell', spellId, targetId: humanPlayer.id });
+  }, [humanPlayer, mpActions, spellCatalog]);
 
   /** Area-targeting spells (fireball, chain_lightning, fork_bomb) — always visible. */
   const areaSpells = useMemo(() => {
@@ -1386,43 +1298,26 @@ export default function Game() {
     setAreaSpellPending(null);
     playSoundArea();
 
-    if (gameMode === 'online') {
-      setAnimBusy(true);
-      setPlayerAnims((prev) => ({
-        ...prev,
-        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_ranged' as AnimState },
-      }));
-      const result = await mpActions.sendAction({ type: 'castSpell', spellId, areaCenter: targetPos });
-      /* If the spell failed (no valid targets / out of range), log a warning */
-      if (result && result.success === false) {
-        setMpCombatLog((prev) => [...prev, {
-          id: Date.now(), turn: 0, type: 'info' as any,
-          message: `⚠️ ${result.message ?? 'Spell had no effect'}`,
-        }]);
-      }
-      await new Promise((r) => setTimeout(r, 600));
-      setPlayerAnims((prev) => ({
-        ...prev,
-        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
-      }));
-      setAnimBusy(false);
-    } else if (engineRef.current) {
-      setAnimBusy(true);
-      setPlayerAnims((prev) => ({
-        ...prev,
-        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_ranged' as AnimState },
-      }));
-      engineRef.current.castSpell(humanPlayer.id, spellId, undefined, targetPos);
-      setGameState(engineRef.current.getSnapshot());
-      await new Promise((r) => setTimeout(r, 600));
-      setPlayerAnims((prev) => ({
-        ...prev,
-        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
-      }));
-      setGameState(engineRef.current.getSnapshot());
-      setAnimBusy(false);
+    setAnimBusy(true);
+    setPlayerAnims((prev) => ({
+      ...prev,
+      [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_ranged' as AnimState },
+    }));
+    const result = await mpActions.sendAction({ type: 'castSpell', spellId, areaCenter: targetPos });
+    /* If the spell failed (no valid targets / out of range), log a warning */
+    if (result && result.success === false) {
+      setMpCombatLog((prev) => [...prev, {
+        id: Date.now(), turn: 0, type: 'info' as any,
+        message: `⚠️ ${result.message ?? 'Spell had no effect'}`,
+      }]);
     }
-  }, [humanPlayer, areaSpellPending, gameMode, mpActions, setPlayerAnims, setAnimBusy]);
+    await new Promise((r) => setTimeout(r, 600));
+    setPlayerAnims((prev) => ({
+      ...prev,
+      [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
+    }));
+    setAnimBusy(false);
+  }, [humanPlayer, areaSpellPending, mpActions, setPlayerAnims, setAnimBusy]);
 
   /* Keep the ref in sync so handleCellClick can call it without a forward reference */
   areaSpellCastRef.current = handleAreaSpellCast;
@@ -1459,25 +1354,9 @@ export default function Game() {
     if (typeof talent.effects.heal === 'number') playSoundHeal();
     else playSoundBuff();
 
-    if (gameMode === 'online') {
-      mpActions.sendAction({ type: 'activateTalent', talentId });
-      showAbilityToast(`⚡ ${talent.name} sent!`);
-      return;
-    }
-    if (!engineRef.current) return;
-    try {
-      const result = engineRef.current.activateTalent(humanPlayer.id, talentId);
-      if (result) {
-        showAbilityToast(`⚡ ${talent.name} activated!`);
-      } else {
-        showAbilityToast(`❌ ${talent.name} failed`);
-      }
-      setGameState(engineRef.current.getSnapshot());
-    } catch (e) {
-      console.error('[TALENT] activateTalent error:', e);
-      showAbilityToast(`❌ Error: ${(e as Error).message}`);
-    }
-  }, [humanPlayer, gameMode, mpActions, showAbilityToast]);
+    mpActions.sendAction({ type: 'activateTalent', talentId });
+    showAbilityToast(`⚡ ${talent.name} sent!`);
+  }, [humanPlayer, mpActions, showAbilityToast]);
 
   /** Area / enemy-targeted active talents. Always visible (disabled when not your turn). */
   const areaTalents = useMemo(() => {
@@ -1569,47 +1448,20 @@ export default function Game() {
       targetId = targetPlayer.id;
     }
 
-    if (gameMode === 'online') {
-      setAnimBusy(true);
-      setPlayerAnims((prev) => ({
-        ...prev,
-        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_sword_2h' as AnimState },
-      }));
-      await mpActions.sendAction({ type: 'activateTalent', talentId, targetId, areaCenter: targetPos });
-      showAbilityToast(`⚡ ${talent?.name ?? talentId} sent!`);
-      await new Promise((r) => setTimeout(r, 600));
-      setPlayerAnims((prev) => ({
-        ...prev,
-        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
-      }));
-      setAnimBusy(false);
-    } else if (engineRef.current) {
-      setAnimBusy(true);
-      setPlayerAnims((prev) => ({
-        ...prev,
-        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_sword_2h' as AnimState },
-      }));
-      try {
-        const result = engineRef.current.activateTalent(humanPlayer.id, talentId, targetId, targetPos);
-        if (result) {
-          showAbilityToast(`⚡ ${talent?.name ?? talentId} activated!`);
-        } else {
-          showAbilityToast(`❌ ${talent?.name ?? talentId} failed`);
-        }
-        setGameState(engineRef.current.getSnapshot());
-      } catch (e) {
-        console.error('[TALENT] error:', e);
-        showAbilityToast(`❌ Error: ${(e as Error).message}`);
-      }
-      await new Promise((r) => setTimeout(r, 600));
-      setPlayerAnims((prev) => ({
-        ...prev,
-        [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
-      }));
-      setGameState(engineRef.current.getSnapshot());
-      setAnimBusy(false);
-    }
-  }, [humanPlayer, areaTalentPending, gameMode, mpActions, setPlayerAnims, setAnimBusy, gameState, showAbilityToast]);
+    setAnimBusy(true);
+    setPlayerAnims((prev) => ({
+      ...prev,
+      [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'attack_sword_2h' as AnimState },
+    }));
+    await mpActions.sendAction({ type: 'activateTalent', talentId, targetId, areaCenter: targetPos });
+    showAbilityToast(`⚡ ${talent?.name ?? talentId} sent!`);
+    await new Promise((r) => setTimeout(r, 600));
+    setPlayerAnims((prev) => ({
+      ...prev,
+      [humanPlayer.id]: { ...prev[humanPlayer.id], animState: 'idle' as AnimState },
+    }));
+    setAnimBusy(false);
+  }, [humanPlayer, areaTalentPending, mpActions, setPlayerAnims, setAnimBusy, gameState, showAbilityToast]);
 
   /* Keep the ref in sync for use in handleCellClick */
   areaTalentCastRef.current = handleAreaTalentCast;
@@ -1768,7 +1620,7 @@ export default function Game() {
             id: p.id, name: p.name,
             position: p.position ?? { x: 0, y: 0 },
             classType: (p.classType ?? 'fighter') as CharacterClass,
-            isAI: false,
+            isAI: p.isAI ?? false,
             actionPoints: 1, defaultActionPoints: 1, alreadyAttacked: false,
             str: p.str ?? 5, dex: p.dex ?? 5, con: p.con ?? 5, int: p.int ?? 5,
             melee: p.melee ?? 0, ranged: p.ranged ?? 0, magic: p.magic ?? 0,
@@ -1915,7 +1767,7 @@ export default function Game() {
       {!showInitiative && (
         <RightSidebar
           gameMode={gameMode}
-          combatLog={gameMode === 'online' ? mpCombatLog : (gameState?.log ?? [])}
+          combatLog={mpCombatLog}
           playerName={playerName}
           chatMessages={chat.messages}
           onSendChatMessage={chat.sendMessage}

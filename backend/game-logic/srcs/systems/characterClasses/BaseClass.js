@@ -76,6 +76,8 @@ export default class BaseClass {
 		this.equippedSpells = [];
 		this.equippedPotion = null;
 
+		this.isAI = false;
+
 		this.teamId;
 		this.coalition = null;
 		this.coalitionColor = null;

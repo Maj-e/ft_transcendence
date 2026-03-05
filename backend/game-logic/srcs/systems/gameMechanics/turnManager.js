@@ -298,6 +298,15 @@ class   TurnManager {
             this.gameOver = true;
             return { victory: true, message: 'Game Over: All players are dead' };
         }
+
+        // FFA with AI: game over when all human players are dead
+        const alivePlayers = this.players.filter(p => !p.isDead);
+        const aliveHumans = alivePlayers.filter(p => !p.isAI);
+        const hasAI = this.players.some(p => p.isAI);
+        if (hasAI && aliveHumans.length === 0 && alivePlayers.length > 0) {
+            this.gameOver = true;
+            return { victory: true, message: 'Game Over: All human players have been defeated' };
+        }
         
         return {
             success: true,
@@ -330,6 +339,7 @@ class   TurnManager {
                 ranged: this.activePlayer.ranged || 0,
                 magic: this.activePlayer.magic || 0,
                 bonuses: this.activePlayer.bonuses ?? {},
+                isAI: this.activePlayer.isAI || false,
                 teamId: this.activePlayer.teamId,
                 coalition: this.activePlayer.coalition ?? null,
                 coalitionColor: this.activePlayer.coalitionColor ?? null,
@@ -369,6 +379,7 @@ class   TurnManager {
                 teamId: p.teamId,
                 coalition: p.coalition ?? null,
                 coalitionColor: p.coalitionColor ?? null,
+                isAI: p.isAI || false,
                 leftGame: p.leftGame || false,
                 equippedPotion: p.equippedPotion ?? null,
             })),
