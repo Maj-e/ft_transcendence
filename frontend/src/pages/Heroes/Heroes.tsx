@@ -37,7 +37,7 @@ export default function Heroes() {
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center text-white font-mono pt-16">
+    <div className="min-h-screen w-full flex flex-col items-center justify-center text-[#e8d5b0] font-sans gap-8 p-6 pt-16">
       <Navbar />
       <div className="max-w-7xl mx-auto mt-16">
         <div className="flex justify-center mb-8">
