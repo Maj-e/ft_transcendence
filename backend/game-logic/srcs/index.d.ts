@@ -131,6 +131,10 @@ export function loadTalentsFromData(talentsData: Record<string, any[]>): void;
 export function getSpell(spellId: string): any;
 export function getAllSpells(): any;
 
+// Item System
+export function getItem(id: string): any;
+export function getAllItems(): Record<string, any>;
+
 // Weapon System
 export function getWeapon(id: string): any;
 export function getAllWeapons(): Record<string, any>;
