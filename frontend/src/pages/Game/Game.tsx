@@ -1851,21 +1851,19 @@ export default function Game() {
         </div>
       )}
 
-      {/* LeftSidebar: stats, weapons, abilities — maintenant en bas au centre */}
+      {/* LeftSidebar: stats à gauche, weapons/abilities en bas */}
       {!showInitiative && (
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-full flex justify-center z-30">
-          <LeftSidebar
-            isSpectator={isSpectator}
-            humanPlayer={humanPlayer}
-            isPlayerTurn={isPlayerTurn}
-            aiTurnActive={aiTurnActive}
-            animBusy={animBusy}
-            onChangeWeapon={handleChangeWeapon}
-            allAbilities={allAbilities}
-            onAbilityClick={handleAbilityClick}
-            areaTalentPending={areaTalentPending}
-          />
-        </div>
+        <LeftSidebar
+          isSpectator={isSpectator}
+          humanPlayer={humanPlayer}
+          isPlayerTurn={isPlayerTurn}
+          aiTurnActive={aiTurnActive}
+          animBusy={animBusy}
+          onChangeWeapon={handleChangeWeapon}
+          allAbilities={allAbilities}
+          onAbilityClick={handleAbilityClick}
+          areaTalentPending={areaTalentPending}
+        />
       )}
 
       {/* 3-D Canvas */}

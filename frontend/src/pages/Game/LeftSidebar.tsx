@@ -60,38 +60,43 @@ export default function LeftSidebar({
   const canAct = isPlayerTurn && !aiTurnActive && !animBusy;
 
   return (
-    <div
-      onWheel={(e) => e.stopPropagation()}
-      className="fixed bottom-8 left-[20vw] z-[100] w-[min(900px,90vw)] min-h-[120px] pointer-events-auto bg-zinc-900/90 shadow-2xl rounded-2xl border border-zinc-700 backdrop-blur-md"
-      style={{ boxShadow: '0 8px 32px 0 rgba(30,30,40,0.45)', border: '1.5px solid #23233a' }}
-    >
-      <div className="flex flex-row gap-3 w-full p-2">
-        {/* Player Stats, Weapons, Abilities côte à côte, sans Collapsible */}
-        {!isSpectator && humanPlayer && (
-          <>
-            <div className="flex-1 min-w-[140px] max-w-[220px] overflow-y-auto max-h-[340px] bg-zinc-900/95 rounded-xl p-2 mb-1">
-              <div className="font-bold text-[15px] text-zinc-400 mb-1">Player Stats</div>
-              <PanelPlayer player={humanPlayer} />
-            </div>
-            <div className="flex-1 min-w-[120px] max-w-[180px] overflow-y-auto max-h-[340px] bg-zinc-900/95 rounded-xl p-2 mb-1">
-              <div className="font-bold text-[15px] text-zinc-400 mb-1">Weapons</div>
-              <WeaponsPanel
-                player={humanPlayer}
-                isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
-                onChangeWeapon={onChangeWeapon}
+    <>
+      {/* Player Stats à gauche */}
+      {!isSpectator && humanPlayer && (
+        <div className="fixed left-4 bottom-8 z-[101] min-w-[160px] max-w-[240px] max-h-[340px] bg-zinc-900/95 rounded-xl p-3 mb-1 shadow-2xl border border-zinc-700 backdrop-blur-md flex flex-col items-center" style={{ boxShadow: '0 8px 32px 0 rgba(30,30,40,0.45)', border: '1.5px solid #23233a' }}>
+          <div className="font-bold text-[15px] text-zinc-400 mb-1">Player Stats</div>
+          <PanelPlayer player={humanPlayer} />
+        </div>
+      )}
+      {/* Weapons + Abilities en bas au centre */}
+      <div
+        onWheel={(e) => e.stopPropagation()}
+        className="fixed bottom-8 left-[20vw] z-[100] w-[min(900px,90vw)] min-h-[120px] pointer-events-auto bg-zinc-900/90 shadow-2xl rounded-2xl border border-zinc-700 backdrop-blur-md"
+        style={{ boxShadow: '0 8px 32px 0 rgba(30,30,40,0.45)', border: '1.5px solid #23233a' }}
+      >
+        <div className="flex flex-row gap-3 w-full p-2">
+          {!isSpectator && humanPlayer && (
+            <>
+              <div className="flex-1 min-w-[120px] max-w-[180px] overflow-y-auto max-h-[340px] bg-zinc-900/95 rounded-xl p-2 mb-1">
+                <div className="font-bold text-[15px] text-zinc-400 mb-1">Weapons</div>
+                <WeaponsPanel
+                  player={humanPlayer}
+                  isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
+                  onChangeWeapon={onChangeWeapon}
+                />
+              </div>
+              <AbilitiesPanel
+                abilities={allAbilities}
+                humanPlayer={humanPlayer}
+                canAct={canAct}
+                areaTalentPending={areaTalentPending}
+                onAbilityClick={onAbilityClick}
               />
-            </div>
-            <AbilitiesPanel
-              abilities={allAbilities}
-              humanPlayer={humanPlayer}
-              canAct={canAct}
-              areaTalentPending={areaTalentPending}
-              onAbilityClick={onAbilityClick}
-            />
-          </>
-        )}
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
