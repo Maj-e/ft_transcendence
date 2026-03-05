@@ -23,7 +23,7 @@ import type { GamePlayer, CharacterClass } from './types';
 import { THEME } from './types';
 
 /* ── Extracted sub-modules ── */
-import { attachWeaponToBone } from './weaponLoader';
+import { attachWeaponToBone, resolveWeaponDefId } from './weaponLoader';
 import { SelectionRing, TeamRing } from './Rings';
 import { HPBar, NamePlate, FallbackBox } from './PlayerOverlays';
 
@@ -115,24 +115,22 @@ export function CharacterModel({ classType, isEnemy, animState, weaponId, onAnim
     return clone;
   }, [scene, isEnemy]);
 
-  /* Attach GLTF weapon to right-hand bone.
-   * KayKit models may use different bone naming conventions, so we
-   * search through several common names. If none found, we fall back
-   * to a manual search for any bone with "hand" + "r"/"right" in the name.
+  /* Attach GLTF weapon to the appropriate hand bone.
+   * Bows (we03, we07, we08, we15) go to the LEFT hand; all other weapons
+   * go to the RIGHT hand. KayKit models may use different bone naming
+   * conventions so we try several exact names before falling back to a tree
+   * traversal with safe suffix matching (avoids false-positives like "forearm").
    */
   useEffect(() => {
-    const HAND_BONE_NAMES = [
-      'handslot.r',
-      'HandSlot_R',
-      'Hand_R',
-      'mixamorigRightHand',
-      'RightHand',
-      'right_hand',
-      'hand.R',
-      'hand_r',
-      'Bip01_R_Hand',
-      'J_Bip_R_Hand',
-    ];
+    const resolvedId = resolveWeaponDefId(weaponId ?? null, classType);
+    const isBow = ['we03', 'we07', 'we08', 'we15'].includes(resolvedId) ||
+      resolvedId.toLowerCase().includes('bow');
+
+    const HAND_BONE_NAMES = isBow
+      ? ['wristl', 'HandSlot_L', 'Hand_L', 'mixamorigLeftHand', 'LeftHand', 'left_hand', 'hand.L', 'hand_l', 'Bip01_L_Hand', 'J_Bip_L_Hand']
+      : ['wristr', 'HandSlot_R', 'Hand_R', 'mixamorigRightHand', 'RightHand', 'right_hand', 'hand.R', 'hand_r', 'Bip01_R_Hand', 'J_Bip_R_Hand'];
+
+    const sideTokens = isBow ? ['l', 'left'] : ['r', 'right'];
 
     let bone: THREE.Object3D | undefined;
 
@@ -142,7 +140,7 @@ export function CharacterModel({ classType, isEnemy, animState, weaponId, onAnim
       if (bone) break;
     }
 
-    /* Fallback: traverse the entire tree and look for right-hand-ish bone */
+    /* Fallback: traverse the tree looking for hand/wrist bone on the correct side */
     if (!bone) {
       clonedScene.traverse((child: THREE.Object3D) => {
         if (bone) return;
@@ -150,19 +148,8 @@ export function CharacterModel({ classType, isEnemy, animState, weaponId, onAnim
         if (
           (child as any).isBone &&
           (n.includes('hand') || n.includes('wrist')) &&
-          (n.includes('r') || n.includes('right'))
+          sideTokens.some((s) => n.endsWith(s) || n.includes('_' + s) || n.includes('.' + s))
         ) {
-          bone = child;
-        }
-      });
-    }
-
-    /* Last resort: attach to any bone with "arm" + "r" heuristic */
-    if (!bone) {
-      clonedScene.traverse((child: THREE.Object3D) => {
-        if (bone) return;
-        const n = child.name.toLowerCase();
-        if ((child as any).isBone && n.includes('arm') && (n.includes('r') || n.includes('right'))) {
           bone = child;
         }
       });
@@ -179,7 +166,7 @@ export function CharacterModel({ classType, isEnemy, animState, weaponId, onAnim
     stale.forEach((c) => bone!.remove(c));
     if (stale.length > 0 && import.meta.env.DEV) console.debug(`[PlayerMesh] Cleaned ${stale.length} stale weapon(s) from bone`);
 
-    if (import.meta.env.DEV) console.debug(`[PlayerMesh] Weapon useEffect: class=${classType} weaponId=${weaponId} bone=${bone.name}`);
+    if (import.meta.env.DEV) console.debug(`[PlayerMesh] Weapon useEffect: class=${classType} weaponId=${weaponId} bone=${bone.name} side=${isBow ? 'left' : 'right'}`);
     return attachWeaponToBone(bone, weaponId ?? null, classType);
   }, [clonedScene, classType, weaponId]);
 
