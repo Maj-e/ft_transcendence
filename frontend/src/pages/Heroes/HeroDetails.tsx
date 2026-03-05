@@ -4,7 +4,6 @@ import HeroStatsPanel from "./HeroStatsPanel";
 import HeroInventoryPanel from "./HeroInventoryPanel";
 
 import Navbar from "../../components/Navbar/Navbar";
-import FirefliesBackground from "../../FirefliesBackground";
 import { Item } from "./ItemSlot";
 import { apiFetch } from "../../lib/api";
 import { getCurrentUser } from "../../lib/auth";
@@ -223,7 +222,14 @@ export default function HeroDetails() {
   };
 
   return (
-    <div className="relative min-h-screen">
+    <div className="min-h-screen w-full flex flex-col items-center justify-center text-[#e8d5b0] font-sans gap-8 p-6 pt-16">
+      {/* Bouton Back */}
+      <button
+        className="absolute top-8 left-8 bg-black/40 border border-yellow-200/30 rounded-lg text-yellow-100 text-sm font-semibold px-4 py-2 flex items-center gap-2 transition hover:bg-yellow-200/25 z-50"
+        onClick={() => navigate('/heroes')}
+      >
+        ← Back
+      </button>
       {/* Error toast */}
       {actionError && (
         <div
@@ -233,10 +239,6 @@ export default function HeroDetails() {
           {actionError}
         </div>
       )}
-      {/* Fireflies always in the background */}
-      <div className="fixed inset-0 z-9 pointer-events-none bg-black">
-        <FirefliesBackground />
-      </div>
       {/* All content in a relative z-10 wrapper */}
       <div className="relative z-2 min-h-screen">
         <div className="mt-[50px]">
