@@ -19,11 +19,11 @@ const AbilitySlot: React.FC<AbilitySlotProps> = ({ ability, humanPlayer, canAct,
       key={ability.id}
       onClick={() => onAbilityClick(ability.id)}
       title={`${ability.description}${isArea ? ` (range ${ability.range ?? 1})` : ''}${isEnemy ? ` (range ${ability.range ?? 1}, target enemy)` : ''} — CD ${ability.cooldown ?? 0}${reason ? ` — ${reason}` : ''}`}
-      className={`w-[68px] h-[38px] px-0.5 py-0.5 rounded-md border items-center justify-center text-yellow-300 text-[10px] transition bg-opacity-20 border-opacity-40 ${isPending ? 'bg-yellow-400/45 border-yellow-400/80' : 'bg-yellow-900/20 border-yellow-900/40'} ${disabled ? 'opacity-45 cursor-not-allowed' : 'hover:bg-yellow-400/35 cursor-pointer'}`}
+      className={`min-w-0 w-[90px] h-[38px] px-1 py-0.5 rounded-md border items-center justify-center text-yellow-300 text-[10px] transition bg-opacity-20 border-opacity-40 ${isPending ? 'bg-yellow-400/45 border-yellow-400/80' : 'bg-yellow-900/20 border-yellow-900/40'} ${disabled ? 'opacity-45 cursor-not-allowed' : 'hover:bg-yellow-400/35 cursor-pointer'}`}
       disabled={disabled}
     >
-      <span className="truncate w-full text-center">{isArea ? '💥' : isEnemy ? '🎯' : '⚡'} {ability.name}</span>
-      <span className="text-[9px] opacity-70">{cd > 0 ? `⏳${cd}` : `CD ${ability.cooldown ?? 0}`}</span>
+      <span className="truncate overflow-hidden whitespace-nowrap text-ellipsis w-full max-w-full text-center text-[10px]">{isArea ? '💥' : isEnemy ? '🎯' : '⚡'} {ability.name}</span>
+      <span className="block text-[8px] opacity-70 truncate w-full overflow-hidden text-ellipsis mt-1 text-center">{cd > 0 ? `⏳${cd}` : `CD ${ability.cooldown ?? 0}`}</span>
     </button>
   );
 };
