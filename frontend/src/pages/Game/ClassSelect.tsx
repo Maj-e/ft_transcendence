@@ -39,6 +39,7 @@ export interface CharacterData {
   /* Equipment */
   inventory: string[];
   equippedWeapons: string[];
+  equippedPotion: string | null;
 }
 
 interface ClassSelectProps {
@@ -69,6 +70,7 @@ interface DBCharacter {
   equippedSpells: string[];
   inventory: string[];
   equippedWeapons: string[];
+  equippedPotion: string | null;
   stats: Record<string, number>;
 }
 
@@ -146,6 +148,7 @@ export default function ClassSelect({ playerName, onSelect, onBack }: ClassSelec
         equippedSpells:  hero.equippedSpells   ?? [],
         inventory:       hero.inventory        ?? [],
         equippedWeapons: hero.equippedWeapons  ?? [],
+        equippedPotion:  hero.equippedPotion   ?? null,
       }, hero.id);
     } finally {
       setJoining(false);

@@ -1,4 +1,4 @@
-import { TurnManager, CharacterFactory, map, getAllSpells, applyTalents, getWeapon } from "@game/logic";
+import { TurnManager, CharacterFactory, map, getAllSpells, applyTalents, getWeapon, getItem } from "@game/logic";
 import { CoalitionInfo, normalizeCoalitionName, resolveCoalitionColor } from "../shared/coalitions";
 
 const TEAMS = ['red', 'blue'];
@@ -52,7 +52,12 @@ export class GameInstance {
         char.equippedSpells  = [...(dbChar.equippedSpells  ?? [])];
         char.equippedTalents = [...(dbChar.equippedTalents ?? [])];
         char.equippedItems   = [...(dbChar.equippedItems   ?? [])];
-        char.equippedPotion  = dbChar.equippedPotion ?? null;
+        // Resolve potion ID string to full item data object (like weapons)
+        if (dbChar.equippedPotion) {
+            try { char.equippedPotion = getItem(dbChar.equippedPotion); } catch { char.equippedPotion = null; }
+        } else {
+            char.equippedPotion = null;
+        }
 
         // Convert equippedWeapons from ID strings to weapon data objects,
         // matching what BaseClass.equipWeapon() stores in each slot.

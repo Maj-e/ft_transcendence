@@ -60,9 +60,14 @@ function d6(): number {
   return Math.floor(Math.random() * 6) + 1;
 }
 
-/** Manhattan (taxicab) distance — |dx|+|dy|. Used for all range/movement. */
+/** Manhattan (taxicab) distance — |dx|+|dy|. Used for movement. */
 export function manhattan(a: Position, b: Position): number {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+}
+
+/** Chebyshev (chessboard) distance — max(|dx|, |dy|). Used for melee attack range. */
+export function chebyshev(a: Position, b: Position): number {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 }
 
 /* ──────────────────────────────────────────────
@@ -206,6 +211,7 @@ function createPlayer(
     maxTalentPoints: 0,
     armor: 0,
     teamId: null,
+    equippedPotion: null,
   };
 
   /* Apply passive talents to stats. */
@@ -487,6 +493,21 @@ export class GameEngine {
         player.talentPoints    = charData.talentPoints;
         player.maxTalentPoints = charData.talentPoints;
       }
+
+      /* ── Equipped potion: resolve string ID to full item object ── */
+      if (charData.equippedPotion && ITEMS[charData.equippedPotion]) {
+        const item = ITEMS[charData.equippedPotion];
+        player.equippedPotion = {
+          id: charData.equippedPotion,
+          name: item.name,
+          category: item.category,
+          type: item.type,
+          uses: item.uses ?? 1,
+          cost: item.cost ?? 0,
+          effect: item.effect,
+          description: item.description,
+        };
+      }
     }
 
     this.state.players.push(player);
@@ -567,18 +588,20 @@ export class GameEngine {
     return result;
   }
 
-  /** All cells within weapon range (Manhattan, only if not already committed and actions remain). */
+  /** All cells within weapon range (Chebyshev for melee, Manhattan for ranged/magic). */
   getAttackRange(playerId: string): Position[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || !p.weapon || p.hasCommitted || p.alreadyAttacked) return [];
     const moveCount = (p as any).moveCount ?? 0;
     if (moveCount >= 2) return []; // Both actions used for movement
     const range = p.weapon.range;
+    const isMelee = p.weapon.attack_skill === 'melee';
+    const distFn = isMelee ? chebyshev : manhattan;
     const result: Position[] = [];
     for (let x = 0; x < this.gridSize; x++) {
       for (let y = 0; y < this.gridSize; y++) {
         if (x === p.position.x && y === p.position.y) continue;
-        if (manhattan(p.position, { x, y }) <= range) {
+        if (distFn(p.position, { x, y }) <= range) {
           result.push({ x, y });
         }
       }
@@ -586,15 +609,17 @@ export class GameEngine {
     return result;
   }
 
-  /** Enemy players within weapon range. */
+  /** Enemy players within weapon range (Chebyshev for melee, Manhattan for ranged/magic). */
   getValidTargets(playerId: string): GamePlayer[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || !p.weapon || p.hasCommitted || p.alreadyAttacked) return [];
     const moveCount = (p as any).moveCount ?? 0;
     if (moveCount >= 2) return []; // Both actions used for movement
     const range = p.weapon.range;
+    const isMelee = p.weapon.attack_skill === 'melee';
+    const distFn = isMelee ? chebyshev : manhattan;
     return this.state.players.filter(
-      (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && manhattan(p.position, t.position) <= range,
+      (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && distFn(p.position, t.position) <= range,
     );
   }
 
@@ -639,8 +664,10 @@ export class GameEngine {
     if (attacker.hasCommitted || attacker.alreadyAttacked) return null;
     if (!attacker.weapon) return null;
 
-    /* Range check (Manhattan — consistent with getValidTargets / getAttackRange). */
-    const dist = manhattan(attacker.position, target.position);
+    /* Range check (Chebyshev for melee, Manhattan for ranged/magic). */
+    const isMelee = attacker.weapon.attack_skill === 'melee';
+    const distFn = isMelee ? chebyshev : manhattan;
+    const dist = distFn(attacker.position, target.position);
     if (dist > attacker.weapon.range) return null;
 
     /* Resolve attack skill modifier (base stats + talent bonuses + weapon bonus). */
@@ -975,6 +1002,40 @@ export class GameEngine {
     rebuildStats(p);
     this.log(`${p.name} gains buff: ${tmpl.name} (${tmpl.duration} turns)`, 'buff');
     this.emit();
+  }
+
+  /* ──────────────────────────────────────────────
+   * POTION USAGE
+   * ────────────────────────────────────────────── */
+
+  /**
+   * Use the player's equipped potion (free action).
+   * Applies HP / MP recovery and removes the potion.
+   * @returns true if the potion was used successfully.
+   */
+  usePotion(playerId: string): boolean {
+    const player = this.state.players.find((p) => p.id === playerId);
+    if (!player || !player.alive) return false;
+    if (!player.equippedPotion) return false;
+
+    const potion = player.equippedPotion;
+    const fx = potion.effect ?? {};
+
+    if (fx.hp && fx.hp > 0) {
+      const healed = Math.min(fx.hp, player.maxHP - player.currentHP);
+      player.currentHP = Math.min(player.currentHP + fx.hp, player.maxHP);
+      this.log(`🧪 ${player.name} drinks ${potion.name} → +${healed} HP (${player.currentHP}/${player.maxHP})`, 'heal');
+    }
+    if (fx.magicPoints && fx.magicPoints > 0) {
+      const restored = Math.min(fx.magicPoints, player.maxMagicPoints - player.magicPoints);
+      player.magicPoints = Math.min(player.magicPoints + fx.magicPoints, player.maxMagicPoints);
+      this.log(`🧪 ${player.name} drinks ${potion.name} → +${restored} MP (${player.magicPoints}/${player.maxMagicPoints})`, 'heal');
+    }
+
+    // Consume the potion (one-time use)
+    player.equippedPotion = null;
+    this.emit();
+    return true;
   }
 
   /* ──────────────────────────────────────────────

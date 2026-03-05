@@ -31,7 +31,7 @@ import type {
 import { THEME, getMeleeAttack, getRangedAttack, getMagicAttack } from './types';
 import { SPELLS, TALENTS } from './gameData';
 import type { AnimState } from './PlayerMesh';
-import { manhattan } from './Actions';
+import { manhattan, chebyshev } from './Actions';
 
 /* ── Sub-modules ── */
 import { GameEngine } from './GameEngine';
@@ -416,6 +416,7 @@ export default function Game() {
       magicPoints: sp.magicPoints ?? 0, maxMagicPoints: sp.maxMagicPoints ?? 0,
       spells: sp.spells ?? [], cooldowns: sp.cooldowns ?? {},
       leftGame: sp.leftGame ?? false,
+      equippedPotion: sp.equippedPotion ?? null,
     }));
 
     const alivePlayers = serverPlayers.filter((p) => p.alive);
@@ -1152,9 +1153,11 @@ export default function Game() {
     if (gameMode === 'online' && gameState) {
       const weapon = humanPlayer.weapon;
       const range  = weapon?.range ?? 1;
+      const isMelee = weapon?.attack_skill === 'melee';
+      const distFn = isMelee ? chebyshev : manhattan;
       return gameState.players
         .filter((p) => p.alive && p.id !== humanPlayer.id)
-        .filter((p) => manhattan(humanPlayer.position, p.position) <= range)
+        .filter((p) => distFn(humanPlayer.position, p.position) <= range)
         .map((p) => p.position);
     }
     if (!engineRef.current) return [];
@@ -1172,7 +1175,9 @@ export default function Game() {
     let canHit = false;
     if (gameMode === 'online') {
       const range = humanPlayer.weapon?.range ?? 1;
-      canHit = manhattan(humanPlayer.position, actionTarget.position) <= range;
+      const isMelee = humanPlayer.weapon?.attack_skill === 'melee';
+      const distFn = isMelee ? chebyshev : manhattan;
+      canHit = distFn(humanPlayer.position, actionTarget.position) <= range;
     } else if (engineRef.current) {
       canHit = engineRef.current.getValidTargets(humanPlayer.id).some((t) => t.id === actionTarget.id);
     }
@@ -1280,52 +1285,6 @@ export default function Game() {
     return options;
   }, [humanPlayer, actionTarget, isPlayerTurn, animBusy, selectedPlayerId, gameState, gameMode, spellCatalog]);
 
-  /** Self-cast spells (heal, buff, teleport) — always visible in panel. */
-  const selfSpells = useMemo(() => {
-    if (!humanPlayer) return [];
-    if (!humanPlayer.spells || humanPlayer.spells.length === 0) return [];
-    return humanPlayer.spells
-      .map((sid: string) => spellCatalog[sid])
-      .filter((s: any): s is NonNullable<typeof s> => {
-        if (!s) return false;
-        /* Include self-targeted AND ally-heal/buff (usable on self) */
-        return s.target === 'self' || (s.target === 'ally' && (s.type === 'heal' || s.type === 'buff'));
-      });
-  }, [humanPlayer, gameState, gameMode, spellCatalog]);
-
-  const handleSelfSpell = useCallback((spellId: string) => {
-    if (!humanPlayer) return;
-    /* Teleport needs a target cell — redirect to area targeting mode */
-    if (spellId === 'teleport' || spellId === 'mage_teleport') {
-      setAreaSpellPending((prev) => (prev === spellId ? null : spellId));
-      return;
-    }
-    /* Pick sound based on spell type */
-    const spellInfo = spellCatalog[spellId];
-    if (spellInfo?.type === 'heal') playSoundHeal();
-    else if (spellInfo?.type === 'buff') playSoundBuff();
-    else playSoundBuff();
-    if (gameMode === 'online') {
-      mpActions.sendAction({ type: 'castSpell', spellId, targetId: humanPlayer.id });
-      return;
-    }
-    if (!engineRef.current) return;
-    engineRef.current.castSpell(humanPlayer.id, spellId);
-    setGameState(engineRef.current.getSnapshot());
-  }, [humanPlayer, gameMode, mpActions, spellCatalog]);
-
-  /** Area-targeting spells (fireball, chain_lightning, fork_bomb) — always visible. */
-  const areaSpells = useMemo(() => {
-    if (!humanPlayer) return [];
-    if (!humanPlayer.spells || humanPlayer.spells.length === 0) return [];
-    return humanPlayer.spells
-      .map((sid: string) => spellCatalog[sid])
-      .filter((s: any): s is NonNullable<typeof s> => {
-        if (!s) return false;
-        return s.target === 'area';
-      });
-  }, [humanPlayer, gameState, gameMode, spellCatalog]);
-
   /** Cells within range of the pending area spell (shown as targeting overlay). */
   const areaTargetCells = useMemo(() => {
     if (!areaSpellPending || !humanPlayer) return [];
@@ -1371,12 +1330,6 @@ export default function Game() {
   /** Handle cell hover for AoE preview. */
   const handleCellHover = useCallback((cell: Position | null) => {
     setHoveredCell(cell);
-  }, []);
-
-  /** Handle clicking an area spell button — activate targeting mode. */
-  const handleAreaSpellSelect = useCallback((spellId: string) => {
-    setAreaSpellPending((prev) => (prev === spellId ? null : spellId));
-    setActionTarget(null);
   }, []);
 
   /** Cast the pending area spell at a target position. */
@@ -1633,21 +1586,7 @@ export default function Game() {
   }, [gameState?.players]);
 
   /* ── Merged panel memos for LeftSidebar ── */
-  const allSpells = useMemo(() => [...selfSpells, ...areaSpells], [selfSpells, areaSpells]);
-
   const allAbilities = useMemo(() => [...selfTalents, ...areaTalents], [selfTalents, areaTalents]);
-
-  /** Unified spell click: dispatches to self-cast or area-targeting */
-  const handleSpellClick = useCallback((spellId: string) => {
-    const spell = spellCatalog[spellId];
-    if (!spell) return;
-    const isArea = spell.target === 'enemy_area' || spell.target === 'area';
-    if (isArea) {
-      handleAreaSpellSelect(spellId);
-    } else {
-      handleSelfSpell(spellId);
-    }
-  }, [spellCatalog, handleAreaSpellSelect, handleSelfSpell]);
 
   /** Unified ability click: dispatches to self-cast or area/enemy-targeting */
   const handleAbilityClick = useCallback((talentId: string) => {
@@ -1666,14 +1605,26 @@ export default function Game() {
     if (!humanPlayer?.equippedPotion) return;
     if (gameMode === 'online') {
       mpActions.sendAction({ type: 'usePotion' });
+      return;
     }
-    // Local mode: potions come from the DB shop, so they're only
-    // available in online games. The button simply won't show locally.
+    // Local mode: apply potion via engine
+    if (!engineRef.current) return;
+    engineRef.current.usePotion(humanPlayer.id);
+    setGameState(engineRef.current.getSnapshot());
   }, [humanPlayer, gameMode, mpActions]);
 
   /* ══════════════════════════════════════════
    * RENDER
    * ══════════════════════════════════════════ */
+
+  /* ── Wait for auth to resolve before rendering anything ── */
+  if (!authUserId && !playerName) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-gray-900 text-white">
+        <span className="text-lg animate-pulse">Loading…</span>
+      </div>
+    );
+  }
 
   /* ── Phase: Mode select ── */
   if (phase === 'modeSelect') {
