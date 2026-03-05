@@ -71,7 +71,7 @@ export default function BaseClassSelector() {
       {!selectedClass ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8">
           {baseClasses.map(cls => (
-            <div key={cls.className} className="flex flex-col items-center bg-gray-800 rounded-lg p-6 shadow-lg cursor-pointer hover:bg-gray-700 transition" onClick={() => handleSelect(cls.className)}>
+            <div key={cls.className} className="flex z-[2] flex-col items-center bg-gray-800 rounded-lg p-6 shadow-lg cursor-pointer hover:bg-gray-700 transition" onClick={() => handleSelect(cls.className)}>
               <HeroModelViewer classType={cls.className} />
               <div className="mt-4 w-full">
                 <h3 className="text-xl font-bold mb-2 capitalize text-center">{cls.className}</h3>
