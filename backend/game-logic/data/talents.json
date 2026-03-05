@@ -235,9 +235,10 @@
       "cost": 12,
       "effects": {
         "magic": 1,
-        "int": 1
+        "int": 1,
+        "magicPointsRecoveredPerTurn": 1
       },
-      "description": "+1 magic attack modifier and +1 Intelligence from deep concentration."
+      "description": "+1 magic attack modifier and +1 Intelligence from deep concentration, recovering 1 magic point per turn."
     },
     {
       "id": "ta39",
@@ -248,9 +249,10 @@
       "cost": 28,
       "effects": {
         "magic": 2,
-        "int": 1
+        "int": 1,
+        "magicPointsRecoveredPerTurn": 2
       },
-      "description": "+2 magic attack modifier and +1 Intelligence. True mastery of the arcane."
+      "description": "+2 magic attack modifier and +1 Intelligence, recovering 2 magic points per turn. True mastery of the arcane."
     },
     {
       "id": "ta40",
@@ -261,9 +263,10 @@
       "cost": 45,
       "effects": {
         "magic": 3,
-        "int": 2
+        "int": 2,
+        "magicPointsRecoveredPerTurn": 3
       },
-      "description": "+3 magic attack modifier and +2 Intelligence. The pinnacle of magical power."
+      "description": "+3 magic attack modifier and +2 Intelligence, recovering 3 magic points per turn. The pinnacle of magical power."
     },
     {
       "id": "ta41",

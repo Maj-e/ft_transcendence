@@ -38,9 +38,9 @@ export interface MultiplayerState {
 
 export interface MultiplayerActions {
   /** Create a new game room and auto-join */
-  createGame: (name: string, classType: CharacterClass, gameMode?: 'ffa' | 'teams') => Promise<string | null>;
+  createGame: (name: string, classType: CharacterClass, gameMode?: 'ffa' | 'teams', characterId?: string) => Promise<string | null>;
   /** Join an existing game */
-  joinGame: (gameId: string, name: string, classType: CharacterClass) => Promise<boolean>;
+  joinGame: (gameId: string, name: string, classType: CharacterClass, characterId?: string) => Promise<boolean>;
   /** Start the game (host only) — returns raw response data or null */
   startGame: () => Promise<any>;
   /** Send a game action */
@@ -48,7 +48,7 @@ export interface MultiplayerActions {
   /** Set game mode (host only) */
   setGameMode: (mode: 'ffa' | 'teams') => Promise<void>;
   /** Update this player's class before the game starts */
-  updatePlayerClass: (classType: string) => Promise<boolean>;
+  updatePlayerClass: (classType: string, characterId?: string) => Promise<boolean>;
   /** Join as spectator */
   joinSpectator: (gameId: string, name: string, classType: CharacterClass) => Promise<boolean>;
   /** Poll the game state */
@@ -64,17 +64,18 @@ export interface MultiplayerActions {
 const POLL_INTERVAL_MS = 500;
 
 /**
- * TEMP(no-auth): Generate a stable anonymous user ID per browser tab.
- * This is sent as X-User-Id header until the real auth system is integrated.
- * TODO(auth): Remove this and use the real auth token/userId instead.
+ * Fallback anonymous user ID per browser tab.
+ * Used only when no authenticated userId is provided.
  */
-const TEMP_USER_ID = `anon-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+const FALLBACK_USER_ID = `anon-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 /* ──────────────────────────────────────────────
  * Hook
  * ────────────────────────────────────────────── */
 
-export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
+export function useMultiplayer(authenticatedUserId?: string): [MultiplayerState, MultiplayerActions] {
+  const userIdRef = useRef(authenticatedUserId || FALLBACK_USER_ID);
+  userIdRef.current = authenticatedUserId || FALLBACK_USER_ID;
   const [state, setState] = useState<MultiplayerState>({
     status: 'idle',
     gameId: null,
@@ -155,7 +156,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
         fetch(url, {
           method: 'POST',
           keepalive: true,
-          headers: { 'Content-Type': 'application/json', 'X-User-Id': TEMP_USER_ID },
+          headers: { 'Content-Type': 'application/json', 'X-User-Id': userIdRef.current },
           body: JSON.stringify({ spectatorId: cur.spectatorId }),
         }).catch(() => {});
       } else if (cur.playerId != null) {
@@ -167,7 +168,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
         fetch(url, {
           method: 'POST',
           keepalive: true,
-          headers: { 'Content-Type': 'application/json', 'X-User-Id': TEMP_USER_ID },
+          headers: { 'Content-Type': 'application/json', 'X-User-Id': userIdRef.current },
           body: JSON.stringify({ playerId: cur.playerId }),
         }).catch(() => {});
       }
@@ -177,7 +178,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
   }, []);
 
   /* ── Create game and auto-join ── */
-  const createGame = useCallback(async (name: string, classType: CharacterClass, gameMode?: 'ffa' | 'teams'): Promise<string | null> => {
+  const createGame = useCallback(async (name: string, classType: CharacterClass, gameMode?: 'ffa' | 'teams', characterId?: string): Promise<string | null> => {
     setState((s) => ({ ...s, status: 'connecting', error: null }));
     try {
       const res = await fetch(buildUrl('/api/game/create'), {
@@ -191,7 +192,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
       setState((s) => ({ ...s, gameId, status: 'idle' }));
 
       /* Auto-join the room we just created */
-      const joined = await joinGame(gameId, name, classType);
+      const joined = await joinGame(gameId, name, classType, characterId);
       if (!joined) throw new Error('Auto-join after create failed');
 
       /* Start polling so we see new players join */
@@ -209,6 +210,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
     gameId: string,
     name: string,
     classType: CharacterClass,
+    characterId?: string,
   ): Promise<boolean> => {
     setState((s) => ({ ...s, status: 'connecting', error: null, gameId }));
     try {
@@ -218,9 +220,9 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
+          'X-User-Id': userIdRef.current,
         },
-        body: JSON.stringify({ name, classType }),
+        body: JSON.stringify({ name, classType, characterId }),
       });
       if (!res.ok) throw new Error(`Join failed: ${res.status}`);
       const data = await res.json();
@@ -285,7 +287,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
+          'X-User-Id': userIdRef.current,
         },
         body: JSON.stringify({ action }),
       });
@@ -350,7 +352,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
+          'X-User-Id': userIdRef.current,
         },
         body: JSON.stringify({ name, classType }),
       });
@@ -393,7 +395,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
+              'X-User-Id': userIdRef.current,
             },
           }).catch(() => {});
         }
@@ -407,7 +409,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Remove when auth is integrated
+              'X-User-Id': userIdRef.current,
             },
           }).catch(() => {});
         }
@@ -439,7 +441,7 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
   }, [getGamePath]);
 
   /* ── Update player class (before game starts) ── */
-  const updatePlayerClass = useCallback(async (classType: string): Promise<boolean> => {
+  const updatePlayerClass = useCallback(async (classType: string, characterId?: string): Promise<boolean> => {
     const cur = stateRef.current;
     if (cur.playerId == null) return false;
     try {
@@ -449,9 +451,9 @@ export function useMultiplayer(): [MultiplayerState, MultiplayerActions] {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-User-Id': TEMP_USER_ID, // TEMP(no-auth): Use the same user ID
+          'X-User-Id': userIdRef.current,
         },
-        body: JSON.stringify({ classType }),
+        body: JSON.stringify({ classType, characterId }),
       });
       if (!res.ok) return false;
       const data = await res.json();

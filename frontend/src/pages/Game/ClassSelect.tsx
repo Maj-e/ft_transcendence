@@ -43,7 +43,7 @@ export interface CharacterData {
 
 interface ClassSelectProps {
   playerName: string;
-  onSelect: (classType: CharacterClass, charData?: CharacterData) => void | Promise<void>;
+  onSelect: (classType: CharacterClass, charData?: CharacterData, characterId?: string) => void | Promise<void>;
   onBack?: () => void;
 }
 
@@ -157,7 +157,7 @@ export default function ClassSelect({ playerName, onSelect, onBack }: ClassSelec
         equippedSpells:  hero.equippedSpells   ?? [],
         inventory:       hero.inventory        ?? [],
         equippedWeapons: hero.equippedWeapons  ?? [],
-      });
+      }, hero.id);
     } finally {
       setJoining(false);
     }
