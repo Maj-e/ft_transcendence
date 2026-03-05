@@ -63,7 +63,7 @@ export default function LeftSidebar({
     <>
       {/* Player Stats à gauche */}
       {!isSpectator && humanPlayer && (
-        <div className="fixed left-4 bottom-8 z-[101] min-w-[160px] max-w-[240px] max-h-[340px] bg-zinc-900/95 rounded-xl p-3 mb-1 shadow-2xl border border-zinc-700 backdrop-blur-md flex flex-col items-center" style={{ boxShadow: '0 8px 32px 0 rgba(30,30,40,0.45)', border: '1.5px solid #23233a' }}>
+        <div className="fixed left-6 top-16 z-[101] min-w-[220px] max-w-[320px] max-h-[480px] bg-zinc-900/95 rounded-2xl p-5 mb-1 shadow-2xl border border-zinc-700 backdrop-blur-md flex flex-col items-center" style={{ boxShadow: '0 8px 32px 0 rgba(30,30,40,0.45)', border: '2px solid #23233a' }}>
           <div className="font-bold text-[15px] text-zinc-400 mb-1">Player Stats</div>
           <PanelPlayer player={humanPlayer} />
         </div>
