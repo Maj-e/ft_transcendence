@@ -45,10 +45,19 @@ export class GameInstance {
         char.ranged = dbChar.ranged ?? char.ranged;
         char.magic  = dbChar.magic  ?? char.magic;
 
-        // Progression arrays
+        // Progression arrays — only overwrite class defaults when DB has data
         char.inventory      = [...(dbChar.inventory      ?? [])];
         char.talents        = [...(dbChar.talents        ?? [])];
-        char.spells         = [...(dbChar.spells         ?? [])];
+
+        // Spells: keep CharacterFactory defaults when DB is empty
+        // (a brand-new mage with no shop purchases still gets class defaults)
+        if (dbChar.equippedSpells?.length > 0) {
+            char.spells = [...dbChar.equippedSpells];
+        } else if (dbChar.spells?.length > 0) {
+            char.spells = [...dbChar.spells];
+        }
+        // else: keep CharacterFactory.create() defaults
+
         char.equippedSpells  = [...(dbChar.equippedSpells  ?? [])];
         char.equippedTalents = [...(dbChar.equippedTalents ?? [])];
         char.equippedItems   = [...(dbChar.equippedItems   ?? [])];

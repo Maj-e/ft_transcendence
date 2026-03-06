@@ -6,10 +6,12 @@
  */
 
 import type { GamePlayer } from './types';
+import type { Spell } from './types';
 import { THEME } from './types';
 import PanelPlayer from './PanelPlayer';
 import WeaponsPanel from './WeaponsPanel';
 import AbilitiesPanel from './AbilitiesPanel';
+import SpellsPanel from './SpellsPanel';
 import PotionButton from './PotionButton';
 
 /* ── Spell-like object expected from the spell catalog ── */
@@ -44,6 +46,9 @@ export interface LeftSidebarProps {
   allAbilities: TalentEntry[];
   onAbilityClick: (talentId: string) => void;
   areaTalentPending: string | null;
+  allSpells: Spell[];
+  onSpellClick: (spellId: string) => void;
+  areaSpellPending: string | null;
   onUsePotion: () => void;
 }
 
@@ -57,6 +62,9 @@ export default function LeftSidebar({
   allAbilities,
   onAbilityClick,
   areaTalentPending,
+  allSpells,
+  onSpellClick,
+  areaSpellPending,
   onUsePotion,
 }: LeftSidebarProps) {
   const hasAbilities = allAbilities.length > 0;
@@ -103,6 +111,13 @@ export default function LeftSidebar({
                 canAct={canAct}
                 areaTalentPending={areaTalentPending}
                 onAbilityClick={onAbilityClick}
+              />
+              <SpellsPanel
+                spells={allSpells}
+                humanPlayer={humanPlayer}
+                canAct={canAct}
+                areaSpellPending={areaSpellPending}
+                onSpellClick={onSpellClick}
               />
             </>
           )}
