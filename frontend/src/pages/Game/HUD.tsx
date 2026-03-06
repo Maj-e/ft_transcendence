@@ -62,30 +62,27 @@ export function TurnBanner({ currentPlayer, turnNumber, isPlayerTurn, isGameOver
   let color: string = THEME.textPrimary;
 
   if (isGameOver) {
-    /* Team victory */
+    /* Team mode */
     if (winningTeam) {
       const teamColor = THEME.teamColors[winningTeam] ?? THEME.gold;
-      const teamName = `${winningTeam.charAt(0).toUpperCase()}${winningTeam.slice(1)} team`;
+      const winName = `${winningTeam.charAt(0).toUpperCase()}${winningTeam.slice(1)} Team`;
       if (isSpectator) {
-        text = `🏁 ${teamName} wins!`;
+        text = `🏁 ${winName} Won!`;
         color = teamColor;
       } else if (myTeamId === winningTeam) {
-        text = `🏆 Victory! — ${teamName} wins!`;
+        text = `🏆 Victory! — ${winName} Won!`;
         color = teamColor;
       } else {
-        text = `💀 Defeat — ${teamName} wins!`;
+        const myName = myTeamId ? `${myTeamId.charAt(0).toUpperCase()}${myTeamId.slice(1)} Team` : 'Your Team';
+        text = `💀 Defeat — ${myName} Lost`;
         color = THEME.hpRed;
       }
     } else if (isSpectator) {
       text = winner ? `🏁 ${winner.name} wins!` : '🏁 Game Over';
       color = THEME.textSecondary;
     } else {
-      // In multiplayer, check if the winner is specifically our player
-      const isOurVictory = winner && (
-        humanPlayerId != null
-          ? winner.id === humanPlayerId
-          : !winner.isAI
-      );
+      /* FFA / Local: use stable humanPlayerId to decide victory */
+      const isOurVictory = winner != null && humanPlayerId != null && winner.id === humanPlayerId;
       if (isOurVictory) {
         text = '🏆 Victory!';
         color = THEME.gold;

@@ -36,7 +36,7 @@ import { manhattan, chebyshev } from './Actions';
 /* ── Sub-modules ── */
 import { GameEngine } from './GameEngine';
 import ClassSelect from './ClassSelect';
-import { ActionBar } from './HUD';
+import { ActionBar, TurnBanner } from './HUD';
 import LobbyScreen from './LobbyScreen';
 import type { InitiativeRollData } from './InitiativeRoll';
 import { useMultiplayer } from './useMultiplayer';
@@ -246,6 +246,25 @@ export default function Game() {
     }
     return gameState.players.find((p) => !p.isAI && p.alive) ?? null;
   }, [gameState, gameMode, mpState.playerId]);
+
+  /* Stable player ID that persists after death (for Victory/Defeat detection) */
+  const stableHumanPlayerId = useMemo(() => {
+    if (gameMode === 'online') return mpState.playerId ?? null;
+    const p = gameState?.players.find((pl) => !pl.isAI);
+    return p?.id ?? null;
+  }, [gameState, gameMode, mpState.playerId]);
+
+  /* Team info for Victory/Defeat banner */
+  const myTeamId = useMemo(() => {
+    if (!stableHumanPlayerId || !gameState) return null;
+    const p = gameState.players.find((pl) => pl.id === stableHumanPlayerId);
+    return p?.teamId ?? null;
+  }, [gameState, stableHumanPlayerId]);
+
+  const winningTeam = useMemo(() => {
+    const w = (gameState as any)?.winner as any;
+    return w?.teamId ?? null;
+  }, [gameState]);
 
   const currentPlayer = useMemo(() => {
     if (!gameState) return null;
@@ -1588,6 +1607,60 @@ export default function Game() {
   /* ── Merged panel memos for LeftSidebar ── */
   const allAbilities = useMemo(() => [...selfTalents, ...areaTalents], [selfTalents, areaTalents]);
 
+  /** Build spell entries for the bottom panel (Mage spells) */
+  const allSpells = useMemo(() => {
+    if (!humanPlayer || !humanPlayer.spells || humanPlayer.spells.length === 0) return [];
+    return humanPlayer.spells
+      .map((sid: string) => {
+        /* Try direct lookup first */
+        if (spellCatalog[sid]) return spellCatalog[sid];
+        /* Normalize backend IDs: mage_fireball → fireball, mage_armor stays mage_armor */
+        const stripped = sid.replace(/^mage_/, '');
+        if (spellCatalog[stripped]) return spellCatalog[stripped];
+        return null;
+      })
+      .filter((s): s is NonNullable<typeof s> => !!s && !!s.id);
+  }, [humanPlayer, spellCatalog, gameState]);
+
+  /** Unified spell click from bottom panel: self → cast directly, area/enemy → targeting */
+  const handleSpellPanelClick = useCallback((spellId: string) => {
+    if (!humanPlayer) return;
+    const spell = spellCatalog[spellId];
+    if (!spell) return;
+
+    /* Check MP */
+    const mp = humanPlayer.magicPoints ?? 0;
+    if (mp < (spell.mpCost ?? 0)) { showAbilityToast(`💧 Not enough MP for ${spell.name}`); return; }
+
+    /* Self-targeted spells: cast immediately */
+    if (spell.target === 'self') {
+      if (spell.type === 'heal') playSoundHeal();
+      else if (spell.type === 'buff') playSoundBuff();
+      else playSoundSpell();
+
+      if (gameMode === 'online') {
+        mpActions.sendAction({ type: 'castSpell', spellId, targetId: humanPlayer.id });
+        showAbilityToast(`✨ ${spell.name} cast!`);
+        return;
+      }
+      if (!engineRef.current) return;
+      try {
+        engineRef.current.castSpell(humanPlayer.id, spellId, humanPlayer.id);
+        showAbilityToast(`✨ ${spell.name} cast!`);
+        setGameState(engineRef.current.getSnapshot());
+      } catch (e) {
+        showAbilityToast(`❌ ${spell.name} failed: ${(e as Error).message}`);
+      }
+      return;
+    }
+
+    /* Area / enemy / ally targeted spells: enter targeting mode */
+    setAreaSpellPending((prev) => (prev === spellId ? null : spellId));
+    setAreaTalentPending(null);
+    setActionTarget(null);
+    showAbilityToast(`🎯 ${spell.name}: select target`);
+  }, [humanPlayer, spellCatalog, gameMode, mpActions, showAbilityToast]);
+
   /** Unified ability click: dispatches to self-cast or area/enemy-targeting */
   const handleAbilityClick = useCallback((talentId: string) => {
     const talent = TALENTS[talentId];
@@ -1831,6 +1904,9 @@ export default function Game() {
           allAbilities={allAbilities}
           onAbilityClick={handleAbilityClick}
           areaTalentPending={areaTalentPending}
+          allSpells={allSpells}
+          onSpellClick={handleSpellPanelClick}
+          areaSpellPending={areaSpellPending}
           onUsePotion={handleUsePotion}
         />
       )}
@@ -1875,7 +1951,18 @@ export default function Game() {
         />
       )}
 
-      {/* TurnBanner retiré du haut de l'écran */}
+      {/* TurnBanner – Victory / Defeat / Turn info */}
+      <TurnBanner
+        currentPlayer={currentPlayer}
+        turnNumber={gameState?.turnNumber ?? 0}
+        isPlayerTurn={isPlayerTurn}
+        isGameOver={isGameOver}
+        winner={(gameState as any)?.winner ?? null}
+        humanPlayerId={stableHumanPlayerId}
+        isSpectator={isSpectator}
+        winningTeam={winningTeam}
+        myTeamId={myTeamId}
+      />
 
       {/* HUD: Action bar */}
       <ActionBar
