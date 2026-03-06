@@ -83,7 +83,7 @@ proxy/letsencrypt/*
 *.sqlite-wal
 
 # =========================================
-# Cosas mías
+# Juan
 # =========================================
 docs/DOCUJUAN.MD
 ZZAUTH_PERSISTENCE.md
