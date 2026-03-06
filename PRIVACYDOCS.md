@@ -21,6 +21,9 @@ Contact emails follow the format: <login>@student.42malaga.com.
 
 This service is not intended for public use and is only accessible to registered 42 students.
 
+The visual assets for the game created by Kay Lousberg are used in this project are distributed under the Creative Commons CC0 1.0 Universal license. These assets are part of the public domain and may be used, modified, and redistributed without restriction or attribution. They have been included in this project in accordance with the terms of the CC0 license.
+
+
 2. Data Collected
 
 The system only collects and stores publicly available information from the 42 intra network required to create and maintain a user profile within the application.
