@@ -423,6 +423,8 @@ Open **https://localhost:8443** in your browser.
 
 ## Resources
 
+The visual assets for the game created by [Kay Lousberg](https://kaylousberg.itch.io/) used in this project are distributed under the Creative Commons CC0 1.0 Universal license. These assets are part of the public domain and may be used, modified, and redistributed without restriction or attribution. They have been included in this project in accordance with the terms of the CC0 license.
+
 ### Documentation
 
 - [React documentation](https://react.dev/)
