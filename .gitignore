@@ -86,6 +86,8 @@ proxy/letsencrypt/*
 # Cosas mías
 # =========================================
 docs/DOCUJUAN.MD
+ZZAUTH_PERSISTENCE.md
+ZZDB_ARCHITECTURE.md
 
 # =========================================
 # Héctor

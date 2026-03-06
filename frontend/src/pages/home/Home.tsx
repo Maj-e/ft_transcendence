@@ -31,7 +31,7 @@ export default function Home()
 				Welcome to <span className="text-yellow-400">42RPG</span>
 			</h1>
 			<div className="flex flex-col items-center justify-center w-full max-w-3xl mx-auto">
-				<p className="text-center text-xl font-semibold text-gray-200 leading-relaxed mb-12 mt-4 px-4 py-12 rounded-xl shadow-md backdrop-blur" style={{ fontFamily: 'Georgia, serif' }}>
+				<p className="text-center text-xl text-gray-200 leading-relaxed mb-12 mt-4 px-4 py-12 rounded-xl shadow-md relative">
 					<span className="block mb-6">
 						<span className="text-yellow-400">42RPG</span> is a multiplayer role-playing game where you create your own <span className="text-yellow-400">hero</span> and join epic battles with other players.
 					</span>

@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { apiFetch } from "../../lib/api";
+import LandingCircles from "../Landing/LandingCircles";
 
 export default function LoginLocal() {
   const navigate = useNavigate();
@@ -48,171 +49,91 @@ export default function LoginLocal() {
   };
 
   return (
-    <div style={styles.overlay}>
-      <div style={styles.modal}>
-        <div style={styles.sectionHeader}>LOGIN — EMAIL / PASSWORD</div>
+    <div className="fixed inset-0 bg-black flex items-center justify-center z-[1000] font-mono text-sm overflow-y-auto">
+      {/* Animated background circles — same as Landing */}
+      <div className="fixed inset-0 z-0 pointer-events-none">
+        <LandingCircles />
+      </div>
 
-        <div style={styles.block}>
-          <div style={styles.blockTitle}>INFO</div>
-          <div style={{ padding: "8px 10px" }}>
-            <p style={styles.hint}>
-              Only for 42 students who have already completed their registration
-              via OAuth2 and set a local password.
-            </p>
-          </div>
-        </div>
+      {/* Form card */}
+      <div className="relative z-10 w-full max-w-md mx-4 sm:mx-auto border-2 border-white/20 bg-black/80 backdrop-blur-sm p-6 sm:p-8">
+        {/* Header */}
+        <h1 className="text-white text-lg sm:text-xl font-bold tracking-widest uppercase mb-6 text-center drop-shadow-[0_0_6px_rgba(255,255,255,0.3)]">
+          Login
+        </h1>
 
-        <form onSubmit={handleSubmit}>
-          <div style={styles.block}>
-            <div style={styles.blockTitle}>CREDENTIALS</div>
-            <div style={{ padding: "8px 10px" }}>
-              <label style={styles.label}>
-                Email (42)
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  style={styles.input}
-                  placeholder="login@student.42xxx.com"
-                  autoFocus
-                />
-              </label>
+        {/* Info block */}
+        <p className="text-white/50 text-xs leading-relaxed mb-6 text-center">
+          Only for 42 students who have already completed their registration
+          via OAuth2 and set a local password.
+        </p>
 
-              <label style={styles.label}>
-                Password
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  style={styles.input}
-                  placeholder="Your local password"
-                />
-              </label>
-            </div>
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {/* Email field */}
+          <div>
+            <label className="block text-white/70 text-xs uppercase tracking-wider mb-1.5">
+              Email (42)
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full bg-transparent border-2 border-white/20 text-white font-mono text-sm px-4 py-3 placeholder-white/30 focus:border-white/60 focus:outline-none transition-colors"
+              placeholder="login@student.42xxx.com"
+              autoFocus
+            />
           </div>
 
+          {/* Password field */}
+          <div>
+            <label className="block text-white/70 text-xs uppercase tracking-wider mb-1.5">
+              Password
+            </label>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full bg-transparent border-2 border-white/20 text-white font-mono text-sm px-4 py-3 placeholder-white/30 focus:border-white/60 focus:outline-none transition-colors"
+              placeholder="Your local password"
+            />
+          </div>
+
+          {/* Error message */}
           {error && (
-            <div style={styles.errorBox}>{error}</div>
+            <div className="border border-red-500/60 bg-red-500/10 text-red-400 text-xs px-4 py-2.5 font-mono">
+              {error}
+            </div>
           )}
 
+          {/* Submit button */}
           <button
             type="submit"
             disabled={loading}
-            style={{
-              ...styles.submitBtn,
-              opacity: loading ? 0.5 : 1,
-            }}
+            className={`w-full border-2 border-white bg-black text-white uppercase font-mono font-bold text-sm tracking-wider px-6 py-3 cursor-pointer transition-all hover:bg-white hover:text-black hover:shadow-[0_0_15px_rgba(255,255,255,0.3)] disabled:opacity-50 disabled:cursor-not-allowed`}
           >
             {loading ? "Authenticating..." : "Login"}
           </button>
         </form>
 
-        <div style={styles.block}>
-          <div style={styles.blockTitle}>ALTERNATIVES</div>
-          <div style={{ padding: "8px 10px", display: "flex", gap: "12px" }}>
-            <a
-              href="/api/auth/login"
-              style={{ color: "#333", fontSize: "12px" }}
-            >
-              &#9654; Login with 42 OAuth2
-            </a>
-          </div>
-        </div>
+        {/* Divider */}
+        <div className="border-t border-white/10 my-6" />
 
-        <div style={{ padding: "8px 10px", fontSize: "11px", color: "#888" }}>
-          <Link to="/" style={{ color: "#888" }}>&#8592; Back to home</Link>
+        {/* Alternatives */}
+        <div className="flex flex-col items-center gap-3">
+          <a
+            href="/api/auth/login"
+            className="text-white/50 text-xs uppercase tracking-wider font-mono hover:text-white transition-colors"
+          >
+            &#9654; Login with 42 OAuth2
+          </a>
+          <Link
+            to="/"
+            className="text-white/30 text-xs font-mono hover:text-white/60 transition-colors"
+          >
+            &#8592; Back to home
+          </Link>
         </div>
       </div>
     </div>
   );
 }
-
-// ── Inline styles ──
-
-const styles: Record<string, React.CSSProperties> = {
-  overlay: {
-    position: "fixed",
-    inset: 0,
-    background: "rgba(0,0,0,0.6)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 1000,
-    padding: "40px 16px",
-    fontFamily: "monospace",
-    fontSize: "13px",
-  },
-  modal: {
-    background: "#f0f0f0",
-    maxWidth: "500px",
-    width: "100%",
-    padding: "16px",
-    color: "#000",
-  },
-  sectionHeader: {
-    background: "#000",
-    color: "#fff",
-    padding: "6px 10px",
-    fontWeight: "bold",
-    fontSize: "13px",
-    marginBottom: "4px",
-  },
-  block: {
-    background: "#fff",
-    border: "1px solid #ccc",
-    marginBottom: "4px",
-  },
-  blockTitle: {
-    background: "#e0e0e0",
-    padding: "4px 10px",
-    fontWeight: "bold",
-    fontSize: "12px",
-    borderBottom: "1px solid #ccc",
-    textTransform: "uppercase" as const,
-  },
-  hint: {
-    margin: 0,
-    color: "#555",
-    fontSize: "12px",
-    lineHeight: "1.4",
-  },
-  label: {
-    display: "block",
-    marginBottom: "8px",
-    fontSize: "12px",
-    color: "#555",
-  },
-  input: {
-    display: "block",
-    width: "100%",
-    marginTop: "3px",
-    padding: "6px 8px",
-    fontFamily: "monospace",
-    fontSize: "13px",
-    border: "1px solid #ccc",
-    background: "#fff",
-    boxSizing: "border-box" as const,
-  },
-  submitBtn: {
-    display: "block",
-    width: "100%",
-    padding: "8px",
-    fontFamily: "monospace",
-    fontSize: "13px",
-    fontWeight: "bold",
-    background: "#333",
-    color: "#fff",
-    border: "1px solid #555",
-    cursor: "pointer",
-    marginTop: "4px",
-    marginBottom: "4px",
-  },
-  errorBox: {
-    background: "#fee",
-    border: "1px solid #c66",
-    color: "#900",
-    padding: "6px 10px",
-    fontSize: "12px",
-    marginBottom: "4px",
-  },
-};
