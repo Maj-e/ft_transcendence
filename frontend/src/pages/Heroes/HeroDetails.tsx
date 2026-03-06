@@ -11,6 +11,8 @@ import { getCurrentUser } from "../../lib/auth";
 
 import { isAtEquipLimit } from './equipLimits';
 
+const MAX_OWNED_WEAPONS = 2;
+
 export default function HeroDetails() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -243,7 +245,17 @@ export default function HeroDetails() {
           <Navbar />
           <div className="mt-[100px] flex justify-start items-start gap-[200px] rounded-[18px] pt-0 pr-12 pb-12 pl-12 min-w-[600px] w-[98%] min-h-screen bg-opacity-95">
             {/* Stats Section */}
-            <HeroStatsPanel hero={hero} selectedItem={selectedItem} setSelectedItem={setSelectedItem} onEquip={handleUnlock} onUnequip={handleUnequip} atLimit={selectedItem?._source === 'available' ? isAtEquipLimit(selectedItem, hero, items) : false} onDelete={handleDelete} />
+            <HeroStatsPanel hero={hero} selectedItem={selectedItem} setSelectedItem={setSelectedItem} onEquip={handleUnlock} onUnequip={handleUnequip} atLimit={selectedItem?._source === 'available' ? isAtEquipLimit(selectedItem, hero, items) : false} disabledReason={(() => {
+              if (!selectedItem || selectedItem._source !== 'available') return null;
+              const money = hero.stats?.Money ?? 0;
+              if ((selectedItem.cost ?? 0) > money) return 'Not enough money';
+              if (selectedItem.type === 'weapon') {
+                const weaponIds = new Set(items.filter(i => i.type === 'weapon').map(i => i.id));
+                const ownedWeapons = (hero.available ?? []).filter((id: string) => weaponIds.has(id)).length;
+                if (ownedWeapons >= MAX_OWNED_WEAPONS) return `Max ${MAX_OWNED_WEAPONS} weapons`;
+              }
+              return null;
+            })()} onDelete={handleDelete} />
             {/* Inventory Section */}
             <HeroInventoryPanel hero={hero} items={items} availableTab={availableTab} setAvailableTab={setAvailableTab} setSelectedItem={setSelectedItem} />
           </div>
