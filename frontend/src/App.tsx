@@ -12,6 +12,7 @@ import Heroes from "./pages/Heroes/Heroes";
 import HeroDetails from "./pages/Heroes/HeroDetails";
 import Profile from "./pages/Profile/Profile";
 import ChatWidget from "./components/Chat/ChatWidget";
+import ProtectedRoute from "./components/ProtectedRoute";
 import { getCurrentUser } from "./lib/auth";
 import MusicController from "./components/MusicController";
 import MuteButton from "./components/MuteButton";
@@ -53,18 +54,23 @@ function App() {
 			<FirefliesWrapper />
 			<GlobalChat />
 			<Routes>
+				{/* Public routes */}
 				<Route path="/" element={<Landing />} />
-				<Route path="/home" element={<Home />} />
-				<Route path="/heroes" element={<Heroes />} />
-				<Route path="/heroes/:id" element={<HeroDetails />} />
 				<Route path="/auth/success" element={<AuthSuccess />} />
 				<Route path="/auth/error" element={<AuthError />} />
-				<Route path="/profile" element={<Profile />} />
-				<Route path="/profile/:userId" element={<Profile />} />
 				<Route path="/auth/set-password" element={<SetPassword />} />
 				<Route path="/auth/login-local" element={<LoginLocal />} />
-				<Route path="/web" element={<Web />} />
-				<Route path="/game" element={<Game />} />
+
+				{/* Protected routes — require authenticated session */}
+				<Route element={<ProtectedRoute />}>
+					<Route path="/home" element={<Home />} />
+					<Route path="/heroes" element={<Heroes />} />
+					<Route path="/heroes/:id" element={<HeroDetails />} />
+					<Route path="/profile" element={<Profile />} />
+					<Route path="/profile/:userId" element={<Profile />} />
+					<Route path="/web" element={<Web />} />
+					<Route path="/game" element={<Game />} />
+				</Route>
 			</Routes>
 		</Router>
 	);
