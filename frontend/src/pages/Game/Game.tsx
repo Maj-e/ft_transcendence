@@ -67,6 +67,7 @@ import LeftSidebar from './LeftSidebar';
 import RightSidebar from './RightSidebar';
 import GameScene from './GameScene';
 import GameOverlays from './GameOverlays';
+import BottomPanel from './BottomPanel';
 
 /* ──────────────────────────────────────────────
  * Server ↔ Frontend spell catalog normalisation
@@ -1607,6 +1608,19 @@ export default function Game() {
   /* ── Merged panel memos for LeftSidebar ── */
   const allAbilities = useMemo(() => [...selfTalents, ...areaTalents], [selfTalents, areaTalents]);
 
+  /* ── Derived: selected cell (highlighted on board) ── */
+  const selectedCell = useMemo(
+    () => (selectedPlayerId === humanPlayer?.id ? humanPlayer?.position ?? null : null),
+    [selectedPlayerId, humanPlayer],
+  );
+
+  /* ── Derived: players to render (alive + dying) ── */
+  const visiblePlayers = useMemo(
+    () => (gameState?.players ?? []).filter((p) => p.alive || dyingIds.has(p.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [gameState?.players, dyingIds],
+  );
+
   /** Build spell entries for the bottom panel (Mage spells) */
   const allSpells = useMemo(() => {
     if (!humanPlayer || !humanPlayer.spells || humanPlayer.spells.length === 0) return [];
@@ -1760,8 +1774,146 @@ export default function Game() {
 
   /* ── Phase: Multiplayer lobby ── */
   if (phase === 'lobby') {
+    return (
+      <LobbyScreen
+        playerName={playerName}
+        selectedClass={selectedClass}
+        lobbyPlayers={mpState.lobbyPlayers}
+        gameId={mpState.gameId}
+        status={mpState.status}
+        error={mpState.error}
+        isHost={isHost}
+        hostPlayerId={hostPlayerId}
+        serverGameMode={mpState.serverState?.gameMode ?? null}
+        isSpectator={isSpectator}
+        spectators={mpState.serverState?.spectators ?? []}
+        onCreateRoom={(mode) => mpActions.createGame(playerName, selectedClass, mode, selectedCharacterId)}
+        onJoinRoom={() => {}}
+        onStartGame={() => mpActions.startGame()}
+        onSetGameMode={(mode) => mpActions.setGameMode(mode)}
+        onSpectate={() => {}}
+        onBack={() => setPhase('joinType')}
+        chatMessages={chat.messages}
+        onSendChatMessage={chat.sendMessage}
+      />
+    );
+  }
 
-      {/* TurnBanner – Victory / Defeat / Turn info */}
+  /* ── Main game render: initiative + playing + gameOver ── */
+  return (
+    <div
+      style={{
+        position: 'fixed', top: 0, left: 0,
+        width: '100vw', height: '100vh',
+        overflow: 'hidden', display: 'flex', flexDirection: 'column',
+      }}
+      onPointerDown={handlePointerDown}
+    >
+      {/* 3-D Canvas fills the background */}
+      <CanvasErrorBoundary>
+        <GameScene
+          cameraPos={cameraPos}
+          fov={FOV}
+          gridSize={GRID_SIZE}
+          cellSize={CELL_SIZE}
+          selectedCell={selectedCell}
+          moveCells={moveCells}
+          attackCells={attackCells}
+          areaTargetCells={[...areaTargetCells, ...areaTalentTargetCells]}
+          aoePreviewCells={[...aoePreviewCells, ...areaTalentPreviewCells]}
+          occupiedTeamCells={occupiedTeamCells}
+          onCellClick={handleCellClick}
+          onCellHover={handleCellHover}
+          showPlayers={phase !== 'initiative'}
+          visiblePlayers={visiblePlayers}
+          playerAnims={playerAnims}
+          dyingIds={dyingIds}
+          humanPlayer={humanPlayer}
+          currentPlayer={currentPlayer}
+          onPlayerMeshClick={handlePlayerMeshClick}
+          orbitControlsRef={orbitControlsRef}
+          spectators={gameMode === 'online' ? (mpState.serverState?.spectators ?? []) : []}
+        />
+      </CanvasErrorBoundary>
+
+      {/* All HUD overlays positioned on top of the canvas */}
+      <GameOverlays
+        showInitiative={phase === 'initiative'}
+        initiativeFading={initiativeFading}
+        initiativeRolls={initiativeRolls}
+        onInitiativeComplete={onInitiativeComplete}
+        isGameOver={isGameOver}
+        countdown={countdown}
+        gameMode={gameMode}
+        onBackToMenu={handleBackToMenu}
+        onRecenterCamera={handleRecenterCamera}
+        aiTurnActive={aiTurnActive}
+        isPlayerTurn={isPlayerTurn}
+        selectedPlayerId={selectedPlayerId}
+        animBusy={animBusy}
+        actionTarget={actionTarget}
+        attackOptions={attackOptions}
+        onAttack={handleAttack}
+        onCloseActionPanel={() => setActionTarget(null)}
+        humanPlayer={humanPlayer}
+        abilityToast={abilityToast}
+        actionBarProps={phase !== 'initiative' ? { render: () => (
+          <ActionBar
+            isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
+            isGameOver={isGameOver}
+            onEndTurn={handleEndTurn}
+            onRestart={handleRestart}
+            onBackToMenu={handleBackToMenu}
+            selectedPlayerId={selectedPlayerId}
+            humanPlayer={humanPlayer}
+          />
+        )} : undefined}
+        bottomPanelProps={phase !== 'initiative' ? { render: () => (
+          <BottomPanel
+            humanPlayer={humanPlayer}
+            isPlayerTurn={isPlayerTurn}
+            onChangeWeapon={handleChangeWeapon}
+            allAbilities={allAbilities}
+            onAbilityClick={handleAbilityClick}
+            onMove={() => {}}
+            onAction={() => {}}
+            onEndTurn={handleEndTurn}
+          />
+        )} : undefined}
+        combatLogProps={phase !== 'initiative' ? { render: () => (
+          <RightSidebar
+            gameMode={gameMode}
+            combatLog={gameMode === 'online' ? mpCombatLog : (gameState?.log ?? [])}
+            playerName={playerName}
+            chatMessages={chat.messages}
+            onSendChatMessage={chat.sendMessage}
+            players={gameState?.players ?? []}
+            currentPlayerId={currentPlayer?.id ?? ''}
+          />
+        )} : undefined}
+        chatPanelProps={undefined}
+      />
+
+      {/* LeftSidebar: stats, weapons, spells */}
+      {phase !== 'initiative' && (
+        <LeftSidebar
+          isSpectator={isSpectator}
+          humanPlayer={humanPlayer}
+          isPlayerTurn={isPlayerTurn}
+          aiTurnActive={aiTurnActive}
+          animBusy={animBusy}
+          onChangeWeapon={handleChangeWeapon}
+          allAbilities={allAbilities}
+          onAbilityClick={handleAbilityClick}
+          areaTalentPending={areaTalentPending}
+          allSpells={allSpells}
+          onSpellClick={handleSpellPanelClick}
+          areaSpellPending={areaSpellPending}
+          onUsePotion={handleUsePotion}
+        />
+      )}
+
+      {/* TurnBanner: Victory / Defeat / whose turn */}
       <TurnBanner
         currentPlayer={currentPlayer}
         turnNumber={gameState?.turnNumber ?? 0}
@@ -1773,42 +1925,6 @@ export default function Game() {
         winningTeam={winningTeam}
         myTeamId={myTeamId}
       />
-
-      {/* HUD: Action bar */}
-      <ActionBar
-        isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
-        isGameOver={isGameOver}
-        onEndTurn={handleEndTurn}
-        onRestart={handleRestart}
-        onBackToMenu={handleBackToMenu}
-        selectedPlayerId={selectedPlayerId}
-        humanPlayer={humanPlayer}
-      />
-
-      {/* Ability activation toast */}
-      {abilityToast && (
-        <div
-          key={abilityToast.key}
-          style={{
-            position: 'absolute',
-            top: '15%',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: 'rgba(20,20,40,0.92)',
-            border: '2px solid rgba(220,180,40,0.7)',
-            borderRadius: 10,
-            padding: '10px 28px',
-            color: '#ffe88a',
-            fontSize: 18,
-            fontWeight: 700,
-            zIndex: 100,
-            pointerEvents: 'none',
-            textShadow: '0 0 8px rgba(220,180,40,0.6)',
-            animation: 'fadeInUp 0.3s ease-out',
-          }}
-        >
-          {abilityToast.msg}
-        </div>
-      )}
-} 
+    </div>
+  );
 }
