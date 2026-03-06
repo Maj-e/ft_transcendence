@@ -25,31 +25,29 @@ export interface AttackOption {
 }
 
 export interface GameOverlaysProps {
-  /* Initiative */
+    actionBarProps?: { render: () => JSX.Element };
+    bottomPanelProps?: { render: () => JSX.Element };
+    combatLogProps?: { render: () => JSX.Element };
+    chatPanelProps?: { render: () => JSX.Element };
   showInitiative: boolean;
   initiativeFading: boolean;
   initiativeRolls: InitiativeRollData[];
   onInitiativeComplete: () => void;
-  /* Countdown (post-game, online) */
   isGameOver: boolean;
   countdown: number | null;
   gameMode: 'local' | 'online';
-  /* Abandon */
   onBackToMenu: () => void;
-  /* Camera */
   onRecenterCamera: () => void;
-  /* AI */
   aiTurnActive: boolean;
-  /* Select hint */
   isPlayerTurn: boolean;
   selectedPlayerId: string | null;
   animBusy: boolean;
-  /* Action Panel */
   actionTarget: GamePlayer | null;
   attackOptions: AttackOption[];
   onAttack: (skill: 'melee' | 'ranged' | 'magic', spellId?: string) => void;
   onCloseActionPanel: () => void;
   humanPlayer: GamePlayer | null;
+  abilityToast?: { msg: string; key: number } | null;
 }
 
 export default function GameOverlays({
@@ -71,6 +69,11 @@ export default function GameOverlays({
   onAttack,
   onCloseActionPanel,
   humanPlayer,
+  abilityToast,
+  actionBarProps,
+  bottomPanelProps,
+  combatLogProps,
+  chatPanelProps,
 }: GameOverlaysProps) {
   return (
     <>
@@ -188,6 +191,59 @@ export default function GameOverlays({
           fontWeight: 600, zIndex: 25, letterSpacing: 0.5, animation: 'pulse 2s infinite',
         }}>
           Click your character to select — Move first, then attack
+        </div>
+      )}
+      {/* Ability activation toast */}
+      {abilityToast && (
+        <div
+          key={abilityToast.key}
+          style={{
+            position: 'absolute',
+            top: '15%',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: 'rgba(20,20,40,0.92)',
+            border: '2px solid rgba(220,180,40,0.7)',
+            borderRadius: 10,
+            padding: '10px 28px',
+            color: '#ffe88a',
+            fontSize: 18,
+            fontWeight: 700,
+            zIndex: 100,
+            pointerEvents: 'none',
+            textShadow: '0 0 8px rgba(220,180,40,0.6)',
+            animation: 'fadeInUp 0.3s ease-out',
+          }}
+        >
+          {abilityToast.msg}
+        </div>
+      )}
+
+      {/* ActionBar overlay */}
+      {actionBarProps && (
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-full flex justify-center z-40">
+          {actionBarProps.render()}
+        </div>
+      )}
+
+      {/* BottomPanel overlay */}
+      {bottomPanelProps && (
+        <div className="absolute bottom-0 left-0 w-full flex justify-center z-30">
+          {bottomPanelProps.render()}
+        </div>
+      )}
+
+      {/* CombatLog overlay */}
+      {combatLogProps && (
+        <div className="absolute top-52 right-12 z-20">
+          {combatLogProps.render()}
+        </div>
+      )}
+
+      {/* ChatPanel overlay */}
+      {chatPanelProps && (
+        <div className="absolute top-52 right-12 z-20">
+          {chatPanelProps.render()}
         </div>
       )}
     </>
