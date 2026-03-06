@@ -82,10 +82,8 @@ export default function GameScene({
         const canvas = gl.domElement;
         canvas.addEventListener('webglcontextlost', (e) => {
           e.preventDefault();
-          console.warn('[GameScene] WebGL context lost — attempting restore');
         });
         canvas.addEventListener('webglcontextrestored', () => {
-          console.info('[GameScene] WebGL context restored');
         });
       }}
     >
