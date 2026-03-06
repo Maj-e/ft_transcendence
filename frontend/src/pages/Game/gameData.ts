@@ -1016,7 +1016,7 @@ export const SPELLS: Record<string, Spell> = {
     damage: 3,
     apCost: 1,
     mpCost: 1,
-    cooldown: 1,
+    cooldown: 0,
   },
   fireball: {
     id: 'fireball',
@@ -1028,7 +1028,7 @@ export const SPELLS: Record<string, Spell> = {
     damage: 10,
     apCost: 1,
     mpCost: 5,
-    cooldown: 3,
+    cooldown: 0,
     aoeRadius: 1,
   },
   lightning_bolt: {
@@ -1041,7 +1041,7 @@ export const SPELLS: Record<string, Spell> = {
     damage: 6,
     apCost: 1,
     mpCost: 3,
-    cooldown: 2,
+    cooldown: 0,
   },
   frost_bolt: {
     id: 'frost_bolt',
@@ -1053,7 +1053,7 @@ export const SPELLS: Record<string, Spell> = {
     damage: 4,
     apCost: 1,
     mpCost: 2,
-    cooldown: 2,
+    cooldown: 0,
   },
   heal: {
     id: 'heal',
@@ -1065,7 +1065,7 @@ export const SPELLS: Record<string, Spell> = {
     healing: 10,
     apCost: 1,
     mpCost: 3,
-    cooldown: 3,
+    cooldown: 0,
   },
   mage_armor: {
     id: 'mage_armor',
@@ -1077,18 +1077,18 @@ export const SPELLS: Record<string, Spell> = {
     buffId: 'mage_armor_buff',
     apCost: 1,
     mpCost: 1,
-    cooldown: 2,
+    cooldown: 0,
   },
   teleport: {
     id: 'teleport',
     name: 'Teleport',
     description: 'Instantly move to any empty cell within range 6.',
     type: 'utility',
-    target: 'self',
+    target: 'area',
     range: 6,
     apCost: 1,
     mpCost: 7,
-    cooldown: 4,
+    cooldown: 0,
   },
   /* ── New spells synced from backend game-logic/data/spells.json ── */
   healing_word: {
@@ -1101,7 +1101,7 @@ export const SPELLS: Record<string, Spell> = {
     healing: 4,
     apCost: 1,
     mpCost: 1,
-    cooldown: 1,
+    cooldown: 0,
   },
   blindness: {
     id: 'blindness',
@@ -1112,7 +1112,7 @@ export const SPELLS: Record<string, Spell> = {
     range: 5,
     apCost: 1,
     mpCost: 3,
-    cooldown: 3,
+    cooldown: 0,
   },
   tig: {
     id: 'tig',
@@ -1123,7 +1123,7 @@ export const SPELLS: Record<string, Spell> = {
     range: 4,
     apCost: 1,
     mpCost: 2,
-    cooldown: 3,
+    cooldown: 0,
   },
   segfault: {
     id: 'segfault',
@@ -1135,7 +1135,7 @@ export const SPELLS: Record<string, Spell> = {
     damage: 4,
     apCost: 1,
     mpCost: 2,
-    cooldown: 2,
+    cooldown: 0,
   },
   memory_leak: {
     id: 'memory_leak',
@@ -1146,7 +1146,7 @@ export const SPELLS: Record<string, Spell> = {
     range: 5,
     apCost: 1,
     mpCost: 2,
-    cooldown: 3,
+    cooldown: 0,
   },
   silence: {
     id: 'silence',
@@ -1157,7 +1157,7 @@ export const SPELLS: Record<string, Spell> = {
     range: 5,
     apCost: 1,
     mpCost: 3,
-    cooldown: 3,
+    cooldown: 0,
   },
   chain_lightning: {
     id: 'chain_lightning',
@@ -1169,7 +1169,7 @@ export const SPELLS: Record<string, Spell> = {
     damage: 4,
     apCost: 2,
     mpCost: 5,
-    cooldown: 4,
+    cooldown: 0,
     aoeRadius: 3,
   },
   mirror_image: {
@@ -1181,7 +1181,7 @@ export const SPELLS: Record<string, Spell> = {
     range: 0,
     apCost: 1,
     mpCost: 3,
-    cooldown: 3,
+    cooldown: 0,
     buffId: 'mirror_image_buff',
   },
   fork_bomb: {
@@ -1194,8 +1194,59 @@ export const SPELLS: Record<string, Spell> = {
     damage: 3,
     apCost: 2,
     mpCost: 5,
-    cooldown: 4,
-    aoeRadius: 99, // "global" — hits all enemies regardless of position
+    cooldown: 0,
+    aoeRadius: 99,
+  },
+  mass_heal: {
+    id: 'mass_heal',
+    name: 'Mass Heal',
+    description: 'Heal all nearby allies for 20 HP.',
+    type: 'heal',
+    target: 'area',
+    range: 8,
+    healing: 20,
+    apCost: 1,
+    mpCost: 4,
+    cooldown: 0,
+    aoeRadius: 8,
+  },
+  blizzard: {
+    id: 'blizzard',
+    name: 'Blizzard',
+    description: 'Freezing storm dealing 8 damage and slowing enemies.',
+    type: 'damage',
+    target: 'area',
+    range: 12,
+    damage: 8,
+    apCost: 1,
+    mpCost: 6,
+    cooldown: 0,
+    aoeRadius: 2,
+  },
+  time_warp: {
+    id: 'time_warp',
+    name: 'Time Warp',
+    description: 'Distort time, stunning all enemies for 1 turn.',
+    type: 'debuff',
+    target: 'area',
+    range: 12,
+    apCost: 1,
+    mpCost: 6,
+    cooldown: 0,
+    aoeRadius: 99,
+  },
+  meteor: {
+    id: 'meteor',
+    name: 'Meteor',
+    description: 'Call down a devastating meteor dealing 15 damage to ALL enemies.',
+    type: 'damage',
+    target: 'area',
+    range: 12,
+    damage: 15,
+    apCost: 1,
+    mpCost: 6,
+    cooldown: 0,
+    aoeRadius: 99,
   },
 };
 
@@ -1205,6 +1256,7 @@ export const MAGE_SPELLS = [
   'heal', 'healing_word', 'mage_armor', 'teleport',
   'blindness', 'tig', 'segfault', 'memory_leak',
   'silence', 'chain_lightning', 'mirror_image', 'fork_bomb',
+  'mass_heal', 'blizzard', 'time_warp', 'meteor',
 ];
 
 /* ──────────────────────────────────────────────

@@ -153,9 +153,10 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
           return;
         }
         const data = await res.json();
-        setRooms(Array.isArray(data.rooms) ? data.rooms : []);
-        const waiting = data.rooms?.some((r: RoomInfo) => !r.started && r.status !== 'finished');
-        const inProgress = data.rooms?.some((r: RoomInfo) => r.started && r.status !== 'finished');
+        const roomList = Array.isArray(data) ? data : (Array.isArray(data.rooms) ? data.rooms : []);
+        setRooms(roomList);
+        const waiting = roomList.some((r: RoomInfo) => !r.started && r.status !== 'finished');
+        const inProgress = roomList.some((r: RoomInfo) => r.started && r.status !== 'finished');
         if (waiting) setServerStatus('waiting');
         else if (inProgress) setServerStatus('in-progress');
         else setServerStatus('no-room');
@@ -215,11 +216,13 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
                 <RoomCard
                   key={room.gameId}
                   room={room}
+                  onJoin={(gameId) => onSelectJoinType('join', gameId)}
+                  onSpectate={(gameId) => onSelectJoinType('spectate', gameId)}
                 />
               ))}
             </div>
           )}
-          {/* Finished Games Section — spectate only */}
+          {/* Finished Games Section — read-only, no spectate */}
           {finishedRooms.length > 0 && (
             <div className="w-full bg-black/60 border border-gray-700 rounded-xl p-4 opacity-80">
               <div className="text-xs text-gray-400 font-bold mb-3 tracking-wide flex items-center gap-2">
@@ -247,14 +250,45 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
 }
 
 /** Room card component for the room browser */
-function RoomCard({ room }: { room: RoomInfo }) {
-// Duplicate definition removed
+function RoomCard({ room, onJoin, onSpectate }: { room: RoomInfo; onJoin?: (gameId: string) => void; onSpectate?: (gameId: string) => void }) {
+    const canJoin = !room.started && room.status !== 'finished' && room.playerCount < room.maxPlayers;
+    const canSpectate = room.spectatorCount < room.maxSpectators;
     return (
       <div className="bg-black/60 border border-yellow-900 rounded-xl shadow-lg p-4 mb-3 flex flex-col gap-2">
-        <div className="flex items-center gap-3">
-          <span className="text-yellow-300 font-bold text-lg">Room {room.gameId}</span>
-          <span className="text-yellow-200 text-xs">({room.playerCount}/{room.maxPlayers} players)</span>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <span className="text-yellow-300 font-bold text-lg">Room {room.gameId.slice(0, 6)}</span>
+            <span className="text-yellow-200 text-xs">({room.playerCount}/{room.maxPlayers} players)</span>
+            {room.gameMode === 'teams' && <span className="text-blue-300 text-xs font-semibold">Teams</span>}
+          </div>
+          <div className="flex gap-2">
+            {onJoin && canJoin && (
+              <button
+                onClick={() => onJoin(room.gameId)}
+                className="px-4 py-1.5 bg-green-700 hover:bg-green-600 text-white text-sm font-bold rounded-lg transition"
+              >
+                Join
+              </button>
+            )}
+            {onSpectate && canSpectate && (
+              <button
+                onClick={() => onSpectate(room.gameId)}
+                className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm font-bold rounded-lg transition"
+              >
+                Spectate
+              </button>
+            )}
+          </div>
         </div>
+        {room.players && room.players.length > 0 && (
+          <div className="flex gap-2 mt-1">
+            {room.players.map((p) => (
+              <span key={p.id} className="text-xs bg-yellow-900/40 text-yellow-200 px-2 py-0.5 rounded">
+                {p.name} ({p.classType})
+              </span>
+            ))}
+          </div>
+        )}
       </div>
     );
 }

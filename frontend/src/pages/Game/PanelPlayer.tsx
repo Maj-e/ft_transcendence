@@ -16,7 +16,7 @@ import {
   getMagicAttack,
   getInitiative,
 } from './types';
-import { CLASS_DEFS, BUFFS, SPELLS } from './gameData';
+import { CLASS_DEFS, BUFFS } from './gameData';
 
 /* ──────────────────────────────────────────────
  * Types
@@ -291,25 +291,7 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
 
       {/* Talents retirés */}
 
-      {/* Spells */}
-      {player.spells && player.spells.length > 0 && (
-        <>
-          <div style={sectionTitle}>Spells</div>
-          {player.spells.map((sid) => {
-            const spell = SPELLS[sid];
-            if (!spell) return null;
-            const cd = player.cooldowns?.[sid] ?? 0;
-            return (
-              <div key={sid} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', opacity: cd > 0 ? 0.5 : 1 }}>
-                <span style={{ color: '#a888ff', fontSize: 11 }}>🔮 {spell.name}</span>
-                <span style={{ fontFamily: 'monospace', fontSize: 9, color: cd > 0 ? THEME.hpRed : THEME.textSecondary }}>
-                  {cd > 0 ? `CD ${cd}` : `${spell.mpCost}MP`}
-                </span>
-              </div>
-            );
-          })}
-        </>
-      )}
+      {/* Spells removed — now displayed in SpellsPanel bottom bar */}
 
       {/* Buffs */}
       {player.buffs.length > 0 && (
