@@ -218,7 +218,7 @@
 | 8 | Character creation | mjeannin / hgamiz-g | Choose from 5 RPG classes; stats auto-set from class template |
 | 9 | Character stats & derived values | hgamiz-g | AC = 10 + DEX_mod; MaxHP = 15 + CON×2; attack bonuses by skill |
 | 10 | Turn-based combat engine | hgamiz-g | 1d20 attack rolls, damage (1d6 + stat mod), initiative (DEX_mod), crits/fumbles |
-| 11 | Spell casting system | hgamiz-g | AP/MP cost validation, target resolution, cooldowns, area effects |
+| 11 | Spell casting / Special abilities system | hgamiz-g | MP cost validation, target resolution, cooldowns, area effects |
 | 12 | Buff/debuff system | hgamiz-g | Duration tracking, stat recomputation on expiry, periodic effects |
 | 13 | Talent tree | hgamiz-g | Class-specific talents unlocked via 42 project score points |
 | 14 | Weapon system | hgamiz-g | Weapon types mapped to class skills, equip/unequip logic |
@@ -250,7 +250,7 @@
 | 7 | **AI Opponent for games** | Major | 2 | chanin | Users can play local games against an AI |
 | 8 | **Implement a complete web-based game where users can play against each other** | Major | 2 | whole team | The core of the project. Turn based rpg with focus on team strategy |
 | 9 | **Remote players — Enable two players on separate computers to play the same game in real-time** | Major | 2 | whole team | Disconnection/Reconnection handlers, smooth user experience from different computers |
-| 10 | **Multiplayer game (more than two players)** | Major | 2 | whole team | Multiple concurrent independent game rooms, each supporting up to 6 players. Finished rooms are cleaned up automatically after 30 s. |
+| 10 | **Multiplayer game (more than two players)** | Major | 2 | whole team | Multiple concurrent independent game rooms, each supporting up to 6 players each by design for game mechanics flow, but can be extended if needed. Finished rooms are cleaned up automatically after 30 s. |
 | 11 | **Implement advanced 3D graphics** (Three.js) | Major | 2 | chanin | 3D environment, characters and animations. Camera movement system. |
 | 12 | **Game customization options** | Minor | 1 | hgamiz-g / mjeannin | Character customization based on 42 progress, character customization shop and in-game special abilities |
 | 13 | **Spectator mode** | Minor | 1 | chanin | Users can join any game as spectators, watch it in real-time and use the game chat |
@@ -284,11 +284,13 @@
 - User & Social Ecosystem: Designed and implemented the full-stack logic for User Profiles (syncing 42 API data like levels and coalitions) and a comprehensive Friends System (requests, blocking, and real-time status).
 - **Challenges**: The primary difficulty was orchestrating the "Post-OAuth" registration flow. Balancing the requirement for local password security (hashing/salting) with the exclusivity of 42 Intra students required a complex middleware logic to validate identity before allowing credential creation. Additionally, maintaining real-time consistency across multiple isolated database instances required a rigorous synchronization strategy between the Gateway and the backend microservices.
 
-### \<login3\> — \<Role\>
+### mjeannin — Tech Lead / Developer
 
-- \<Feature 1\>
-- \<Feature 2\>
-- **Challenges:** \<description\>
+- Led the frontend implementation and overall visual direction of the site, defining the design system (color palette, typography, icons) and reusable UI components.
+- Built the character-creation frontend flow, including class selection and the customization UI tied to 42 progress.
+- Implemented the API Gateway (HTTP + WebSocket proxy), service registry, and security headers; wired health checks for all services.
+- Delivered the infrastructure glue: Dockerfiles and Compose wiring, Nginx SSL reverse proxy on `:8443`, and animated UI polish (Framer Motion, background effects).
+- **Challenges:** The main difficulty was keeping the frontend experience cohesive while integrating multiple backend services through the gateway, and ensuring the customization/creation flow remained responsive and consistent with backend constraints (auth state, profile sync, and character data) without breaking the site's overall visual coherence.
 
 ### chanin — Developer
 
@@ -301,12 +303,6 @@
 - Implemented front-end-side game engine for local play: d20 combat, Manhattan distance movement, buff tick-down, talent passives, AP system, and spell casting
 - Created all in-game UI components: HUD (action bar, turn banner), initiative roll animation, class selection, lobby screen, game overlays, combat log, sidebars, player stats panel, and action panel
 - **Challenges:** The main difficulty was keeping the 3D rendering layer synchronized with both the local game engine and the remote server state. Animation timing had to be carefully sequenced (walk → pause → attack → hit reaction) so that AI turns were visually readable, while multiplayer state polling required a versioning system to prevent stale server responses from overwriting the results of the player's own actions. Additionally, skeleton retargeting across different model rigs (Medium vs Large for Barbarian) and reliable hand-bone detection for weapon attachment (10+ bone-naming conventions across asset packs) demanded extensive trial-and-error.
-
-### \<login5\> — \<Role\>
-
-- \<Feature 1\>
-- \<Feature 2\>
-- **Challenges:** \<description\>
 
 ---
 
@@ -412,7 +408,6 @@ Open **https://localhost:8443** in your browser.
 | `make clean` | Stop all containers (`docker compose down`) |
 | `make fclean` | Full teardown: containers, images, volumes, node_modules |
 | `make install-local` | Install node_modules locally (for VS Code IntelliSense) |
-| `make seed-test-users` | Seed the database with test users |
 | `docker compose logs -f <service>` | Tail logs for a specific service |
 | `docker compose exec <service> sh` | Open a shell in a running container |
 
@@ -427,6 +422,8 @@ Open **https://localhost:8443** in your browser.
 ---
 
 ## Resources
+
+The visual assets for the game created by [Kay Lousberg](https://kaylousberg.itch.io/) used in this project are distributed under the Creative Commons CC0 1.0 Universal license. These assets are part of the public domain and may be used, modified, and redistributed without restriction or attribution. They have been included in this project in accordance with the terms of the CC0 license.
 
 ### Documentation
 
