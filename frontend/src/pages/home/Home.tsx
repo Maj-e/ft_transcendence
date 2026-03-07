@@ -1,12 +1,16 @@
 // frontend/src/pages/home/Home.tsx
 
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Navbar from "../../components/Navbar/Navbar";
 import { getHealth } from "../../lib/api";
+import TermsModal from "../../components/TermsModal";
 
 
 export default function Home()
 {
+	const [showTerms, setShowTerms] = useState(false);
+
 	const handleHealthClick = async () =>
 	{
 		const result = await getHealth();
@@ -51,6 +55,18 @@ export default function Home()
 			</div>
 			<div className="mt-4 flex gap-4 flex-wrap justify-center">
 			</div>
+
+			{/* Footer: Terms & Privacy link */}
+			<div className="mt-8 text-center">
+				<button
+					onClick={() => setShowTerms(true)}
+					className="text-white/30 text-xs font-mono hover:text-white/60 transition-colors underline underline-offset-2"
+				>
+					Terms of Service &amp; Privacy Policy
+				</button>
+			</div>
+
+			<TermsModal open={showTerms} onClose={() => setShowTerms(false)} />
 		</div>
 	);
 }
