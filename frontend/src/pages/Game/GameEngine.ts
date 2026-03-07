@@ -95,7 +95,7 @@ const AI_TALENT_SHOP_COST: Record<string, number> = {
   // Ranger
   ranger_marksman: 6, ranger_scout: 6, ranger_hardiness: 5,
   ranger_ranger_training: 12, ranger_eagle_eye: 25, ranger_master_ranger: 42,
-  ranger_multi_shot: 12, ranger_trap_master: 12, ranger_camouflage: 14,
+  ranger_multi_shot: 12, 
   ranger_precise_shot: 20, ranger_volley: 30,
   // Barbarian
   barbarian_rage: 6, barbarian_toughness: 6, barbarian_resilience: 6,

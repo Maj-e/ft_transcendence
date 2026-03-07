@@ -44,7 +44,7 @@
     "class": "fighter",
     "type": "passive",
     "range": 0,
-    "cost": 12,
+    "cost": 10,
     "effect": {
       "armor": 4,
       "movement": -2
@@ -145,9 +145,10 @@
     "type": "passive",
     "cost": 10,
     "effect": {
-      "hp": 8
+      "hp": 8,
+      "magicPointsRecoveredPerTurn": 1
     },
-    "description": "+8 Max HP"
+    "description": "+8 Max HP, +1 magic points recovered per turn"
   },
   "chainmail": {
     "id": "it13",
