@@ -290,7 +290,10 @@
 - Built the character-creation frontend flow, including class selection and the customization UI tied to 42 progress.
 - Implemented the API Gateway (HTTP + WebSocket proxy), service registry, and security headers; wired health checks for all services.
 - Delivered the infrastructure glue: Dockerfiles and Compose wiring, Nginx SSL reverse proxy on `:8443`, and animated UI polish (Framer Motion, background effects).
+- Responsible for maintaining codebase consistency across the project, defining and sustaining the technical stack, and managing the organization of the GitHub repository.
+- Participated on game design.
 - **Challenges:** The main difficulty was keeping the frontend experience cohesive while integrating multiple backend services through the gateway, and ensuring the customization/creation flow remained responsive and consistent with backend constraints (auth state, profile sync, and character data) without breaking the site's overall visual coherence.
+
 
 ### chanin — Developer
 
