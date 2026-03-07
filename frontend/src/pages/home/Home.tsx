@@ -57,13 +57,23 @@ export default function Home()
 			</div>
 
 			{/* Footer: Terms & Privacy link */}
-			<div className="mt-8 text-center">
-				<button
+			<div className="mt-4 mb-8 text-center relative z-50">
+				<span
 					onClick={() => setShowTerms(true)}
-					className="text-white/30 text-xs font-mono hover:text-white/60 transition-colors underline underline-offset-2"
+					role="button"
+					tabIndex={0}
+					onKeyDown={(e) => e.key === 'Enter' && setShowTerms(true)}
+					className="cursor-pointer hover:underline"
+					style={{ 
+						color: "#facc15", 
+						fontSize: "14px",
+						display: "inline-block",
+						visibility: "visible",
+						opacity: 1
+					}}
 				>
 					Terms of Service &amp; Privacy Policy
-				</button>
+				</span>
 			</div>
 
 			<TermsModal open={showTerms} onClose={() => setShowTerms(false)} />
