@@ -178,6 +178,7 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
   }, []);
 
   const waitingRooms = rooms.filter(r => !r.started && r.status !== 'finished');
+  const inProgressRooms = rooms.filter(r => r.started && r.status !== 'finished');
   const finishedRooms = rooms.filter(r => r.status === 'finished');
 
   return (
@@ -217,6 +218,21 @@ export function JoinTypeScreen({ playerName, onSelectJoinType, onBack }: JoinTyp
                   key={room.gameId}
                   room={room}
                   onJoin={(gameId) => onSelectJoinType('join', gameId)}
+                  onSpectate={(gameId) => onSelectJoinType('spectate', gameId)}
+                />
+              ))}
+            </div>
+          )}
+          {/* In-Progress Games Section — spectate only */}
+          {inProgressRooms.length > 0 && (
+            <div className="w-full bg-black/70 border border-red-900 rounded-xl p-4">
+              <div className="text-xs text-red-400 font-bold mb-3 tracking-wide flex items-center gap-2">
+                🔴 In Progress ({inProgressRooms.length})
+              </div>
+              {inProgressRooms.map(room => (
+                <RoomCard
+                  key={room.gameId}
+                  room={room}
                   onSpectate={(gameId) => onSelectJoinType('spectate', gameId)}
                 />
               ))}
@@ -263,20 +279,17 @@ function RoomCard({ room, onJoin, onSpectate }: { room: RoomInfo; onJoin?: (game
           </div>
           <div className="flex gap-2">
             {onJoin && canJoin && (
-              <button
+              <LobbyButton
+                label="⚔️ Join"
                 onClick={() => onJoin(room.gameId)}
-                className="px-4 py-1.5 bg-green-700 hover:bg-green-600 text-white text-sm font-bold rounded-lg transition"
-              >
-                Join
-              </button>
+              />
             )}
             {onSpectate && canSpectate && (
-              <button
+              <LobbyButton
+                label="👁 Spectate"
                 onClick={() => onSpectate(room.gameId)}
-                className="px-4 py-1.5 bg-blue-700 hover:bg-blue-600 text-white text-sm font-bold rounded-lg transition"
-              >
-                Spectate
-              </button>
+                accent
+              />
             )}
           </div>
         </div>

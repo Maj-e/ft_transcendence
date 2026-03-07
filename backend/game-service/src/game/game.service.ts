@@ -42,7 +42,7 @@ export class GameService implements OnModuleInit {
       const now = Date.now();
       for (const [gid, game] of this.games) {
         const idle = now - (game.lastActivityAt ?? game.createdAt ?? now);
-        if (game.status === 'waiting' && idle > 5 * 60_000) {
+        if (game.status === 'waiting' && (game.players.length === 0 || idle > 5 * 60_000)) {
           this.games.delete(gid);
           this.cancelCleanup(gid);
         } else if (game.status === 'finished' && idle > 2 * 60_000) {

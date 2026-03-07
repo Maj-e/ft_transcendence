@@ -1792,9 +1792,13 @@ export default function Game() {
         onStartGame={() => mpActions.startGame()}
         onSetGameMode={(mode) => mpActions.setGameMode(mode)}
         onSpectate={() => {}}
-        onBack={() => setPhase('joinType')}
+        onBack={() => {
+          mpActions.disconnect();
+          setPhase('classSelect');
+        }}
         chatMessages={chat.messages}
         onSendChatMessage={chat.sendMessage}
+        initialMode={onlineJoinType ?? undefined}
       />
     );
   }
