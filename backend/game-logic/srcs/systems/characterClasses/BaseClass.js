@@ -4,7 +4,7 @@
 */
 //import { Stats } from "../../../models/Character";
 import { getTalent } from '../../index.js';
-import { getWeapon } from '../gameMechanics/weaponSystem.js';
+import { getWeapon, weaponExists } from '../gameMechanics/weaponSystem.js';
 
 export default class BaseClass {
 	constructor(name) {
@@ -89,7 +89,8 @@ export default class BaseClass {
 
 	//	Derived live
 	get	armorClass() {
-		return 10 + this.dex_mod + this.bonuses.armor;
+		const effectiveDex = this.dex + (this.bonuses.dex || 0);
+		return 10 + (effectiveDex - 5) + this.bonuses.armor;
 	}
 
 	get	initiative() {
@@ -331,6 +332,13 @@ export default class BaseClass {
 			return { success: false, message: "Spell already acquired" };
 		if ((type === "weapon" || type === "item") && this.inventory.includes(elementId))
 			return { success: false, message: "Already acquired" };
+
+		// Limit: maximum 2 weapons in inventory
+		if (type === "weapon") {
+			const ownedWeapons = this.inventory.filter(id => weaponExists(id)).length;
+			if (ownedWeapons >= 2)
+				return { success: false, message: "Cannot own more than 2 weapons" };
+		}
 
 		if (type === "talent") this.addTalent(elementId);
 		if (type === "spell") this.addSpell(elementId);

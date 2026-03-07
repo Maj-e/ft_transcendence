@@ -83,12 +83,20 @@ proxy/letsencrypt/*
 *.sqlite-wal
 
 # =========================================
-# Cosas mías
+# Juan
 # =========================================
 docs/DOCUJUAN.MD
+ZZAUTH_PERSISTENCE.md
+ZZDB_ARCHITECTURE.md
 
 # =========================================
 # Héctor
 # =========================================
 setup-local.sh
 docker-compose-override.yml
+
+# =========================================
+# Matteo
+# =========================================
+
+todo_matta.txt

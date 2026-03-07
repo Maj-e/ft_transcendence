@@ -1,3 +1,33 @@
+// EndTurnBar: bouton End Turn en haut
+export function EndTurnBar({
+  isPlayerTurn,
+  onEndTurn,
+}: {
+  isPlayerTurn: boolean;
+  onEndTurn: () => void;
+}) {
+  return (
+    <div style={{
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      zIndex: 40,
+      padding: '12px 0',
+      pointerEvents: 'auto',
+    }}>
+      <HUDButton
+        label="End Turn"
+        onClick={onEndTurn}
+        color={THEME.gold}
+        disabled={!isPlayerTurn}
+      />
+    </div>
+  );
+}
 /**
  * HUD.tsx — Heads-up display: turn banner, action buttons, player list.
  *
@@ -32,30 +62,27 @@ export function TurnBanner({ currentPlayer, turnNumber, isPlayerTurn, isGameOver
   let color: string = THEME.textPrimary;
 
   if (isGameOver) {
-    /* Team victory */
+    /* Team mode */
     if (winningTeam) {
       const teamColor = THEME.teamColors[winningTeam] ?? THEME.gold;
-      const teamName = `${winningTeam.charAt(0).toUpperCase()}${winningTeam.slice(1)} team`;
+      const winName = `${winningTeam.charAt(0).toUpperCase()}${winningTeam.slice(1)} Team`;
       if (isSpectator) {
-        text = `🏁 ${teamName} wins!`;
+        text = `🏁 ${winName} Won!`;
         color = teamColor;
       } else if (myTeamId === winningTeam) {
-        text = `🏆 Victory! — ${teamName} wins!`;
+        text = `🏆 Victory! — ${winName} Won!`;
         color = teamColor;
       } else {
-        text = `💀 Defeat — ${teamName} wins!`;
+        const myName = myTeamId ? `${myTeamId.charAt(0).toUpperCase()}${myTeamId.slice(1)} Team` : 'Your Team';
+        text = `💀 Defeat — ${myName} Lost`;
         color = THEME.hpRed;
       }
     } else if (isSpectator) {
       text = winner ? `🏁 ${winner.name} wins!` : '🏁 Game Over';
       color = THEME.textSecondary;
     } else {
-      // In multiplayer, check if the winner is specifically our player
-      const isOurVictory = winner && (
-        humanPlayerId != null
-          ? winner.id === humanPlayerId
-          : !winner.isAI
-      );
+      /* FFA / Local: use stable humanPlayerId to decide victory */
+      const isOurVictory = winner != null && humanPlayerId != null && winner.id === humanPlayerId;
       if (isOurVictory) {
         text = '🏆 Victory!';
         color = THEME.gold;
@@ -126,76 +153,23 @@ export function ActionBar({
       left: 0,
       right: 0,
       display: 'flex',
-      justifyContent: 'center',
+      justifyContent: 'space-between',
       alignItems: 'center',
       gap: 12,
-      padding: '14px 0',
+      padding: '14px 32px',
       background: 'linear-gradient(0deg, rgba(26,15,10,0.9) 0%, transparent 100%)',
-      zIndex: 20,
+      zIndex: 40,
     }}>
-      {isGameOver ? (
-        <>
-          <HUDButton label="New Game" onClick={onRestart} color={THEME.gold} />
-          {onBackToMenu && (
-            <HUDButton label="Back to Menu" onClick={onBackToMenu} color="#888" />
-          )}
-        </>
-      ) : (
-        <>
-          {/* Turn status display */}
-          {humanPlayer && (
-            <div style={{
-              display: 'flex',
-              gap: 6,
-              alignItems: 'center',
-              marginRight: 8,
-              fontFamily: "'Segoe UI', sans-serif",
-              color: THEME.textSecondary,
-              fontSize: 11,
-            }}>
-              <span style={{
-                padding: '2px 8px',
-                borderRadius: 4,
-                background: !humanPlayer.hasMoved ? 'rgba(90,196,120,0.2)' : 'rgba(100,100,100,0.2)',
-                border: `1px solid ${!humanPlayer.hasMoved ? '#5ac478' : '#555'}`,
-                color: !humanPlayer.hasMoved ? '#7ed89a' : '#777',
-                fontWeight: 600,
-              }}>
-                Move {humanPlayer.hasMoved ? '✓' : '○'}
-              </span>
-              <span style={{
-                padding: '2px 8px',
-                borderRadius: 4,
-                background: !humanPlayer.hasCommitted ? 'rgba(196,90,90,0.2)' : 'rgba(100,100,100,0.2)',
-                border: `1px solid ${!humanPlayer.hasCommitted ? '#c45a5a' : '#555'}`,
-                color: !humanPlayer.hasCommitted ? '#d88a7e' : '#777',
-                fontWeight: 600,
-              }}>
-                Action {humanPlayer.hasCommitted ? '✓' : '○'}
-              </span>
-            </div>
-          )}
-
-          {/* Hint text */}
-          {isPlayerTurn && humanPlayer && humanPlayer.hasCommitted && (
-            <span style={{
-              color: THEME.hpYellow,
-              fontSize: 11,
-              marginRight: 8,
-              fontStyle: 'italic',
-            }}>
-              Turn complete — end your turn
-            </span>
-          )}
-
-          <HUDButton
-            label="End Turn"
-            onClick={onEndTurn}
-            color={THEME.gold}
-            disabled={!isPlayerTurn}
-          />
-        </>
-      )}
+      {/* End Turn à droite seulement */}
+      {/* End Turn à droite */}
+      <div>
+        <HUDButton
+          label="End Turn"
+          onClick={onEndTurn}
+          color={THEME.gold}
+          disabled={!isPlayerTurn}
+        />
+      </div>
     </div>
   );
 }

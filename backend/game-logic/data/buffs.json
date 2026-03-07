@@ -1,6 +1,6 @@
 {
   "barbarian_rage": {
-    "id": "buff01",
+    "id": "barbarian_rage",
     "name": "Barbarian rage",
     "duration": 2,
     "effects": {
@@ -9,7 +9,7 @@
   },
 
   "stunned": {
-    "id": "buff02",
+    "id": "stunned",
     "name": "Stunned",
     "duration": 1,
     "effects": {
@@ -18,11 +18,204 @@
   },
 
   "battle_focus": {
-    "id": "buff03",
+    "id": "battle_focus",
     "name": "Battle Focus",
     "duration": 2,
     "effects": {
       "melee": 2
+    }
+  },
+
+  "strength_potion": {
+    "id": "strength_potion",
+    "name": "Strength Potion",
+    "duration": 3,
+    "effects": {
+      "str": 2
+    }
+  },
+
+  "haste": {
+    "id": "haste",
+    "name": "Haste",
+    "duration": 2,
+    "effects": {
+      "dex": 2
+    }
+  },
+
+  "mage_armor_buff": {
+    "id": "mage_armor_buff",
+    "name": "Mage Armor",
+    "duration": 3,
+    "effects": {
+      "armor": 3
+    }
+  },
+
+  "frost_slow": {
+    "id": "frost_slow",
+    "name": "Frost Slow",
+    "duration": 2,
+    "effects": {
+      "dex": -2
+    }
+  },
+
+  "blindness_debuff": {
+    "id": "blindness_debuff",
+    "name": "Blinded",
+    "duration": 1,
+    "effects": {
+      "melee": -3,
+      "ranged": -3,
+      "magic": -3
+    }
+  },
+
+  "stun_debuff": {
+    "id": "stun_debuff",
+    "name": "Stunned",
+    "duration": 1,
+    "effects": {
+      "armor": -6
+    }
+  },
+
+  "silence_debuff": {
+    "id": "silence_debuff",
+    "name": "Silenced",
+    "duration": 2,
+    "effects": {
+      "magic": -5
+    }
+  },
+
+  "memory_leak_debuff": {
+    "id": "memory_leak_debuff",
+    "name": "Memory Leak",
+    "duration": 1,
+    "effects": {
+      "magic": -5
+    }
+  },
+
+  "segfault_debuff": {
+    "id": "segfault_debuff",
+    "name": "Segfaulted",
+    "duration": 1,
+    "effects": {
+      "melee": -5,
+      "ranged": -5,
+      "magic": -5
+    }
+  },
+
+  "parry_buff": {
+    "id": "parry_buff",
+    "name": "Parry",
+    "duration": 2,
+    "effects": {
+      "armor": 2
+    }
+  },
+
+  "battle_cry_buff": {
+    "id": "battle_cry_buff",
+    "name": "Battle Cry",
+    "duration": 2,
+    "effects": {
+      "melee": 1,
+      "ranged": 1
+    }
+  },
+
+  "shield_bash_debuff": {
+    "id": "shield_bash_debuff",
+    "name": "Bashed",
+    "duration": 1,
+    "effects": {
+      "armor": -4
+    }
+  },
+
+  "berserk_buff": {
+    "id": "berserk_buff",
+    "name": "Berserk",
+    "duration": 3,
+    "effects": {
+      "str": 3
+    }
+  },
+
+  "berserk_bleed": {
+    "id": "berserk_bleed",
+    "name": "Berserk Bleed",
+    "duration": 3,
+    "effects": {}
+  },
+
+  "frenzy_buff": {
+    "id": "frenzy_buff",
+    "name": "Frenzy",
+    "duration": 1,
+    "effects": {
+      "melee": 2
+    }
+  },
+
+  "war_cry_buff": {
+    "id": "war_cry_buff",
+    "name": "War Cry",
+    "duration": 2,
+    "effects": {
+      "str": 1,
+      "armor": 1
+    }
+  },
+
+  "iron_skin_buff": {
+    "id": "iron_skin_buff",
+    "name": "Iron Skin",
+    "duration": 2,
+    "effects": {
+      "armor": 3
+    }
+  },
+
+  "evasion_buff": {
+    "id": "evasion_buff",
+    "name": "Evasion",
+    "duration": 2,
+    "effects": {
+      "armor": 2
+    }
+  },
+
+  "stunning_arrow_debuff": {
+    "id": "stunning_arrow_debuff",
+    "name": "Stunned",
+    "duration": 1,
+    "effects": {
+      "armor": -6
+    }
+  },
+
+  "camouflage_buff": {
+    "id": "camouflage_buff",
+    "name": "Camouflage",
+    "duration": 2,
+    "effects": {
+      "armor": 2
+    }
+  },
+
+  "mirror_image_buff": {
+    "id": "mirror_image_buff",
+    "name": "Mirror Image",
+    "duration": 2,
+    "effects": {
+      "armor": 4
     }
   }
 }

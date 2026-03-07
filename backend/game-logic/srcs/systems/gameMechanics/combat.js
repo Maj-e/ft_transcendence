@@ -2,7 +2,7 @@
 **	Combat mechanics class. Methods related to combat rules.
 */
 
-import { attack, rollDamage, getDistance} from './mechanics.js'
+import { attack, rollDamage, getDistance, getChebyshevDistance} from './mechanics.js'
 
 /*
 **	attackPlayer, attacker attempts to hit a target player, if succesful, deals damage
@@ -89,8 +89,13 @@ export function	attackPlayer(attacker, target) {
 /*
 **	Checks if the attacker can reach the target from their position
 **	with their weapon.
+**	Melee weapons use Chebyshev distance (diagonals count as 1).
+**	Ranged/magic weapons use Manhattan distance.
 */
 export function isTargetWithinWeaponRange(attacker, target, weapon) {
-	const distance = getDistance(attacker, target);
+	const isMelee = weapon.attack_skill === 'melee';
+	const distance = isMelee
+		? getChebyshevDistance(attacker, target)
+		: getDistance(attacker, target);
 	return distance <= weapon.range;
 }

@@ -39,6 +39,7 @@ import {
   AI_PRESETS,
   SPELLS,
   MAGE_SPELLS,
+  ITEMS,
   getClassTalents,
 } from './gameData';
 
@@ -59,9 +60,92 @@ function d6(): number {
   return Math.floor(Math.random() * 6) + 1;
 }
 
-/** Manhattan (taxicab) distance — |dx|+|dy|. Used for all range/movement. */
+/** Manhattan (taxicab) distance — |dx|+|dy|. Used for movement. */
 export function manhattan(a: Position, b: Position): number {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+}
+
+/** Chebyshev (chessboard) distance — max(|dx|, |dy|). Used for melee attack range. */
+export function chebyshev(a: Position, b: Position): number {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+}
+
+/* ──────────────────────────────────────────────
+ * AI balancing — shop costs & loadout picker
+ *
+ * AI enemies get a limited, balanced loadout instead of every
+ * class talent/spell. Costs mirror backend catalog data.
+ * ────────────────────────────────────────────── */
+
+const AI_TALENT_SHOP_COST: Record<string, number> = {
+  // Fighter
+  fighter_power_strike: 6, fighter_defender: 6, fighter_toughness: 6,
+  fighter_veteran_training: 12, fighter_iron_body: 24, fighter_champion: 40,
+  fighter_whirlwind_attack: 12, fighter_shield_bash: 8, fighter_battle_cry: 14,
+  fighter_parry: 10, fighter_second_wind: 8, fighter_rallying_shout: 16, fighter_counter_attack: 28,
+  // Mage
+  mage_spell_focus: 6, mage_mana_boost: 6, mage_arcane_resistance: 6,
+  mage_focused_mind: 12, mage_arcane_mastery: 28, mage_grand_archmage: 45,
+  mage_mana_shield: 18, mage_spell_echo: 34,
+  // Rogue
+  rogue_backstab: 6, rogue_evasion: 6, rogue_agility: 6,
+  rogue_shadow_training: 12, rogue_master_thief: 25, rogue_assassin: 42,
+  rogue_stunning_arrow: 10, rogue_shadow_step: 16, rogue_poison_dagger: 10,
+  rogue_dodge: 10, rogue_dual_strike: 26, rogue_killing_blow: 38,
+  // Ranger
+  ranger_marksman: 6, ranger_scout: 6, ranger_hardiness: 5,
+  ranger_ranger_training: 12, ranger_eagle_eye: 25, ranger_master_ranger: 42,
+  ranger_multi_shot: 12, 
+  ranger_precise_shot: 20, ranger_volley: 30,
+  // Barbarian
+  barbarian_rage: 6, barbarian_toughness: 6, barbarian_resilience: 6,
+  barbarian_battle_hardened: 12, barbarian_savage_warrior: 26, barbarian_warlord: 42,
+  barbarian_earth_shatter: 12, barbarian_berserk: 14, barbarian_frenzy: 8,
+  barbarian_war_cry: 15, barbarian_iron_skin: 12, barbarian_rampage: 18, barbarian_titan_strike: 32,
+};
+
+const AI_SPELL_SHOP_COST: Record<string, number> = {
+  magic_missile: 5, healing_word: 4, mage_armor: 7, heal: 9,
+  lightning_bolt: 11, frost_bolt: 12, blindness: 13, tig: 15,
+  segfault: 17, memory_leak: 18, mirror_image: 18, silence: 20,
+  fireball: 23, chain_lightning: 26, fork_bomb: 29, teleport: 32,
+};
+
+const AI_MAX_COST = 25;
+const AI_PASSIVE_COUNT = 2;
+const AI_ACTIVE_COUNT = 2;
+const AI_SPELL_COUNT = 4;
+
+/** Shuffle array in-place (Fisher-Yates) and return it. */
+function shuffle<T>(arr: T[]): T[] {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+/** Pick a balanced AI talent loadout for a class. */
+function pickAITalents(classType: CharacterClass): string[] {
+  const all = getClassTalents(classType);
+  const passives = shuffle(
+    all.filter(id => TALENTS[id]?.type === 'passive' && (AI_TALENT_SHOP_COST[id] ?? 99) <= AI_MAX_COST),
+  );
+  const actives = shuffle(
+    all.filter(id => TALENTS[id]?.type === 'active' && (AI_TALENT_SHOP_COST[id] ?? 99) <= AI_MAX_COST),
+  );
+  return [
+    ...passives.slice(0, AI_PASSIVE_COUNT),
+    ...actives.slice(0, AI_ACTIVE_COUNT),
+  ];
+}
+
+/** Pick a balanced AI spell loadout for mage. */
+function pickAISpells(): string[] {
+  const affordable = shuffle(
+    MAGE_SPELLS.filter(id => (AI_SPELL_SHOP_COST[id] ?? 99) < AI_MAX_COST),
+  );
+  return affordable.slice(0, AI_SPELL_COUNT);
 }
 
 /* ──────────────────────────────────────────────
@@ -78,6 +162,14 @@ function createPlayer(
 ): GamePlayer {
   const def = CLASS_DEFS[classType];
   const primaryWeapon = WEAPONS[def.defaultWeapons[0]] ?? null;
+
+  /* AI gets a limited, balanced loadout; human players get all
+     class defaults (overridden later by charData from DB). */
+  const talents  = isAI ? pickAITalents(classType) : getClassTalents(classType);
+  const spells   = isAI
+    ? (classType === 'mage' ? pickAISpells() : [])
+    : (classType === 'mage' ? [...MAGE_SPELLS] : []);
+  const inventory = isAI ? [def.defaultWeapons[0]] : [...def.defaultWeapons];
 
   const base: GamePlayer = {
     id: String(nextPlayerId++),
@@ -104,8 +196,8 @@ function createPlayer(
     movement: 6 + (def.dex - 5),
 
     weapon: primaryWeapon,
-    inventory: [...def.defaultWeapons],
-    talents: getClassTalents(classType),
+    inventory,
+    talents,
     buffs: [],
     hasMoved: false,
     hasCommitted: false,
@@ -113,12 +205,13 @@ function createPlayer(
 
     magicPoints: classType === 'mage' ? 10 : 0,
     maxMagicPoints: classType === 'mage' ? 10 : 0,
-    spells: classType === 'mage' ? [...MAGE_SPELLS] : [],
+    spells,
     cooldowns: {},
     talentPoints: 0,
     maxTalentPoints: 0,
     armor: 0,
     teamId: null,
+    equippedPotion: null,
   };
 
   /* Apply passive talents to stats. */
@@ -172,6 +265,38 @@ function applyTalents(p: GamePlayer): void {
   }
 }
 
+/** Apply passive item effects from inventory. */
+function applyItems(p: GamePlayer): void {
+  /* No stat caps for items — they're purchased/equipped gear. */
+  for (const itemId of p.inventory) {
+    const item = ITEMS[itemId];
+    if (!item || item.type !== 'passive') continue; // only passive equipment bonuses
+    for (const [stat, val] of Object.entries(item.effect)) {
+      if (typeof val !== 'number') continue;
+      /* magicPointsRecoveredPerTurn is special — stored separately, not a direct stat. */
+      if (stat === 'magicPointsRecoveredPerTurn') {
+        // Will be handled in nextTurn() MP regen logic
+        continue;
+      }
+      /* hp → maxHP + currentHP */
+      if (stat === 'hp') {
+        p.maxHP += val;
+        p.currentHP = Math.min(p.currentHP + val, p.maxHP);
+        continue;
+      }
+      /* maxMagicPoints (rare on items, but support it) */
+      if (stat === 'maxMagicPoints') {
+        p.maxMagicPoints += val;
+        p.magicPoints = Math.min(p.magicPoints + val, p.maxMagicPoints);
+        continue;
+      }
+      /* All other stats (armor, movement, str, dex, etc.) */
+      const rec = p as unknown as Record<string, number>;
+      rec[stat] = (rec[stat] ?? 0) + val;
+    }
+  }
+}
+
 /** Apply active buffs to stats. */
 function applyBuffs(p: GamePlayer): void {
   for (const ab of p.buffs) {
@@ -209,15 +334,23 @@ function rebuildStats(p: GamePlayer): void {
   p.maxHP = 15 + p.con * 2;
 
   applyTalents(p);   // adds hp, con bonuses → maxHP grows
+  applyItems(p);     // adds item bonuses (armor, hp, movement, etc.)
   applyBuffs(p);     // adds temporary buffs
 
-  /* Recompute maxHP accounting for con changes from talents/buffs. */
+  /* Recompute maxHP accounting for con changes from talents/buffs/items. */
   p.maxHP = 15 + p.con * 2;
   /* Re-add direct hp bonuses from passive talents. */
   for (const tid of p.talents) {
     const t = TALENTS[tid];
     if (!t || t.type === 'active') continue;
     const hpVal = (t.effects as Record<string, unknown>).hp;
+    if (typeof hpVal === 'number') p.maxHP += hpVal;
+  }
+  /* Re-add direct hp bonuses from passive items. */
+  for (const itemId of p.inventory) {
+    const item = ITEMS[itemId];
+    if (!item || item.type !== 'passive') continue;
+    const hpVal = item.effect.hp;
     if (typeof hpVal === 'number') p.maxHP += hpVal;
   }
 
@@ -316,12 +449,20 @@ export class GameEngine {
         : charData.talents.filter(id => TALENTS[id]?.type === 'active');
       player.talents = [...new Set([...passiveTalents, ...activeEquipped])];
 
-      /* ── Spells: equippedSpells > all owned spells > empty ── */
+      /* ── Spells: normalize backend IDs (mage_fireball → fireball) to
+       *   match frontend SPELLS keys, then pick equipped > owned > defaults ── */
+      const normalizeSpellId = (id: string): string => {
+        if (SPELLS[id]) return id;                       // already a valid frontend ID
+        const stripped = id.replace(/^mage_/, '');       // mage_fireball → fireball
+        if (SPELLS[stripped]) return stripped;
+        return id;                                        // unknown — keep as-is
+      };
       if (charData.equippedSpells.length > 0) {
-        player.spells = [...charData.equippedSpells];
-      } else {
-        player.spells = [...charData.spells];
+        player.spells = charData.equippedSpells.map(normalizeSpellId);
+      } else if (charData.spells.length > 0) {
+        player.spells = charData.spells.map(normalizeSpellId);
       }
+      /* else: keep createPlayer defaults (all mage spells for mage, [] others) */
 
       /* ── Inventory: DB only (no class-default weapons injected) ── */
       player.inventory = [...charData.inventory];
@@ -351,6 +492,21 @@ export class GameEngine {
       if (charData.talentPoints > 0) {
         player.talentPoints    = charData.talentPoints;
         player.maxTalentPoints = charData.talentPoints;
+      }
+
+      /* ── Equipped potion: resolve string ID to full item object ── */
+      if (charData.equippedPotion && ITEMS[charData.equippedPotion]) {
+        const item = ITEMS[charData.equippedPotion];
+        player.equippedPotion = {
+          id: charData.equippedPotion,
+          name: item.name,
+          category: item.category,
+          type: item.type,
+          uses: item.uses ?? 1,
+          cost: item.cost ?? 0,
+          effect: item.effect,
+          description: item.description,
+        };
       }
     }
 
@@ -432,18 +588,20 @@ export class GameEngine {
     return result;
   }
 
-  /** All cells within weapon range (Manhattan, only if not already committed and actions remain). */
+  /** All cells within weapon range (Chebyshev for melee, Manhattan for ranged/magic). */
   getAttackRange(playerId: string): Position[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || !p.weapon || p.hasCommitted || p.alreadyAttacked) return [];
     const moveCount = (p as any).moveCount ?? 0;
     if (moveCount >= 2) return []; // Both actions used for movement
     const range = p.weapon.range;
+    const isMelee = p.weapon.attack_skill === 'melee';
+    const distFn = isMelee ? chebyshev : manhattan;
     const result: Position[] = [];
     for (let x = 0; x < this.gridSize; x++) {
       for (let y = 0; y < this.gridSize; y++) {
         if (x === p.position.x && y === p.position.y) continue;
-        if (manhattan(p.position, { x, y }) <= range) {
+        if (distFn(p.position, { x, y }) <= range) {
           result.push({ x, y });
         }
       }
@@ -451,15 +609,17 @@ export class GameEngine {
     return result;
   }
 
-  /** Enemy players within weapon range. */
+  /** Enemy players within weapon range (Chebyshev for melee, Manhattan for ranged/magic). */
   getValidTargets(playerId: string): GamePlayer[] {
     const p = this.state.players.find((pl) => pl.id === playerId);
     if (!p || !p.alive || !p.weapon || p.hasCommitted || p.alreadyAttacked) return [];
     const moveCount = (p as any).moveCount ?? 0;
     if (moveCount >= 2) return []; // Both actions used for movement
     const range = p.weapon.range;
+    const isMelee = p.weapon.attack_skill === 'melee';
+    const distFn = isMelee ? chebyshev : manhattan;
     return this.state.players.filter(
-      (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && manhattan(p.position, t.position) <= range,
+      (t) => t.alive && t.id !== playerId && t.isAI !== p.isAI && distFn(p.position, t.position) <= range,
     );
   }
 
@@ -504,8 +664,10 @@ export class GameEngine {
     if (attacker.hasCommitted || attacker.alreadyAttacked) return null;
     if (!attacker.weapon) return null;
 
-    /* Range check (Manhattan — consistent with getValidTargets / getAttackRange). */
-    const dist = manhattan(attacker.position, target.position);
+    /* Range check (Chebyshev for melee, Manhattan for ranged/magic). */
+    const isMelee = attacker.weapon.attack_skill === 'melee';
+    const distFn = isMelee ? chebyshev : manhattan;
+    const dist = distFn(attacker.position, target.position);
     if (dist > attacker.weapon.range) return null;
 
     /* Resolve attack skill modifier (base stats + talent bonuses + weapon bonus). */
@@ -646,6 +808,14 @@ export class GameEngine {
       this.state.turnNumber += 1;
       this.log(`── Round ${this.state.turnNumber} ──`, 'system');
       /* Initiative order stays fixed for the entire game (set at startGame). */
+
+      /* Tick cooldowns for ALL players at end of each full round (matches backend). */
+      for (const p of alive) {
+        for (const key of Object.keys(p.cooldowns)) {
+          p.cooldowns[key] = Math.max(0, p.cooldowns[key] - 1);
+          if (p.cooldowns[key] === 0) delete p.cooldowns[key];
+        }
+      }
     }
 
     /* Prepare the next player's turn. */
@@ -666,16 +836,19 @@ export class GameEngine {
       next.hasMoved = false;
       next.hasCommitted = false;
       (next as any).moveCount = 0;
-      /* Recover 1 MP per turn (mages only) */
+      /* Recover MP per turn (base: 1 for mages, +item bonuses) */
       if (next.maxMagicPoints > 0 && next.magicPoints < next.maxMagicPoints) {
-        next.magicPoints = Math.min(next.maxMagicPoints, next.magicPoints + 1);
+        let mpRegen = 1; // base regen for mages
+        /* Add item bonuses (e.g., Wizard's Robe +2) */
+        for (const itemId of next.inventory) {
+          const item = ITEMS[itemId];
+          if (!item || item.type !== 'passive') continue;
+          const bonus = item.effect.magicPointsRecoveredPerTurn;
+          if (typeof bonus === 'number') mpRegen += bonus;
+        }
+        next.magicPoints = Math.min(next.maxMagicPoints, next.magicPoints + mpRegen);
       }
       /* TP system removed — non-mage abilities use cooldowns only */
-      /* Tick spell cooldowns */
-      for (const key of Object.keys(next.cooldowns)) {
-        next.cooldowns[key] = Math.max(0, next.cooldowns[key] - 1);
-        if (next.cooldowns[key] === 0) delete next.cooldowns[key];
-      }
       this.log(`${next.name}'s turn.`, 'turnEnd');
     }
 
@@ -829,6 +1002,40 @@ export class GameEngine {
     rebuildStats(p);
     this.log(`${p.name} gains buff: ${tmpl.name} (${tmpl.duration} turns)`, 'buff');
     this.emit();
+  }
+
+  /* ──────────────────────────────────────────────
+   * POTION USAGE
+   * ────────────────────────────────────────────── */
+
+  /**
+   * Use the player's equipped potion (free action).
+   * Applies HP / MP recovery and removes the potion.
+   * @returns true if the potion was used successfully.
+   */
+  usePotion(playerId: string): boolean {
+    const player = this.state.players.find((p) => p.id === playerId);
+    if (!player || !player.alive) return false;
+    if (!player.equippedPotion) return false;
+
+    const potion = player.equippedPotion;
+    const fx = potion.effect ?? {};
+
+    if (fx.hp && fx.hp > 0) {
+      const healed = Math.min(fx.hp, player.maxHP - player.currentHP);
+      player.currentHP = Math.min(player.currentHP + fx.hp, player.maxHP);
+      this.log(`🧪 ${player.name} drinks ${potion.name} → +${healed} HP (${player.currentHP}/${player.maxHP})`, 'heal');
+    }
+    if (fx.magicPoints && fx.magicPoints > 0) {
+      const restored = Math.min(fx.magicPoints, player.maxMagicPoints - player.magicPoints);
+      player.magicPoints = Math.min(player.magicPoints + fx.magicPoints, player.maxMagicPoints);
+      this.log(`🧪 ${player.name} drinks ${potion.name} → +${restored} MP (${player.magicPoints}/${player.maxMagicPoints})`, 'heal');
+    }
+
+    // Consume the potion (one-time use)
+    player.equippedPotion = null;
+    this.emit();
+    return true;
   }
 
   /* ──────────────────────────────────────────────

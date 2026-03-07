@@ -146,14 +146,10 @@ export default function CombatLog({ entries, maxHeight = 240 }: CombatLogProps) 
       boxSizing: 'border-box' as const,
       fontFamily: "'Segoe UI', sans-serif",
     }}>
-      {/* Scrollable list */}
+      {/* Action list — no internal scroll, parent handles scrolling */}
       <div style={{
-        maxHeight,
-        overflowY: 'auto',
         fontSize: 11,
         lineHeight: 1.6,
-        scrollbarWidth: 'thin',
-        scrollbarColor: `${THEME.panelBorder} transparent`,
       }}>
         {entries.length === 0 && (
           <div style={{ color: THEME.textMuted, fontStyle: 'italic', padding: 8 }}>

@@ -16,7 +16,7 @@ import {
   getMagicAttack,
   getInitiative,
 } from './types';
-import { CLASS_DEFS, TALENTS, BUFFS, SPELLS } from './gameData';
+import { CLASS_DEFS, BUFFS } from './gameData';
 
 /* ──────────────────────────────────────────────
  * Types
@@ -270,10 +270,10 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
       {/* Base Stats — compact 2×2 grid */}
       <div style={sectionTitle}>Stats</div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0 8px', fontSize: 10 }}>
-        <StatRow label="STR" value={player.str} color="#cc6633" />
-        <StatRow label="DEX" value={player.dex} color="#33aa66" />
-        <StatRow label="CON" value={player.con} color="#aa6633" />
-        <StatRow label="INT" value={player.int} color="#6666cc" />
+        <StatRow label="STR" value={player.str + (player.bonuses?.str ?? 0)} color="#cc6633" />
+        <StatRow label="DEX" value={player.dex + (player.bonuses?.dex ?? 0)} color="#33aa66" />
+        <StatRow label="CON" value={player.con + (player.bonuses?.con ?? 0)} color="#aa6633" />
+        <StatRow label="INT" value={player.int + (player.bonuses?.int ?? 0)} color="#6666cc" />
       </div>
 
       {/* Derived — compact 2×3 grid */}
@@ -282,68 +282,16 @@ export default function PanelPlayer({ player }: PanelPlayerProps) {
         <StatRow label="AC" value={ac} />
         <StatRow label="Init" value={init >= 0 ? `+${init}` : `${init}`} />
         <StatRow label="Mov" value={mov} />
-        <StatRow label="Melee" value={meleeAtk >= 0 ? `+${meleeAtk}` : `${meleeAtk}`} />
-        <StatRow label="Range" value={rangedAtk >= 0 ? `+${rangedAtk}` : `${rangedAtk}`} />
-        <StatRow label="Magic" value={magicAtk >= 0 ? `+${magicAtk}` : `${magicAtk}`} />
+        <StatRow label="Melee" value={player.melee + (player.bonuses?.melee ?? 0)} />
+        <StatRow label="Range" value={player.ranged + (player.bonuses?.ranged ?? 0)} />
+        <StatRow label="Magic" value={player.magic + (player.bonuses?.magic ?? 0)} />
       </div>
 
-      {/* Weapon */}
-      <div style={sectionTitle}>Weapon</div>
-      {player.weapon ? (
-        <div>
-          <div style={{ fontWeight: 600 }}>{player.weapon.name}</div>
-          <div style={{ fontSize: 10, color: THEME.textSecondary }}>
-            {player.weapon.type} • Range {player.weapon.range} • {player.weapon.attack_skill} skill
-          </div>
-        </div>
-      ) : (
-        <div style={{ color: THEME.textMuted }}>Unarmed</div>
-      )}
+      {/* Weapon retiré */}
 
-      {/* Talents */}
-      {player.talents.length > 0 && (
-        <>
-          <div style={sectionTitle}>Talents</div>
-          {player.talents.map((tid) => {
-            const t = TALENTS[tid];
-            if (!t) return null;
-            const isActive = t.type === 'active';
-            const cd = (player as any).cooldowns?.[tid] ?? 0;
-            return (
-              <div key={tid} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', opacity: (isActive && cd > 0) ? 0.5 : 1 }}>
-                <span style={{ color: isActive ? THEME.gold : THEME.textSecondary, fontWeight: 600, fontSize: 11 }}>
-                  {isActive ? '⚡' : '🛡️'} {t.name}
-                </span>
-                <span style={{ fontFamily: 'monospace', fontSize: 9, color: cd > 0 ? THEME.hpRed : THEME.textSecondary }}>
-                  {isActive
-                    ? (cd > 0 ? `CD ${cd}` : (t.target === 'self' ? 'Self' : t.target === 'enemy' ? 'Enemy' : t.target === 'area' ? 'Area' : t.target === 'aoe_ally' ? 'AoE' : ''))
-                    : Object.entries(t.effects).map(([k, v]) => `${k} +${typeof v === 'number' ? v : '?'}`).join(', ')}
-                </span>
-              </div>
-            );
-          })}
-        </>
-      )}
+      {/* Talents retirés */}
 
-      {/* Spells */}
-      {player.spells && player.spells.length > 0 && (
-        <>
-          <div style={sectionTitle}>Spells</div>
-          {player.spells.map((sid) => {
-            const spell = SPELLS[sid];
-            if (!spell) return null;
-            const cd = player.cooldowns?.[sid] ?? 0;
-            return (
-              <div key={sid} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0', opacity: cd > 0 ? 0.5 : 1 }}>
-                <span style={{ color: '#a888ff', fontSize: 11 }}>🔮 {spell.name}</span>
-                <span style={{ fontFamily: 'monospace', fontSize: 9, color: cd > 0 ? THEME.hpRed : THEME.textSecondary }}>
-                  {cd > 0 ? `CD ${cd}` : `${spell.mpCost}MP`}
-                </span>
-              </div>
-            );
-          })}
-        </>
-      )}
+      {/* Spells removed — now displayed in SpellsPanel bottom bar */}
 
       {/* Buffs */}
       {player.buffs.length > 0 && (

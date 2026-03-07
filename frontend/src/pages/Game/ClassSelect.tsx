@@ -39,11 +39,12 @@ export interface CharacterData {
   /* Equipment */
   inventory: string[];
   equippedWeapons: string[];
+  equippedPotion: string | null;
 }
 
 interface ClassSelectProps {
   playerName: string;
-  onSelect: (classType: CharacterClass, charData?: CharacterData) => void | Promise<void>;
+  onSelect: (classType: CharacterClass, charData?: CharacterData, characterId?: string) => void | Promise<void>;
   onBack?: () => void;
 }
 
@@ -69,23 +70,13 @@ interface DBCharacter {
   equippedSpells: string[];
   inventory: string[];
   equippedWeapons: string[];
+  equippedPotion: string | null;
   stats: Record<string, number>;
 }
 
 /* ──────────────────────────────────────────────
  * Styles
  * ────────────────────────────────────────────── */
-
-const containerStyle: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-  justifyContent: 'center',
-  minHeight: '100vh',
-  background: THEME.bgGradient,
-  padding: 24,
-  fontFamily: "'Segoe UI', sans-serif",
-};
 
 const titleStyle: React.CSSProperties = {
   color: THEME.gold,
@@ -157,51 +148,42 @@ export default function ClassSelect({ playerName, onSelect, onBack }: ClassSelec
         equippedSpells:  hero.equippedSpells   ?? [],
         inventory:       hero.inventory        ?? [],
         equippedWeapons: hero.equippedWeapons  ?? [],
-      });
+        equippedPotion:  hero.equippedPotion   ?? null,
+      }, hero.id);
     } finally {
       setJoining(false);
     }
   };
 
   return (
-    <div style={containerStyle}>
+    <div className="min-h-screen w-full flex flex-col items-center justify-center bg-gradient-to-br from-[#1a1a2e] via-[#0f0f1a] to-[#050510] font-sans p-6 relative">
       {/* Back button */}
       {onBack && (
         <button
           onClick={onBack}
-          style={{
-            position: 'absolute',
-            top: 24,
-            left: 24,
-            background: 'rgba(0,0,0,0.4)',
-            border: `1px solid ${THEME.panelBorder}`,
-            borderRadius: 8,
-            color: THEME.parchment,
-            fontSize: 14,
-            fontWeight: 600,
-            cursor: 'pointer',
-            padding: '8px 16px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            transition: 'background 0.15s',
-            zIndex: 10,
-          }}
-          onMouseEnter={e => e.currentTarget.style.background = 'rgba(196,163,90,0.25)'}
-          onMouseLeave={e => e.currentTarget.style.background = 'rgba(0,0,0,0.4)'}
+          className="absolute top-6 left-6 bg-black/40 border border-yellow-200/30 rounded-lg text-yellow-100 text-sm font-semibold px-4 py-2 flex items-center gap-2 transition hover:bg-yellow-200/25 z-10"
         >
           ← Back
         </button>
       )}
-      <h1 style={titleStyle}>Choose Your Hero</h1>
-      <p style={subtitleStyle}>Welcome, <span style={{ color: THEME.gold }}>{playerName}</span>. Select a character to begin.</p>
+      <h1 className="text-yellow-400 text-3xl font-bold tracking-wide mb-2 drop-shadow">Choose Your Hero</h1>
+      <p className="text-yellow-400 text-lg font-semibold mb-2">Choose a hero</p>
+      <p className="text-yellow-200 text-base mb-6">Welcome, <span className="text-yellow-300 font-bold">{playerName}</span>. Select a character to begin.</p>
 
       {loading && (
-        <p style={{ color: THEME.textSecondary, fontSize: 16 }}>Loading your characters...</p>
+        <p className="text-yellow-200 text-lg">Loading your characters...</p>
       )}
 
       {!loading && characters.length === 0 && (
-        <p style={{ color: '#f59e0b', fontSize: 16 }}>No characters found. Create one in your profile first!</p>
+        <div className="flex flex-col items-center gap-4">
+          <p className="text-yellow-400 text-lg">No characters found. Create one in your profile first!</p>
+          <button
+            className="px-8 py-2 rounded-lg bg-gradient-to-r from-yellow-400 to-yellow-200 text-black font-bold text-base shadow hover:from-yellow-300 hover:to-yellow-100 transition mt-2"
+            onClick={() => window.location.assign('/heroes')}
+          >
+            Go to Profile
+          </button>
+        </div>
       )}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, justifyContent: 'center', maxWidth: 1200 }}>

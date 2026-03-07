@@ -1,4 +1,4 @@
-import { TurnManager, CharacterFactory, map, getAllSpells, applyTalents, getWeapon } from "@game/logic";
+import { TurnManager, CharacterFactory, map, getAllSpells, applyTalents, getWeapon, getItem } from "@game/logic";
 import { CoalitionInfo, normalizeCoalitionName, resolveCoalitionColor } from "../shared/coalitions";
 
 const TEAMS = ['red', 'blue'];
@@ -45,14 +45,28 @@ export class GameInstance {
         char.ranged = dbChar.ranged ?? char.ranged;
         char.magic  = dbChar.magic  ?? char.magic;
 
-        // Progression arrays
+        // Progression arrays — only overwrite class defaults when DB has data
         char.inventory      = [...(dbChar.inventory      ?? [])];
         char.talents        = [...(dbChar.talents        ?? [])];
-        char.spells         = [...(dbChar.spells         ?? [])];
+
+        // Spells: keep CharacterFactory defaults when DB is empty
+        // (a brand-new mage with no shop purchases still gets class defaults)
+        if (dbChar.equippedSpells?.length > 0) {
+            char.spells = [...dbChar.equippedSpells];
+        } else if (dbChar.spells?.length > 0) {
+            char.spells = [...dbChar.spells];
+        }
+        // else: keep CharacterFactory.create() defaults
+
         char.equippedSpells  = [...(dbChar.equippedSpells  ?? [])];
         char.equippedTalents = [...(dbChar.equippedTalents ?? [])];
         char.equippedItems   = [...(dbChar.equippedItems   ?? [])];
-        char.equippedPotion  = dbChar.equippedPotion ?? null;
+        // Resolve potion ID string to full item data object (like weapons)
+        if (dbChar.equippedPotion) {
+            try { char.equippedPotion = getItem(dbChar.equippedPotion); } catch { char.equippedPotion = null; }
+        } else {
+            char.equippedPotion = null;
+        }
 
         // Convert equippedWeapons from ID strings to weapon data objects,
         // matching what BaseClass.equipWeapon() stores in each slot.
@@ -373,7 +387,7 @@ export class GameInstance {
         return counts.red <= counts.blue ? 'red' : 'blue';
     }
 
-     updatePlayerClass(userId: string, classType: string) {
+     updatePlayerClass(userId: string, classType: string, dbCharacter?: any) {
         if (this.started) {
             return { success: false, message: "Cannot change class after game started" };
         }
@@ -383,8 +397,10 @@ export class GameInstance {
             return { success: false, message: "Player not found" };
         }
 
-        // Update the player's class type
-        const newChar = CharacterFactory.create(classType, player.name);
+        // Update the player — use DB character data if available, otherwise factory defaults
+        const newChar = dbCharacter
+            ? this.hydrateFromDbCharacter(dbCharacter)
+            : CharacterFactory.create(classType, player.name);
         newChar.id = userId;
         newChar.position = player.position;
         if (this.gameMode === 'teams') {

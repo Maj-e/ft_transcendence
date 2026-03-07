@@ -293,6 +293,10 @@ export class PlayerService {
     return this.catalog.get(type, id);
   }
 
+  reloadCatalog(): void {
+    this.catalog.reloadCatalog();
+  }
+
   getClassBaseStats(): CharacterClassBaseStats[] {
     return Object.values(ClassName).map((className) => {
       const defaults = CLASS_DEFAULTS[className];
@@ -402,6 +406,15 @@ export class PlayerService {
 
     if (this.isOwned(character, dto.type, dto.elementId)) {
       throw new ConflictException(`Element ${dto.elementId} is already owned`);
+    }
+
+    // Limit: maximum 2 weapons in inventory
+    if (dto.type === CatalogType.WEAPON) {
+      const weaponIds = this.catalog.list({ type: CatalogType.WEAPON }).map((w) => w.id);
+      const ownedWeapons = character.inventory.filter((invId) => weaponIds.includes(invId)).length;
+      if (ownedWeapons >= 2) {
+        throw new ConflictException('Cannot own more than 2 weapons');
+      }
     }
 
     if (character.currentCustomizationPoints < element.cost) {

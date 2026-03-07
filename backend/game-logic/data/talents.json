@@ -48,10 +48,10 @@
       "cost": 12,
       "effects": {
         "meleeDamage": {
-          "amount": 2
+          "amount": 4
         }
       },
-      "description": "Perform a spinning attack that deals +2 melee damage to all adjacent enemies."
+      "description": "Perform a spinning attack that deals +4 melee damage to all adjacent enemies."
     },
     {
       "id": "ta17",
@@ -82,12 +82,12 @@
       "cost": 14,
       "effects": {
         "buff": {
-          "melee": 1,
-          "ranged": 1,
+          "melee": 3,
+          "ranged": 3,
           "duration": 2
         }
       },
-      "description": "Inspire yourself and allies, granting +1 to melee and ranged attack modifiers for 2 turns."
+      "description": "Inspire yourself and allies, granting +3 to melee and ranged attack modifiers for 2 turns."
     },
     {
       "id": "ta19",
@@ -100,11 +100,11 @@
       "cost": 10,
       "effects": {
         "buff": {
-          "armor": 2,
+          "armor": 4,
           "duration": 2
         }
       },
-      "description": "Focus on defense, gaining +2 Armor Class until your next turn."
+      "description": "Focus on defense, gaining +4 Armor Class until your next turn."
     },
     {
       "id": "ta20",
@@ -113,12 +113,12 @@
       "name": "Second Wind",
       "type": "active",
       "target": "self",
-      "cooldown": 2,
+      "cooldown": 3,
       "cost": 8,
       "effects": {
-        "heal": 5
+        "heal": 15
       },
-      "description": "Instantly recover 5 HP."
+      "description": "Instantly recover 15 HP."
     },
     {
       "id": "ta33",
@@ -128,10 +128,10 @@
       "type": "passive",
       "cost": 12,
       "effects": {
-        "melee": 1,
-        "armor": 1
+        "melee": 2,
+        "armor": 2
       },
-      "description": "+1 melee attack modifier and +1 Armor Class from years of combat training."
+      "description": "+2 melee attack modifier and +2 Armor Class from years of combat training."
     },
     {
       "id": "ta34",
@@ -139,7 +139,7 @@
       "class": "fighter",
       "name": "Iron Body",
       "type": "passive",
-      "cost": 24,
+      "cost": 15,
       "effects": {
         "con": 1,
         "hp": 8
@@ -152,7 +152,7 @@
       "class": "fighter",
       "name": "Champion",
       "type": "passive",
-      "cost": 40,
+      "cost": 20,
       "effects": {
         "melee": 2,
         "str": 1
@@ -166,27 +166,12 @@
       "name": "Rallying Shout",
       "type": "active",
       "target": "self",
-      "cooldown": 3,
-      "cost": 16,
+      "cooldown": 2,
+      "cost": 15,
       "effects": {
         "heal": 8
       },
       "description": "Rally your resolve, instantly recovering 8 HP."
-    },
-    {
-      "id": "ta37",
-      "talentId": "fighter_counter_attack",
-      "class": "fighter",
-      "name": "Counter Attack",
-      "type": "active",
-      "target": "enemy",
-      "range": 1,
-      "cooldown": 3,
-      "cost": 28,
-      "effects": {
-        "meleeDamage": {"amount": 3}
-      },
-      "description": "Counter an attack with a powerful strike dealing +3 melee damage."
     }
   ],
   "mage": [
@@ -235,9 +220,10 @@
       "cost": 12,
       "effects": {
         "magic": 1,
-        "int": 1
+        "int": 1,
+        "magicPointsRecoveredPerTurn": 1
       },
-      "description": "+1 magic attack modifier and +1 Intelligence from deep concentration."
+      "description": "+1 magic attack modifier and +1 Intelligence from deep concentration, recovering 1 magic point per turn."
     },
     {
       "id": "ta39",
@@ -245,12 +231,13 @@
       "class": "mage",
       "name": "Arcane Mastery",
       "type": "passive",
-      "cost": 28,
+      "cost": 20,
       "effects": {
         "magic": 2,
-        "int": 1
+        "int": 1,
+        "magicPointsRecoveredPerTurn": 2
       },
-      "description": "+2 magic attack modifier and +1 Intelligence. True mastery of the arcane."
+      "description": "+2 magic attack modifier and +1 Intelligence, recovering 2 magic points per turn. True mastery of the arcane."
     },
     {
       "id": "ta40",
@@ -258,12 +245,13 @@
       "class": "mage",
       "name": "Grand Archmage",
       "type": "passive",
-      "cost": 45,
+      "cost": 30,
       "effects": {
         "magic": 3,
-        "int": 2
+        "int": 2,
+        "magicPointsRecoveredPerTurn": 3
       },
-      "description": "+3 magic attack modifier and +2 Intelligence. The pinnacle of magical power."
+      "description": "+3 magic attack modifier and +2 Intelligence, recovering 3 magic points per turn. The pinnacle of magical power."
     },
     {
       "id": "ta41",
@@ -273,11 +261,11 @@
       "type": "active",
       "target": "self",
       "cooldown": 3,
-      "cost": 18,
+      "cost": 15,
       "effects": {
-        "buff": {"armor": 3, "duration": 1}
+        "buff": {"armor": 4, "duration": 2}
       },
-      "description": "Convert mana into a protective shield, gaining +3 Armor Class until your next turn."
+      "description": "Convert mana into a protective shield, gaining +4 Armor Class for 2 turns."
     },
     {
       "id": "ta42",
@@ -286,12 +274,12 @@
       "name": "Spell Echo",
       "type": "active",
       "target": "self",
-      "cooldown": 4,
-      "cost": 34,
+      "cooldown": 2,
+      "cost": 25,
       "effects": {
-        "buff": {"magic": 2, "duration": 1}
+        "buff": {"magic": 4, "duration": 1}
       },
-      "description": "Amplify your next spell, gaining +2 magic attack for your next cast."
+      "description": "Amplify your next spell, gaining +4 magic attack for your next cast."
     }
   ],
   "rogue": [
@@ -313,7 +301,7 @@
       "class": "rogue",
       "name": "Evasion",
       "type": "passive",
-      "cost": 6,
+      "cost": 5,
       "effects": {
         "armor": 1
       },
@@ -325,11 +313,11 @@
       "class": "rogue",
       "name": "Agility",
       "type": "passive",
-      "cost": 6,
+      "cost": 10,
       "effects": {
         "dex": 1
       },
-      "description": "Increase your Dexterity by 1, improving ranged and melee modifiers."
+      "description": "Increase your Dexterity by 1, improving armor class, ranged attacks and movement."
     },
     {
       "id": "ta21",
@@ -373,9 +361,9 @@
       "cost": 10,
       "effects": {
         "meleeDamage": {"amount": 1},
-        "poison": 2
+        "poison": 4
       },
-      "description": "Coat your dagger with poison, dealing +1 melee damage and applying a poison effect that deals 2 damage over 3 turns."
+      "description": "Coat your dagger with poison, dealing +1 melee damage and applying a poison effect that deals 4 damage over 3 turns."
     },
     {
       "id": "ta24",
@@ -387,9 +375,9 @@
       "cooldown": 3,
       "cost": 10,
       "effects": {
-        "buff": {"armor": 2, "duration": 1}
+        "buff": {"armor": 4, "duration": 1}
       },
-      "description": "Focus on dodging, gaining +2 Armor Class until your next turn."
+      "description": "Focus on dodging, gaining +4 Armor Class until your next turn."
     },
     {
       "id": "ta43",
@@ -397,12 +385,12 @@
       "class": "rogue",
       "name": "Shadow Training",
       "type": "passive",
-      "cost": 12,
+      "cost": 15,
       "effects": {
-        "melee": 1,
-        "dex": 1
+        "melee": 2,
+        "dex": 2
       },
-      "description": "+1 melee attack modifier and +1 Dexterity from shadow combat techniques."
+      "description": "+2 melee attack modifier and +2 Dexterity from shadow combat techniques."
     },
     {
       "id": "ta44",
@@ -410,12 +398,12 @@
       "class": "rogue",
       "name": "Master Thief",
       "type": "passive",
-      "cost": 25,
+      "cost": 12,
       "effects": {
         "melee": 2,
-        "armor": 1
+        "armor": 2
       },
-      "description": "+2 melee attack modifier and +1 Armor Class. A master of stealth and precision."
+      "description": "+2 melee attack modifier and +2 Armor Class. A master of stealth and precision."
     },
     {
       "id": "ta45",
@@ -423,7 +411,7 @@
       "class": "rogue",
       "name": "Assassin",
       "type": "passive",
-      "cost": 42,
+      "cost": 25,
       "effects": {
         "melee": 3,
         "dex": 2
@@ -439,11 +427,11 @@
       "target": "enemy",
       "range": 1,
       "cooldown": 2,
-      "cost": 26,
+      "cost": 20,
       "effects": {
-        "meleeDamage": {"amount": 2}
+        "meleeDamage": {"amount": 4}
       },
-      "description": "Strike twice, gaining +2 melee attack modifier for this action."
+      "description": "Strike twice, gaining +4 melee attack modifier for this action."
     },
     {
       "id": "ta47",
@@ -454,11 +442,11 @@
       "target": "enemy",
       "range": 1,
       "cooldown": 3,
-      "cost": 38,
+      "cost": 25,
       "effects": {
-        "meleeDamage": {"amount": 4}
+        "meleeDamage": {"amount": 6}
       },
-      "description": "Deliver a devastating killing blow with +4 melee attack modifier."
+      "description": "Deliver a devastating killing blow with +6 melee attack modifier."
     }
   ],
   "ranger": [
@@ -509,38 +497,9 @@
       "cooldown": 2,
       "cost": 12,
       "effects": {
-        "ranged_aoe": 1
+        "ranged_aoe": 3
       },
-      "description": "Fire a volley of arrows that hits all enemies in a small area, dealing +1 ranged damage to each."
-    },
-    {
-      "id": "ta26",
-      "talentId": "ranger_trap_master",
-      "class": "ranger",
-      "name": "Trap Master",
-      "type": "active",
-      "target": "area",
-      "range": 6,
-      "cooldown": 3,
-      "cost": 12,
-      "effects": {
-        "trap": 1
-      },
-      "description": "Set a trap in a target area that triggers when an enemy steps on it, dealing damage and applying a debuff."
-    },
-    {
-      "id": "ta27",
-      "talentId": "ranger_camouflage",
-      "class": "ranger",
-      "name": "Camouflage",
-      "type": "active",
-      "target": "self",
-      "cooldown": 3,
-      "cost": 14,
-      "effects": {
-        "stealth": 1
-      },
-      "description": "Blend into your surroundings, gaining stealth for 2 turns or until you attack."
+      "description": "Fire a volley of arrows that hits all enemies in a small area, dealing +3 ranged damage to each."
     },
     {
       "id": "ta48",
@@ -561,12 +520,12 @@
       "class": "ranger",
       "name": "Eagle Eye",
       "type": "passive",
-      "cost": 25,
+      "cost": 20,
       "effects": {
-        "ranged": 2,
+        "ranged": 4,
         "dex": 1
       },
-      "description": "+2 ranged attack modifier and +1 Dexterity. You see targets others cannot."
+      "description": "+4 ranged attack modifier and +1 Dexterity. You see targets others cannot."
     },
     {
       "id": "ta50",
@@ -574,12 +533,12 @@
       "class": "ranger",
       "name": "Master Ranger",
       "type": "passive",
-      "cost": 42,
+      "cost": 25,
       "effects": {
         "ranged": 3,
-        "dex": 2
+        "dex": 3
       },
-      "description": "+3 ranged attack modifier and +2 Dexterity. The finest ranger to walk the wilds."
+      "description": "+3 ranged attack modifier and +3 Dexterity. The finest ranger to walk the wilds."
     },
     {
       "id": "ta51",
@@ -604,12 +563,12 @@
       "type": "active",
       "target": "area",
       "range": 15,
-      "cooldown": 3,
-      "cost": 30,
+      "cooldown": 2,
+      "cost": 20,
       "effects": {
-        "ranged_aoe": 2
+        "ranged_aoe": 4
       },
-      "description": "Fire a volley of arrows, dealing +2 ranged damage to all enemies in the area."
+      "description": "Fire a volley of arrows, dealing +4 ranged damage to all enemies in the area."
     }
   ],
   "barbarian": [
@@ -658,11 +617,11 @@
       "target": "area",
       "range": 1,
       "cooldown": 3,
-      "cost": 12,
+      "cost": 10,
       "effects": {
-        "meleeDamage": {"amount": 2}
+        "meleeDamage": {"amount": 6}
       },
-      "description": "Smash the ground with your weapon, dealing +2 melee damage to all adjacent enemies."
+      "description": "Smash the ground with your weapon, dealing +6 melee damage to all adjacent enemies."
     },
     {
       "id": "ta29",
@@ -672,7 +631,7 @@
       "type": "active",
       "target": "self",
       "cooldown": 3,
-      "cost": 14,
+      "cost": 12,
       "effects": {
         "buff": {"str": 3, "duration": 3},
         "hp_loss": 2
@@ -703,9 +662,9 @@
       "cooldown": 3,
       "cost": 15,
       "effects": {
-        "buff": {"str": 1, "armor": 1, "duration": 2}
+        "buff": {"str": 2, "armor": 2, "duration": 2}
       },
-      "description": "Let out a powerful war cry, granting +1 Strength and +1 Armor Class to yourself and all allies for 2 turns."
+      "description": "Let out a powerful war cry, granting +2 Strength and +2 Armor Class to yourself and all allies for 2 turns."
     },
     {
       "id": "ta32",
@@ -730,11 +689,11 @@
       "target": "enemy",
       "range": 1,
       "cooldown": 2,
-      "cost": 18,
+      "cost": 15,
       "effects": {
-        "meleeDamage": {"amount": 3}
+        "meleeDamage": {"amount": 4}
       },
-      "description": "Enter a rampage, dealing +3 melee damage to a nearby enemy."
+      "description": "Enter a rampage, dealing +4 melee damage to a nearby enemy."
     },
     {
       "id": "ta54",
@@ -745,11 +704,11 @@
       "target": "area",
       "range": 2,
       "cooldown": 3,
-      "cost": 32,
+      "cost": 25,
       "effects": {
-        "meleeDamage": {"amount": 3}
+        "meleeDamage": {"amount": 7}
       },
-      "description": "Unleash a devastating strike that deals +3 melee damage to all enemies in range."
+      "description": "Unleash a devastating strike that deals +7 melee damage to all enemies in range."
     },
     {
       "id": "ta55",
@@ -770,7 +729,7 @@
       "class": "barbarian",
       "name": "Savage Warrior",
       "type": "passive",
-      "cost": 26,
+      "cost": 20,
       "effects": {
         "str": 2,
         "armor": 1
@@ -783,13 +742,13 @@
       "class": "barbarian",
       "name": "Warlord",
       "type": "passive",
-      "cost": 42,
+      "cost": 25,
       "effects": {
         "str": 2,
         "melee": 2,
-        "hp": 8
+        "hp": 5
       },
-      "description": "+2 Strength, +2 melee attack modifier, and +8 Max HP. An unstoppable warlord."
+      "description": "+2 Strength, +2 melee attack modifier, and +5 Max HP. An unstoppable warlord."
     }
   ]
 }

@@ -179,50 +179,17 @@ export default function LobbyScreen({
   };
 
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'flex-start',
-      minHeight: '100vh',
-      maxHeight: '100vh',
-      overflowY: 'auto',
-      background: THEME.bgGradient,
-      padding: 24,
-      fontFamily: "'Segoe UI', sans-serif",
-      position: 'relative',
-    }}>
+    <div className="min-h-screen w-full flex flex-col items-center justify-center gap-y-8 font-sans p-6 relative overflow-y-auto">
       {/* Back button - top left corner */}
       <button
-        onClick={() => {
-          /* Always disconnect (leave/abandon) and go back to class select */
-          onBack();
-        }}
-        style={{
-          position: 'absolute', top: 24, left: 24,
-          background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(196,163,90,0.3)',
-          borderRadius: 8, color: '#d4c5a0', fontSize: 14, fontWeight: 600,
-          cursor: 'pointer', padding: '8px 16px',
-          display: 'flex', alignItems: 'center', gap: 6,
-          transition: 'background 0.15s', zIndex: 10,
-        }}
-        onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(196,163,90,0.25)')}
-        onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(0,0,0,0.4)')}
+        onClick={() => onBack()}
+        className="absolute top-6 left-6 bg-black/40 border border-yellow-200/30 rounded-lg text-yellow-100 text-sm font-semibold px-4 py-2 flex items-center gap-2 transition hover:bg-yellow-200/25 z-10"
       >
         ← Back
       </button>
-
-      <h1 style={{
-        color: THEME.gold,
-        fontSize: 28,
-        fontWeight: 700,
-        marginBottom: 4,
-        letterSpacing: 2,
-      }}>
-        ⚔ Multiplayer Arena
-      </h1>
-      <p style={{ color: THEME.textSecondary, fontSize: 13, marginBottom: 24 }}>
-        Playing as <span style={{ color: THEME.gold }}>{playerName}</span> ({CLASS_DEFS[selectedClass].name})
+      <h1 className="text-yellow-400 text-2xl font-bold tracking-wide mb-1">⚔ Multiplayer Arena ⚔</h1>
+      <p className="text-yellow-200 text-sm mb-6">
+        Playing as <span className="text-yellow-300 font-semibold">{playerName}</span> ({CLASS_DEFS[selectedClass].name})
       </p>
 
       {/* Error display */}
@@ -251,24 +218,19 @@ export default function LobbyScreen({
 
       {/* Mode selection */}
       {mode === 'choose' && serverStatus !== 'loading' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 24, alignItems: 'center' }}>
+        <div className="flex flex-col gap-3 mb-6 items-center">
           {/* Status indicator */}
-          <div style={{
-            fontSize: 11,
-            color: serverStatus === 'in-progress' ? '#ff8866' : serverStatus === 'waiting' ? '#ffcc66' : '#66cc88',
-            background: 'rgba(0,0,0,0.3)',
-            padding: '6px 16px',
-            borderRadius: 6,
-            marginBottom: 8,
-            border: `1px solid ${serverStatus === 'in-progress' ? 'rgba(255,100,80,0.3)' : serverStatus === 'waiting' ? 'rgba(255,200,80,0.3)' : 'rgba(80,200,120,0.3)'}`,
-          }}>
+          <div className={
+            `text-xs font-semibold rounded-md mb-2 px-4 py-1 border ` +
+            (serverStatus === 'in-progress' ? 'text-red-400 bg-red-900/30 border-red-400/30' :
+             serverStatus === 'waiting' ? 'text-yellow-400 bg-yellow-900/30 border-yellow-400/30' :
+             'text-green-400 bg-green-900/30 border-green-400/30')
+          }>
             {serverStatus === 'no-room' && '🟢 No active game — create or join'}
             {serverStatus === 'waiting' && '🟡 A room is waiting for players — join now'}
             {serverStatus === 'in-progress' && '🔴 A game is in progress — spectate only'}
           </div>
-
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
-            {/* Create Room — disabled when a room already exists */}
+          <div className="flex gap-3 flex-wrap justify-center">
             <LobbyButton
               label="🏰 Create Room"
               disabled={serverStatus !== 'no-room'}
@@ -278,8 +240,6 @@ export default function LobbyScreen({
                 setMode('create');
               }}
             />
-
-            {/* Join Room — disabled when no room is waiting */}
             <LobbyButton
               label="⚔️ Join Room"
               disabled={serverStatus !== 'waiting'}
@@ -289,8 +249,6 @@ export default function LobbyScreen({
                 onJoinRoom();
               }}
             />
-
-            {/* Spectator — only shown when a game is actively in progress */}
             {serverStatus === 'in-progress' && (
               <LobbyButton
                 label="👁 Spectator"
@@ -306,25 +264,15 @@ export default function LobbyScreen({
 
       {/* Host view: mode picker + status — all in one panel */}
       {mode === 'create' && (
-        <div style={{
-          background: THEME.panelBg,
-          border: `1px solid ${THEME.panelBorder}`,
-          borderRadius: 12,
-          padding: 24,
-          minWidth: 340,
-          textAlign: 'center',
-        }}>
-          {/* Mode picker inline */}
-          <div style={{ fontSize: 12, color: THEME.gold, fontWeight: 700, marginBottom: 12, letterSpacing: 1 }}>
-            Game Mode
-          </div>
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginBottom: 16 }}>
+        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-8 py-6 min-w-[340px] text-center mx-auto">
+          <div className="text-xs text-yellow-400 font-bold mb-3 tracking-wide">Game Mode</div>
+          <div className="flex gap-2 justify-center mb-4">
             <ModeButton
               label="🗡️ Free for All"
               sub="Everyone for themselves"
               active={gameMode === 'ffa'}
-              color={THEME.gold}
-              activeBg="linear-gradient(135deg, #c4a35a, #e8d5a3)"
+              color="#FFD700"
+              activeBg="#B8860B"
               onClick={() => handleGameModeChange('ffa')}
             />
             <ModeButton
@@ -332,79 +280,40 @@ export default function LobbyScreen({
               sub="Random balanced teams"
               active={gameMode === 'teams'}
               color="#5a7ac4"
-              activeBg="linear-gradient(135deg, #5a7ac4, #a3c4e8)"
+              activeBg="#a3c4e8"
               onClick={() => handleGameModeChange('teams')}
             />
           </div>
-
-          {/* Status text */}
           {gameId ? (
-            <div style={{ fontSize: 11, color: THEME.textSecondary, animation: 'pulse 2s infinite' }}>
-              {status === 'connecting' ? 'Creating room...' : 'Waiting for players to join...'}
-            </div>
+            <div className="text-xs text-yellow-200 animate-pulse">{status === 'connecting' ? 'Creating room...' : 'Waiting for players to join...'}</div>
           ) : (
-            <div style={{ color: THEME.textSecondary, fontSize: 13 }}>
-              {status === 'connecting' ? 'Creating room...' : 'Setting up...'}
-            </div>
+            <div className="text-sm text-yellow-200">{status === 'connecting' ? 'Creating room...' : 'Setting up...'}</div>
           )}
         </div>
       )}
-
       {/* Join room — auto-joined, show status + server game mode */}
       {mode === 'join' && (
-        <div style={{
-          background: THEME.panelBg,
-          border: `1px solid ${THEME.panelBorder}`,
-          borderRadius: 12,
-          padding: 24,
-          minWidth: 320,
-          textAlign: 'center',
-        }}>
-          {/* Show server's chosen game mode */}
+        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-8 py-6 min-w-[320px] text-center mx-auto">
           {serverGameMode ? (
-            <div style={{
-              display: 'flex',
-              justifyContent: 'center',
-              gap: 8,
-              marginBottom: 12,
-            }}>
-              <span style={{
-                fontSize: 11,
-                padding: '3px 10px',
-                background: serverGameMode === 'ffa' ? 'rgba(196,163,90,0.15)' : 'rgba(90,122,196,0.15)',
-                border: `1px solid ${serverGameMode === 'ffa' ? THEME.gold + '44' : '#5a7ac444'}`,
-                borderRadius: 6,
-                color: serverGameMode === 'ffa' ? THEME.gold : '#8ab4ff',
-                fontWeight: 600,
-              }}>
+            <div className="flex justify-center gap-2 mb-3">
+              <span className={
+                `text-xs px-3 py-1 rounded-md font-semibold ` +
+                (serverGameMode === 'ffa' ? 'bg-yellow-900/30 text-yellow-400 border border-yellow-400/30' : 'bg-blue-900/30 text-blue-400 border border-blue-400/30')
+              }>
                 {serverGameMode === 'ffa' ? '🗡️ Free for All' : '⚔️ Teams'}
               </span>
             </div>
           ) : (
-            <div style={{ fontSize: 11, color: THEME.textSecondary, marginBottom: 8, fontStyle: 'italic' }}>
-              Host is choosing game mode...
-            </div>
+            <div className="text-xs text-yellow-200 mb-2 italic">Host is choosing game mode...</div>
           )}
-          <div style={{ fontSize: 12, color: THEME.textSecondary }}>
-            {status === 'connecting' ? 'Joining room...' : status === 'joined' ? 'Joined! Waiting for host to start...' : 'Connecting...'}
-          </div>
+          <div className="text-xs text-yellow-200">{status === 'connecting' ? 'Joining room...' : status === 'joined' ? 'Joined! Waiting for host to start...' : 'Connecting...'}</div>
         </div>
       )}
-
       {/* Spectator mode */}
       {mode === 'spectate' && (
-        <div style={{
-          background: THEME.panelBg,
-          border: `1px solid ${THEME.panelBorder}`,
-          borderRadius: 12,
-          padding: 24,
-          minWidth: 320,
-          textAlign: 'center',
-        }}>
-          <div style={{ fontSize: 14, color: THEME.gold, fontWeight: 700, marginBottom: 8 }}>
-            👁 Spectator Mode
-          </div>
-          <div style={{ fontSize: 12, color: THEME.textSecondary }}>
+        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-8 py-6 min-w-[320px] text-center mx-auto">
+          <div className="text-base text-yellow-400 font-bold mb-2">👁 Spectator Mode</div>
+          <div className="text-xs text-yellow-200">
             {serverStatus === 'in-progress'
               ? 'Watching the current game...'
               : serverStatus === 'waiting'
@@ -416,132 +325,58 @@ export default function LobbyScreen({
 
       {/* Player list */}
       {(mode === 'create' || mode === 'join' || mode === 'spectate') && lobbyPlayers.length > 0 && (
-        <div style={{
-          background: THEME.panelBg,
-          border: `1px solid ${THEME.panelBorder}`,
-          borderRadius: 12,
-          padding: 16,
-          marginTop: 16,
-          minWidth: 320,
-        }}>
-          <div style={{
-            fontSize: 10,
-            fontWeight: 700,
-            color: THEME.textSecondary,
-            textTransform: 'uppercase',
-            letterSpacing: 1.2,
-            marginBottom: 8,
-          }}>
-            Players ({lobbyPlayers.length})
-          </div>
+        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-6 py-4 min-w-[320px] mt-4 mx-auto">
+          <div className="text-[10px] font-bold text-yellow-200 uppercase tracking-wide mb-2">Players ({lobbyPlayers.length})</div>
           {lobbyPlayers.map((p, i) => {
             const cls = CLASS_DEFS[p.classType as CharacterClass];
-            const teamColor = p.team === 'red' ? THEME.teamColors.red : p.team === 'blue' ? THEME.teamColors.blue : undefined;
+            const teamColor = p.team === 'red' ? 'text-red-400' : p.team === 'blue' ? 'text-blue-400' : '';
             const isPlayerHost = hostPlayerId != null && String(p.id) === String(hostPlayerId);
             return (
-              <div key={String(p.id ?? i)} style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '6px 8px',
-                borderRadius: 6,
-                marginBottom: 2,
-                background: isPlayerHost ? 'rgba(255,215,0,0.08)' : 'rgba(255,255,255,0.03)',
-                border: isPlayerHost ? `1px solid ${THEME.gold}44` : '1px solid transparent',
-              }}>
-                <div style={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: '50%',
-                  background: teamColor ?? cls?.color ?? THEME.textSecondary,
-                }} />
-                <span style={{ flex: 1, color: isPlayerHost ? THEME.gold : THEME.textPrimary, fontSize: 12, fontWeight: isPlayerHost ? 600 : 400 }}>
-                  {p.name}
-                </span>
+              <div key={String(p.id ?? i)} className={`flex items-center gap-2 px-2 py-1 rounded-md mb-1 ${isPlayerHost ? 'bg-yellow-900/10 border border-yellow-400/30' : 'bg-white/5 border border-transparent'}`}>
+                <div className={`w-3 h-3 rounded-full ${teamColor || 'bg-yellow-200/30'}`}></div>
+                <span className={`flex-1 text-xs ${isPlayerHost ? 'text-yellow-400 font-bold' : 'text-yellow-100'}`}>{p.name}</span>
                 {isPlayerHost && (
-                  <span style={{ fontSize: 9, color: THEME.gold, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase' }}>
-                    HOST
-                  </span>
+                  <span className="text-[9px] text-yellow-400 font-bold uppercase tracking-wide">HOST</span>
                 )}
                 {teamColor && (
-                  <span style={{ fontSize: 9, color: teamColor, fontWeight: 600 }}>
-                    {p.team?.toUpperCase()}
-                  </span>
+                  <span className={`text-[9px] font-bold ${teamColor}`}>{p.team?.toUpperCase()}</span>
                 )}
-                <span style={{ fontSize: 10, color: cls?.color ?? THEME.textSecondary }}>
-                  {cls?.name ?? p.classType}
-                </span>
+                <span className={`text-[10px] ${cls?.color ? '' : 'text-yellow-200'}`}>{cls?.name ?? p.classType}</span>
               </div>
             );
           })}
-
           {/* Start button — only host can start when 2+ players are in */}
           {mode !== 'spectate' && canStart && (
-            <div style={{ marginTop: 12, textAlign: 'center' }}>
+            <div className="mt-3 text-center">
               <LobbyButton
                 label="Start Game"
                 onClick={handleStartGame}
                 accent
               />
               {gameMode === 'teams' && lobbyPlayers.length >= 2 && (
-                <div style={{ fontSize: 10, color: THEME.textSecondary, marginTop: 6, fontStyle: 'italic' }}>
-                  Teams will be randomly balanced at start
-                </div>
+                <div className="text-[10px] text-yellow-200 mt-2 italic">Teams will be randomly balanced at start</div>
               )}
             </div>
           )}
           {mode !== 'spectate' && !canStart && lobbyPlayers.length >= 2 && !isHost && (
-            <div style={{ marginTop: 12, textAlign: 'center', fontSize: 11, color: THEME.textSecondary, fontStyle: 'italic' }}>
-              Waiting for host to start the game...
-            </div>
+            <div className="mt-3 text-center text-[11px] text-yellow-200 italic">Waiting for host to start the game...</div>
           )}
           {mode !== 'spectate' && !canStart && lobbyPlayers.length < 2 && lobbyPlayers.length > 0 && (
-            <div style={{ marginTop: 12, textAlign: 'center', fontSize: 11, color: THEME.textSecondary, fontStyle: 'italic' }}>
-              Waiting for more players to join...
-            </div>
+            <div className="mt-3 text-center text-[11px] text-yellow-200 italic">Waiting for more players to join...</div>
           )}
         </div>
       )}
-
       {/* Spectators list */}
       {(mode === 'create' || mode === 'join' || mode === 'spectate') && spectators.length > 0 && (
-        <div style={{
-          background: THEME.panelBg,
-          border: `1px solid ${THEME.panelBorder}`,
-          borderRadius: 12,
-          padding: 16,
-          marginTop: 12,
-          minWidth: 320,
-        }}>
-          <div style={{
-            fontSize: 10,
-            fontWeight: 700,
-            color: THEME.textSecondary,
-            textTransform: 'uppercase',
-            letterSpacing: 1.2,
-            marginBottom: 8,
-          }}>
-            👁 Spectators ({spectators.length})
-          </div>
+        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl px-6 py-4 min-w-[320px] mt-3 mx-auto">
+          <div className="text-[10px] font-bold text-yellow-200 uppercase tracking-wide mb-2">👁 Spectators ({spectators.length})</div>
           {spectators.map((s) => {
             const cls = CLASS_DEFS[s.classType as CharacterClass];
             return (
-              <div key={s.id} style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '4px 8px',
-                borderRadius: 6,
-                marginBottom: 2,
-                background: 'rgba(255,255,255,0.03)',
-              }}>
-                <span style={{ fontSize: 12, opacity: 0.6 }}>👁</span>
-                <span style={{ flex: 1, color: THEME.textSecondary, fontSize: 12 }}>
-                  {s.name}
-                </span>
-                <span style={{ fontSize: 10, color: cls?.color ?? THEME.textSecondary }}>
-                  {cls?.name ?? s.classType}
-                </span>
+              <div key={s.id} className="flex items-center gap-2 px-2 py-1 rounded-md mb-1 bg-white/5">
+                <span className="text-xs opacity-60">👁</span>
+                <span className="flex-1 text-xs text-yellow-200">{s.name}</span>
+                <span className={`text-[10px] ${cls?.color ? '' : 'text-yellow-200'}`}>{cls?.name ?? s.classType}</span>
               </div>
             );
           })}
@@ -550,27 +385,8 @@ export default function LobbyScreen({
 
       {/* Lobby Chat — visible as soon as we're in any lobby sub-mode */}
       {mode !== 'choose' && (
-        <div style={{
-          background: THEME.panelBg,
-          border: `1px solid ${THEME.panelBorder}`,
-          borderRadius: 12,
-          marginTop: 16,
-          minWidth: 340,
-          maxWidth: 440,
-          width: '100%',
-          overflow: 'hidden',
-        }}>
-          <div style={{
-            fontSize: 10,
-            fontWeight: 700,
-            color: THEME.textSecondary,
-            textTransform: 'uppercase',
-            letterSpacing: 1.2,
-            padding: '8px 12px 4px',
-            borderBottom: `1px solid ${THEME.panelBorder}`,
-          }}>
-            💬 Lobby Game Chat
-          </div>
+        <div className="bg-black/80 border border-yellow-900 rounded-xl shadow-xl mt-4 min-w-[340px] max-w-[440px] w-full overflow-hidden mx-auto">
+          <div className="text-[10px] font-bold text-yellow-200 uppercase tracking-wide px-3 py-2 border-b border-yellow-900">💬 Lobby Game Chat</div>
           <GameChatPanel
             playerName={playerName}
             messages={chatMessages}

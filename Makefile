@@ -96,6 +96,4 @@ fclean:
 	rm -f backend/package-lock.json
 	rm -f frontend/package-lock.json
 
-seed-test-users:
-	@bash scripts/seed-test-users.sh
 

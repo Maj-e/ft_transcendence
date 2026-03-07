@@ -51,7 +51,7 @@ export const WEAPON_DEFS: Record<string, WeaponDef> = {
   },
   we04: { /* dagger */
     url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/dagger.gltf', import.meta.url).href,
-    scale: 1, position: [0, 0.5, 0], rotation: [0, 0, Math.PI / 2],
+    scale: 1, position: [0, 0.2, 0], rotation: [0, 0, Math.PI / 2],
   },
   we05: { /* staff */
     url: new URL('./KayKit_Adventurers_2.0_FREE/Assets/gltf/staff.gltf', import.meta.url).href,

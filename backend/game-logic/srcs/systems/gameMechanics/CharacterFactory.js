@@ -55,7 +55,7 @@ export default class CharacterFactory {
                         'rogue_stunning_arrow', 'rogue_shadow_step', 'rogue_poison_dagger',
                         'rogue_dodge', 'rogue_dual_strike', 'rogue_killing_blow'],
             ranger:    ['ranger_marksman', 'ranger_scout', 'ranger_hardiness',
-                        'ranger_multi_shot', 'ranger_trap_master', 'ranger_camouflage'],
+                        'ranger_multi_shot'],
             barbarian: ['barbarian_rage', 'barbarian_toughness', 'barbarian_resilience',
                         'barbarian_earth_shatter', 'barbarian_berserk', 'barbarian_frenzy',
                         'barbarian_war_cry', 'barbarian_iron_skin'],

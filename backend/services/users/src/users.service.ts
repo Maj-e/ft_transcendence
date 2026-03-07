@@ -298,6 +298,7 @@ export class AccountsService {
     // Hash the password with bcrypt (12 salt rounds)
     account.password = await bcrypt.hash(dto.password, BCRYPT_SALT_ROUNDS);
     account.registrationComplete = true;
+    account.acceptedTermsAt = new Date();
 
     const saved = await this.accountRepo.save(account);
     this.logger.log(`Registration completed for: ${saved.login} (${saved.id})`);

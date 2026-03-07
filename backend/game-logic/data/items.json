@@ -19,7 +19,7 @@
     "class": "fighter",
     "type": "passive",
     "range": 0,
-    "cost": 8,
+    "cost": 5,
     "effect": {
       "armor": 2
     },
@@ -31,7 +31,7 @@
     "name": "Leather armor",
     "type": "passive",
     "range": 0,
-    "cost": 10,
+    "cost": 7,
     "effect": {
       "armor": 3
     },
@@ -44,7 +44,7 @@
     "class": "fighter",
     "type": "passive",
     "range": 0,
-    "cost": 24,
+    "cost": 10,
     "effect": {
       "armor": 4,
       "movement": -2
@@ -83,7 +83,7 @@
     "name": "Large shield",
     "type": "passive",
     "range": 0,
-    "cost": 20,
+    "cost": 12,
     "effect": {
       "armor": 3,
       "movement": -1
@@ -97,7 +97,7 @@
     "type": "active",
     "range": 0,
     "uses": 1,
-    "cost": 15,
+    "cost": 12,
     "effect": {
       "hp": 20
     },
@@ -110,7 +110,7 @@
     "type": "active",
     "range": 0,
     "uses": 1,
-    "cost": 14,
+    "cost": 12,
     "effect": {
       "magicPoints": 10
     },
@@ -132,7 +132,7 @@
     "category": "equipment",
     "name": "Ring of Protection",
     "type": "passive",
-    "cost": 12,
+    "cost": 5,
     "effect": {
       "armor": 1
     },
@@ -143,11 +143,12 @@
     "category": "equipment",
     "name": "Amulet of Vitality",
     "type": "passive",
-    "cost": 14,
+    "cost": 10,
     "effect": {
-      "hp": 8
+      "hp": 8,
+      "magicPointsRecoveredPerTurn": 1
     },
-    "description": "+8 Max HP"
+    "description": "+8 Max HP, +1 magic points recovered per turn"
   },
   "chainmail": {
     "id": "it13",
@@ -155,7 +156,7 @@
     "name": "Chainmail",
     "class": "fighter",
     "type": "passive",
-    "cost": 21,
+    "cost": 16,
     "effect": {
       "armor": 4
     },
@@ -166,7 +167,7 @@
     "category": "equipment",
     "name": "Boots of Haste",
     "type": "passive",
-    "cost": 22,
+    "cost": 17,
     "effect": {
       "movement": 3
     },
@@ -178,7 +179,7 @@
     "name": "Greater Healing Potion",
     "type": "active",
     "uses": 1,
-    "cost": 25,
+    "cost": 20,
     "effect": {
       "hp": 35
     },
@@ -190,7 +191,7 @@
     "name": "Greater Mana Potion",
     "type": "active",
     "uses": 1,
-    "cost": 24,
+    "cost": 20,
     "effect": {
       "magicPoints": 20
     },
@@ -201,7 +202,7 @@
     "category": "equipment",
     "name": "Elven Cloak",
     "type": "passive",
-    "cost": 27,
+    "cost": 22,
     "effect": {
       "armor": 2,
       "movement": 1
@@ -214,12 +215,12 @@
     "name": "Wizard's Robe",
     "class": "mage",
     "type": "passive",
-    "cost": 30,
+    "cost": 25,
     "effect": {
       "armor": 2,
-      "hp": 5
-    },
-    "description": "+2 Armor class, +5 Max HP"
+      "hp": 5,
+      "magicPointsRecoveredPerTurn": 2    },
+    "description": "+2 Armor class, +5 Max HP, +2 Magic points recovered per turn"
   },
   "knights_plate": {
     "id": "it19",
@@ -227,7 +228,7 @@
     "name": "Knight's Plate",
     "class": "fighter",
     "type": "passive",
-    "cost": 34,
+    "cost": 29,
     "effect": {
       "armor": 5,
       "movement": -1
@@ -240,7 +241,7 @@
     "name": "Supreme Healing Potion",
     "type": "active",
     "uses": 1,
-    "cost": 37,
+    "cost": 30,
     "effect": {
       "hp": 50
     },
@@ -252,7 +253,7 @@
     "name": "Supreme Mana Potion",
     "type": "active",
     "uses": 1,
-    "cost": 35,
+    "cost": 30,
     "effect": {
       "magicPoints": 35
     },
@@ -264,7 +265,7 @@
     "name": "Dragon Scale Armor",
     "class": "fighter",
     "type": "passive",
-    "cost": 45,
+    "cost": 30,
     "effect": {
       "armor": 6,
       "movement": -2

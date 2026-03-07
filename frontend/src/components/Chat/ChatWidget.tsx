@@ -322,7 +322,7 @@ export default function ChatWidget({ currentUserId, userNames = {} }: ChatWidget
     <div className="fixed bottom-5 right-5 z-[10000] font-sans">
       {/* Toggle Button */}
       <button
-        className="relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 shadow-[0_4px_20px_rgba(99,102,241,0.4)] transition-transform hover:scale-[1.08] hover:shadow-[0_6px_25px_rgba(99,102,241,0.5)]"
+        className="relative flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-yellow-900 to-yellow-700 shadow-xl transition-transform hover:scale-[1.08] hover:shadow-2xl"
         onClick={() => setOpen(!open)}
       >
         {open ? <CloseIcon /> : <ChatIcon />}

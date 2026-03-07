@@ -9,10 +9,11 @@ interface HeroStatsPanelProps {
   onEquip: (item: Item) => void;
   onUnequip: (item: Item) => void;
   atLimit?: boolean;
+  disabledReason?: string | null;
   onDelete?: () => void;
 }
 
-export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem: _setSelectedItem, onEquip, onUnequip, atLimit, onDelete }: HeroStatsPanelProps) {
+export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem: _setSelectedItem, onEquip, onUnequip, atLimit, disabledReason, onDelete }: HeroStatsPanelProps) {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteInput, setDeleteInput] = useState('');
 
@@ -52,13 +53,13 @@ export default function HeroStatsPanel({ hero, selectedItem, setSelectedItem: _s
                 {selectedItem._source === 'available' ? (
                   <button
                     className={`w-24 h-10 flex items-center justify-center rounded-xl font-bold text-2xl focus:outline-none ml-2 transition-all duration-200 ${
-                      atLimit
+                      (atLimit || disabledReason)
                         ? 'bg-gray-600 text-gray-400 cursor-not-allowed'
                         : 'bg-green-500 hover:bg-green-600 text-white'
                     }`}
-                    title={atLimit ? 'Equip limit reached' : 'Equip'}
-                    onClick={() => !atLimit && onEquip(selectedItem!)}
-                    disabled={atLimit}
+                    title={disabledReason ?? (atLimit ? 'Equip limit reached' : 'Equip')}
+                    onClick={() => !(atLimit || disabledReason) && onEquip(selectedItem!)}
+                    disabled={!!(atLimit || disabledReason)}
                   >
                     <span className="text-3xl">+</span>
                   </button>

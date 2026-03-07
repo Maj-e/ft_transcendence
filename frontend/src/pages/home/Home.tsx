@@ -1,15 +1,16 @@
 // frontend/src/pages/home/Home.tsx
 
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import HealthButton from "../../components/HealthButton/HealthButton";
-import UserInfo from "../../components/UserInfo/UserInfo";
 import Navbar from "../../components/Navbar/Navbar";
 import { getHealth } from "../../lib/api";
-import FirefliesBackground from "../../FirefliesBackground";
+import TermsModal from "../../components/TermsModal";
 
 
 export default function Home()
 {
+	const [showTerms, setShowTerms] = useState(false);
+
 	const handleHealthClick = async () =>
 	{
 		const result = await getHealth();
@@ -27,14 +28,14 @@ export default function Home()
 	/*Render the Home component*/
 	return (
 		<div
-			className="min-h-screen w-full flex flex-col items-center justify-center bg-[radial-gradient(ellipse_at_center,_#1a1a2e_0%,_#0f0f1a_60%,_#050510_100%)] text-[#e8d5b0] font-sans gap-8 p-6 pt-16"
+			className="min-h-screen w-full flex flex-col items-center justify-center text-[#e8d5b0] font-sans gap-8 p-6 pt-16"
 		>
 			<Navbar />
 			<h1 className="mb-8 text-4xl font-bold text-white text-center rounded-xl px-6 py-4" style={{ fontFamily: 'Georgia, serif' }}>
 				Welcome to <span className="text-yellow-400">42RPG</span>
 			</h1>
 			<div className="flex flex-col items-center justify-center w-full max-w-3xl mx-auto">
-				<p className="text-center text-xl font-semibold text-gray-200 leading-relaxed mb-12 mt-4 px-4 py-12 rounded-xl shadow-md backdrop-blur" style={{ fontFamily: 'Georgia, serif' }}>
+				<p className="text-center text-xl text-gray-200 leading-relaxed mb-12 mt-4 px-4 py-12 rounded-xl shadow-md relative">
 					<span className="block mb-6">
 						<span className="text-yellow-400">42RPG</span> is a multiplayer role-playing game where you create your own <span className="text-yellow-400">hero</span> and join epic battles with other players.
 					</span>
@@ -54,6 +55,28 @@ export default function Home()
 			</div>
 			<div className="mt-4 flex gap-4 flex-wrap justify-center">
 			</div>
+
+			{/* Footer: Terms & Privacy link */}
+			<div className="mt-4 mb-8 text-center relative z-50">
+				<span
+					onClick={() => setShowTerms(true)}
+					role="button"
+					tabIndex={0}
+					onKeyDown={(e) => e.key === 'Enter' && setShowTerms(true)}
+					className="cursor-pointer hover:underline"
+					style={{ 
+						color: "#facc15", 
+						fontSize: "14px",
+						display: "inline-block",
+						visibility: "visible",
+						opacity: 1
+					}}
+				>
+					Terms of Service &amp; Privacy Policy
+				</span>
+			</div>
+
+			<TermsModal open={showTerms} onClose={() => setShowTerms(false)} />
 		</div>
 	);
 }

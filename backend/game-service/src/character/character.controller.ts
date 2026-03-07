@@ -22,38 +22,6 @@ export class CharacterController {
     return userId;
   }
 
-  // Endpoint temporal para frontend: personaje de ejemplo
-  @Get('example')
-  getExampleCharacter() {
-    return {
-      id: 'example-id-123',
-      userId: 'user-demo',
-      _playerName: 'DemoHero',
-      className: 'fighter',
-      str: 6,
-      dex: 5,
-      int: 4,
-      con: 6,
-      melee: 2,
-      ranged: 1,
-      magic: 0,
-      maxHP: 25,
-      talentPoints: 2,
-      magicPoints: 0,
-      maxMagicPoints: 0,
-      talents: ['power_strike', 'defense_stance'],
-      spells: ['sp01', 'sp03'],
-      buffs: [],
-      cooldowns: {},
-      inventory: ['we01', 'it02', 'it01'], // ids de armas y objetos
-      equippedItems: ['it02'], // ids de objetos equipados (ej: armaduras)
-      equippedTalents: ['power_strike', 'defense_stance'], // ids de talentos equipados
-      equippedWeapons: ['we01'], // ids de armas equipadas
-      equippedSpells: [], // ids de hechizos equipados
-      equippedPotion: 'it01', // id de poción equipada
-    };
-  }
-
   @Post()
   async create(@Body() dto: CreateCharacterDto, @Headers() headers: any ){
     const userId = this.extractUserId(headers);

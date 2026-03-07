@@ -31,12 +31,12 @@ import type {
 import { THEME, getMeleeAttack, getRangedAttack, getMagicAttack } from './types';
 import { SPELLS, TALENTS } from './gameData';
 import type { AnimState } from './PlayerMesh';
-import { manhattan } from './Actions';
+import { manhattan, chebyshev } from './Actions';
 
 /* ── Sub-modules ── */
 import { GameEngine } from './GameEngine';
 import ClassSelect from './ClassSelect';
-import { TurnBanner, ActionBar } from './HUD';
+import { ActionBar, TurnBanner } from './HUD';
 import LobbyScreen from './LobbyScreen';
 import type { InitiativeRollData } from './InitiativeRoll';
 import { useMultiplayer } from './useMultiplayer';
@@ -67,6 +67,7 @@ import LeftSidebar from './LeftSidebar';
 import RightSidebar from './RightSidebar';
 import GameScene from './GameScene';
 import GameOverlays from './GameOverlays';
+import BottomPanel from './BottomPanel';
 
 /* ──────────────────────────────────────────────
  * Server ↔ Frontend spell catalog normalisation
@@ -125,11 +126,13 @@ export default function Game() {
   /* ── Core phase state ── */
   const [phase, setPhase]               = useState<GamePhase>('modeSelect');
   const [playerName, setPlayerName]     = useState('');
+  const [authUserId, setAuthUserId]     = useState<string | undefined>(undefined);
   const navigate = useNavigate();
 
   /* ── Auto-fetch player name from authenticated user on mount ── */
   useEffect(() => {
     getCurrentUser().then((u) => {
+      if (u?.id) setAuthUserId(u.id);
       if (u?.login) setPlayerName(u.login);
       else if (u?.username) setPlayerName(u.username);
       else if (u?.displayName) setPlayerName(u.displayName);
@@ -139,6 +142,7 @@ export default function Game() {
   }, [navigate]);
   const [gameMode, setGameMode]         = useState<GameMode>('local');
   const [selectedClass, setSelectedClass] = useState<CharacterClass>('fighter');
+  const [selectedCharacterId, setSelectedCharacterId] = useState<string | undefined>(undefined);
   const [onlineJoinType, setOnlineJoinType] = useState<OnlineJoinType | null>(null);
 
   /* ── Game engine (local mode) ── */
@@ -146,7 +150,7 @@ export default function Game() {
   const [gameState, setGameState] = useState<GameState | null>(null);
 
   /* ── Multiplayer hook ── */
-  const [mpState, mpActions] = useMultiplayer();
+  const [mpState, mpActions] = useMultiplayer(authUserId);
 
   /* ── Normalised spell catalog (server→frontend shape) ── */
   const spellCatalog = useMemo<Record<string, any>>(() => {
@@ -243,6 +247,25 @@ export default function Game() {
     }
     return gameState.players.find((p) => !p.isAI && p.alive) ?? null;
   }, [gameState, gameMode, mpState.playerId]);
+
+  /* Stable player ID that persists after death (for Victory/Defeat detection) */
+  const stableHumanPlayerId = useMemo(() => {
+    if (gameMode === 'online') return mpState.playerId ?? null;
+    const p = gameState?.players.find((pl) => !pl.isAI);
+    return p?.id ?? null;
+  }, [gameState, gameMode, mpState.playerId]);
+
+  /* Team info for Victory/Defeat banner */
+  const myTeamId = useMemo(() => {
+    if (!stableHumanPlayerId || !gameState) return null;
+    const p = gameState.players.find((pl) => pl.id === stableHumanPlayerId);
+    return p?.teamId ?? null;
+  }, [gameState, stableHumanPlayerId]);
+
+  const winningTeam = useMemo(() => {
+    const w = (gameState as any)?.winner as any;
+    return w?.teamId ?? null;
+  }, [gameState]);
 
   const currentPlayer = useMemo(() => {
     if (!gameState) return null;
@@ -402,6 +425,7 @@ export default function Game() {
       alreadyAttacked: sp.hasCommitted ?? false,
       str: sp.str ?? 5, dex: sp.dex ?? 5, con: sp.con ?? 5, int: sp.int ?? 5,
       melee: sp.melee ?? 0, ranged: sp.ranged ?? 0, magic: sp.magic ?? 0,
+      bonuses: sp.bonuses ?? {},
       maxHP: sp.maxHP ?? 20, currentHP: sp.currentHP ?? 20,
       movement: sp.movement ?? 6, weapon: sp.weapon ?? null,
       inventory: sp.inventory ?? [], talents: sp.talents ?? [],
@@ -412,6 +436,7 @@ export default function Game() {
       magicPoints: sp.magicPoints ?? 0, maxMagicPoints: sp.maxMagicPoints ?? 0,
       spells: sp.spells ?? [], cooldowns: sp.cooldowns ?? {},
       leftGame: sp.leftGame ?? false,
+      equippedPotion: sp.equippedPotion ?? null,
     }));
 
     const alivePlayers = serverPlayers.filter((p) => p.alive);
@@ -720,13 +745,14 @@ export default function Game() {
   }, []);
 
   /** Start a new game (called from ClassSelect). */
-  const startGame = useCallback(async (classType: CharacterClass, charData?: import('./ClassSelect').CharacterData) => {
+  const startGame = useCallback(async (classType: CharacterClass, charData?: import('./ClassSelect').CharacterData, characterId?: string) => {
     setSelectedClass(classType);
+    setSelectedCharacterId(characterId);
     if (gameMode === 'online') {
       if (onlineJoinType === 'create') {
         /* Room was already created in joinType phase with a placeholder class.
           Now update to the real class the player picked. */
-        await mpActions.updatePlayerClass(classType);
+        await mpActions.updatePlayerClass(classType, characterId);
         setPhase('lobby');
       } else if (onlineJoinType === 'join') {
         /* Use stored gameId from room browser selection, or fall back to resolving */
@@ -738,7 +764,7 @@ export default function Game() {
           return;
         }
         /* Join BEFORE transitioning to lobby so serverState has gameMode */
-        const success = await mpActions.joinGame(gameId, playerName, classType);
+        const success = await mpActions.joinGame(gameId, playerName, classType, characterId);
         if (success) {
           setPhase('lobby');
         } else {
@@ -1147,9 +1173,11 @@ export default function Game() {
     if (gameMode === 'online' && gameState) {
       const weapon = humanPlayer.weapon;
       const range  = weapon?.range ?? 1;
+      const isMelee = weapon?.attack_skill === 'melee';
+      const distFn = isMelee ? chebyshev : manhattan;
       return gameState.players
         .filter((p) => p.alive && p.id !== humanPlayer.id)
-        .filter((p) => manhattan(humanPlayer.position, p.position) <= range)
+        .filter((p) => distFn(humanPlayer.position, p.position) <= range)
         .map((p) => p.position);
     }
     if (!engineRef.current) return [];
@@ -1167,7 +1195,9 @@ export default function Game() {
     let canHit = false;
     if (gameMode === 'online') {
       const range = humanPlayer.weapon?.range ?? 1;
-      canHit = manhattan(humanPlayer.position, actionTarget.position) <= range;
+      const isMelee = humanPlayer.weapon?.attack_skill === 'melee';
+      const distFn = isMelee ? chebyshev : manhattan;
+      canHit = distFn(humanPlayer.position, actionTarget.position) <= range;
     } else if (engineRef.current) {
       canHit = engineRef.current.getValidTargets(humanPlayer.id).some((t) => t.id === actionTarget.id);
     }
@@ -1275,52 +1305,6 @@ export default function Game() {
     return options;
   }, [humanPlayer, actionTarget, isPlayerTurn, animBusy, selectedPlayerId, gameState, gameMode, spellCatalog]);
 
-  /** Self-cast spells (heal, buff, teleport) — always visible in panel. */
-  const selfSpells = useMemo(() => {
-    if (!humanPlayer) return [];
-    if (!humanPlayer.spells || humanPlayer.spells.length === 0) return [];
-    return humanPlayer.spells
-      .map((sid: string) => spellCatalog[sid])
-      .filter((s: any): s is NonNullable<typeof s> => {
-        if (!s) return false;
-        /* Include self-targeted AND ally-heal/buff (usable on self) */
-        return s.target === 'self' || (s.target === 'ally' && (s.type === 'heal' || s.type === 'buff'));
-      });
-  }, [humanPlayer, gameState, gameMode, spellCatalog]);
-
-  const handleSelfSpell = useCallback((spellId: string) => {
-    if (!humanPlayer) return;
-    /* Teleport needs a target cell — redirect to area targeting mode */
-    if (spellId === 'teleport' || spellId === 'mage_teleport') {
-      setAreaSpellPending((prev) => (prev === spellId ? null : spellId));
-      return;
-    }
-    /* Pick sound based on spell type */
-    const spellInfo = spellCatalog[spellId];
-    if (spellInfo?.type === 'heal') playSoundHeal();
-    else if (spellInfo?.type === 'buff') playSoundBuff();
-    else playSoundBuff();
-    if (gameMode === 'online') {
-      mpActions.sendAction({ type: 'castSpell', spellId, targetId: humanPlayer.id });
-      return;
-    }
-    if (!engineRef.current) return;
-    engineRef.current.castSpell(humanPlayer.id, spellId);
-    setGameState(engineRef.current.getSnapshot());
-  }, [humanPlayer, gameMode, mpActions, spellCatalog]);
-
-  /** Area-targeting spells (fireball, chain_lightning, fork_bomb) — always visible. */
-  const areaSpells = useMemo(() => {
-    if (!humanPlayer) return [];
-    if (!humanPlayer.spells || humanPlayer.spells.length === 0) return [];
-    return humanPlayer.spells
-      .map((sid: string) => spellCatalog[sid])
-      .filter((s: any): s is NonNullable<typeof s> => {
-        if (!s) return false;
-        return s.target === 'area';
-      });
-  }, [humanPlayer, gameState, gameMode, spellCatalog]);
-
   /** Cells within range of the pending area spell (shown as targeting overlay). */
   const areaTargetCells = useMemo(() => {
     if (!areaSpellPending || !humanPlayer) return [];
@@ -1366,12 +1350,6 @@ export default function Game() {
   /** Handle cell hover for AoE preview. */
   const handleCellHover = useCallback((cell: Position | null) => {
     setHoveredCell(cell);
-  }, []);
-
-  /** Handle clicking an area spell button — activate targeting mode. */
-  const handleAreaSpellSelect = useCallback((spellId: string) => {
-    setAreaSpellPending((prev) => (prev === spellId ? null : spellId));
-    setActionTarget(null);
   }, []);
 
   /** Cast the pending area spell at a target position. */
@@ -1628,21 +1606,74 @@ export default function Game() {
   }, [gameState?.players]);
 
   /* ── Merged panel memos for LeftSidebar ── */
-  const allSpells = useMemo(() => [...selfSpells, ...areaSpells], [selfSpells, areaSpells]);
-
   const allAbilities = useMemo(() => [...selfTalents, ...areaTalents], [selfTalents, areaTalents]);
 
-  /** Unified spell click: dispatches to self-cast or area-targeting */
-  const handleSpellClick = useCallback((spellId: string) => {
+  /* ── Derived: selected cell (highlighted on board) ── */
+  const selectedCell = useMemo(
+    () => (selectedPlayerId === humanPlayer?.id ? humanPlayer?.position ?? null : null),
+    [selectedPlayerId, humanPlayer],
+  );
+
+  /* ── Derived: players to render (alive + dying) ── */
+  const visiblePlayers = useMemo(
+    () => (gameState?.players ?? []).filter((p) => p.alive || dyingIds.has(p.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [gameState?.players, dyingIds],
+  );
+
+  /** Build spell entries for the bottom panel (Mage spells) */
+  const allSpells = useMemo(() => {
+    if (!humanPlayer || !humanPlayer.spells || humanPlayer.spells.length === 0) return [];
+    return humanPlayer.spells
+      .map((sid: string) => {
+        /* Try direct lookup first */
+        if (spellCatalog[sid]) return spellCatalog[sid];
+        /* Normalize backend IDs: mage_fireball → fireball, mage_armor stays mage_armor */
+        const stripped = sid.replace(/^mage_/, '');
+        if (spellCatalog[stripped]) return spellCatalog[stripped];
+        return null;
+      })
+      .filter((s): s is NonNullable<typeof s> => !!s && !!s.id);
+  }, [humanPlayer, spellCatalog, gameState]);
+
+  /** Unified spell click from bottom panel: self → cast directly, area/enemy → targeting */
+  const handleSpellPanelClick = useCallback((spellId: string) => {
+    if (!humanPlayer) return;
     const spell = spellCatalog[spellId];
     if (!spell) return;
-    const isArea = spell.target === 'enemy_area' || spell.target === 'area';
-    if (isArea) {
-      handleAreaSpellSelect(spellId);
-    } else {
-      handleSelfSpell(spellId);
+
+    /* Check MP */
+    const mp = humanPlayer.magicPoints ?? 0;
+    if (mp < (spell.mpCost ?? 0)) { showAbilityToast(`💧 Not enough MP for ${spell.name}`); return; }
+
+    /* Self-targeted spells: cast immediately */
+    if (spell.target === 'self') {
+      if (spell.type === 'heal') playSoundHeal();
+      else if (spell.type === 'buff') playSoundBuff();
+      else playSoundSpell();
+
+      if (gameMode === 'online') {
+        mpActions.sendAction({ type: 'castSpell', spellId, targetId: humanPlayer.id });
+        showAbilityToast(`✨ ${spell.name} cast!`);
+        return;
+      }
+      if (!engineRef.current) return;
+      try {
+        engineRef.current.castSpell(humanPlayer.id, spellId, humanPlayer.id);
+        showAbilityToast(`✨ ${spell.name} cast!`);
+        setGameState(engineRef.current.getSnapshot());
+      } catch (e) {
+        showAbilityToast(`❌ ${spell.name} failed: ${(e as Error).message}`);
+      }
+      return;
     }
-  }, [spellCatalog, handleAreaSpellSelect, handleSelfSpell]);
+
+    /* Area / enemy / ally targeted spells: enter targeting mode */
+    setAreaSpellPending((prev) => (prev === spellId ? null : spellId));
+    setAreaTalentPending(null);
+    setActionTarget(null);
+    showAbilityToast(`🎯 ${spell.name}: select target`);
+  }, [humanPlayer, spellCatalog, gameMode, mpActions, showAbilityToast]);
 
   /** Unified ability click: dispatches to self-cast or area/enemy-targeting */
   const handleAbilityClick = useCallback((talentId: string) => {
@@ -1656,9 +1687,31 @@ export default function Game() {
     }
   }, [handleAreaTalentSelect, handleSelfTalent, showAbilityToast]);
 
+  /** Use equipped potion (free action — doesn't end turn) */
+  const handleUsePotion = useCallback(() => {
+    if (!humanPlayer?.equippedPotion) return;
+    if (gameMode === 'online') {
+      mpActions.sendAction({ type: 'usePotion' });
+      return;
+    }
+    // Local mode: apply potion via engine
+    if (!engineRef.current) return;
+    engineRef.current.usePotion(humanPlayer.id);
+    setGameState(engineRef.current.getSnapshot());
+  }, [humanPlayer, gameMode, mpActions]);
+
   /* ══════════════════════════════════════════
    * RENDER
    * ══════════════════════════════════════════ */
+
+  /* ── Wait for auth to resolve before rendering anything ── */
+  if (!authUserId && !playerName) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-gray-900 text-white">
+        <span className="text-lg animate-pulse">Loading…</span>
+      </div>
+    );
+  }
 
   /* ── Phase: Mode select ── */
   if (phase === 'modeSelect') {
@@ -1734,57 +1787,11 @@ export default function Game() {
         serverGameMode={mpState.serverState?.gameMode ?? null}
         isSpectator={isSpectator}
         spectators={mpState.serverState?.spectators ?? []}
-        onCreateRoom={(mode) => mpActions.createGame(playerName, selectedClass, mode)}
+        onCreateRoom={(mode) => mpActions.createGame(playerName, selectedClass, mode, selectedCharacterId)}
+        onJoinRoom={() => {}}
+        onStartGame={() => mpActions.startGame()}
         onSetGameMode={(mode) => mpActions.setGameMode(mode)}
-        onJoinRoom={() => {
-          void (async () => {
-            const gameId = await resolveGameId(false);
-            if (!gameId) return;
-            await mpActions.joinGame(gameId, playerName, selectedClass);
-          })();
-        }}
-        onStartGame={async (_mode, _teams) => {
-          const data = await mpActions.startGame();
-          if (!data) return;
-          const gs = data.gameState ?? data.state;
-          if (!gs) return;
-          const sp = gs.players ?? [];
-          const fakePlayers: GamePlayer[] = sp.map((p: any) => ({
-            id: p.id, name: p.name,
-            position: p.position ?? { x: 0, y: 0 },
-            classType: (p.classType ?? 'fighter') as CharacterClass,
-            isAI: false,
-            actionPoints: 1, defaultActionPoints: 1, alreadyAttacked: false,
-            str: 5, dex: 5, con: 5, int: 5, melee: 0, ranged: 0, magic: 0,
-            maxHP: 20, currentHP: 20, movement: 6, weapon: null, inventory: [],
-            talents: [], buffs: [], hasMoved: false, hasCommitted: false,
-            alive: true, teamId: p.teamId ?? null,
-            magicPoints: 0, maxMagicPoints: 0, spells: [], cooldowns: {},
-          }));
-          setGameState({ players: fakePlayers, currentTurnIndex: 0, turnNumber: 1, phase: 'playing', log: [], winner: null } as any);
-          initAnims(fakePlayers);
-
-          const rolls = data.initiative ?? data.initiativeRolls ?? gs.initiativeRolls ?? [];
-          if (rolls.length > 0) {
-            setInitiativeRolls(rolls.map((r: any, idx: number) => ({
-              id: r.id ?? idx,
-              name: r.name ?? r.playerName ?? 'Player',
-              roll: r.roll ?? r.value ?? 10, modifier: r.modifier ?? 0,
-              total: r.total ?? r.roll ?? 10, classType: r.classType ?? 'fighter',
-            })));
-            setPhase('initiative');
-          } else {
-            setPhase('playing');
-          }
-        }}
-        onSpectate={() => {
-          void (async () => {
-            const gameId = await resolveGameId(true);
-            if (!gameId) return;
-            await mpActions.joinSpectator(gameId, playerName, selectedClass);
-            setGameMode('online');
-          })();
-        }}
+        onSpectate={() => {}}
         onBack={() => {
           mpActions.disconnect();
           setPhase('classSelect');
@@ -1796,31 +1803,46 @@ export default function Game() {
     );
   }
 
-  /* ── Derived scene data ── */
-  const players       = gameState?.players ?? [];
-  /* Visible = alive + dead (as corpses) + playing death animation.
-   * Dead players always stay on the board as corpses regardless of leftGame.
-   * This ensures late-joining spectators see all corpses on the battlefield. */
-  const visiblePlayers = players.filter((p) =>
-    dyingIds.has(p.id) || !(p as any).leftGame || !(p as any).alive,
-  );
-  const selectedCell  = selectedPlayerId === humanPlayer?.id ? humanPlayer?.position ?? null : null;
-  const showInitiative = phase === 'initiative' || initiativeFading;
-
-  /* ── Phase: Playing / Game Over (main 3-D scene) ── */
+  /* ── Main game render: initiative + playing + gameOver ── */
   return (
     <div
       style={{
+        position: 'fixed', top: 0, left: 0,
         width: '100vw', height: '100vh',
-        background: 'radial-gradient(ellipse at center, #1f1a12 0%, #0d0a06 60%, #050403 100%)',
-        display: 'flex', position: 'fixed', top: 0, left: 0, overflow: 'hidden',
-        fontFamily: "'Segoe UI', sans-serif",
+        overflow: 'hidden', display: 'flex', flexDirection: 'column',
       }}
       onPointerDown={handlePointerDown}
     >
-      {/* Overlays: initiative, countdown, abandon, camera, action panel, AI, select hint */}
+      {/* 3-D Canvas fills the background */}
+      <CanvasErrorBoundary>
+        <GameScene
+          cameraPos={cameraPos}
+          fov={FOV}
+          gridSize={GRID_SIZE}
+          cellSize={CELL_SIZE}
+          selectedCell={selectedCell}
+          moveCells={moveCells}
+          attackCells={attackCells}
+          areaTargetCells={[...areaTargetCells, ...areaTalentTargetCells]}
+          aoePreviewCells={[...aoePreviewCells, ...areaTalentPreviewCells]}
+          occupiedTeamCells={occupiedTeamCells}
+          onCellClick={handleCellClick}
+          onCellHover={handleCellHover}
+          showPlayers={phase !== 'initiative'}
+          visiblePlayers={visiblePlayers}
+          playerAnims={playerAnims}
+          dyingIds={dyingIds}
+          humanPlayer={humanPlayer}
+          currentPlayer={currentPlayer}
+          onPlayerMeshClick={handlePlayerMeshClick}
+          orbitControlsRef={orbitControlsRef}
+          spectators={gameMode === 'online' ? (mpState.serverState?.spectators ?? []) : []}
+        />
+      </CanvasErrorBoundary>
+
+      {/* All HUD overlays positioned on top of the canvas */}
       <GameOverlays
-        showInitiative={showInitiative}
+        showInitiative={phase === 'initiative'}
         initiativeFading={initiativeFading}
         initiativeRolls={initiativeRolls}
         onInitiativeComplete={onInitiativeComplete}
@@ -1838,113 +1860,81 @@ export default function Game() {
         onAttack={handleAttack}
         onCloseActionPanel={() => setActionTarget(null)}
         humanPlayer={humanPlayer}
+        abilityToast={abilityToast}
+        /* ── ActionBar commented out: End Turn moved to RightSidebar ── */
+        // actionBarProps={phase !== 'initiative' ? { render: () => (
+        //   <ActionBar
+        //     isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
+        //     isGameOver={isGameOver}
+        //     onEndTurn={handleEndTurn}
+        //     onRestart={handleRestart}
+        //     onBackToMenu={handleBackToMenu}
+        //     selectedPlayerId={selectedPlayerId}
+        //     humanPlayer={humanPlayer}
+        //   />
+        // )} : undefined}
+        actionBarProps={undefined}
+        /* ── BottomPanel commented out: duplicate weapons/stats/buttons removed ── */
+        // bottomPanelProps={phase !== 'initiative' ? { render: () => (
+        //   <BottomPanel
+        //     humanPlayer={humanPlayer}
+        //     isPlayerTurn={isPlayerTurn}
+        //     onChangeWeapon={handleChangeWeapon}
+        //     allAbilities={allAbilities}
+        //     onAbilityClick={handleAbilityClick}
+        //     onMove={() => {}}
+        //     onAction={() => {}}
+        //     onEndTurn={handleEndTurn}
+        //   />
+        // )} : undefined}
+        bottomPanelProps={undefined}
+        combatLogProps={phase !== 'initiative' ? { render: () => (
+          <RightSidebar
+            gameMode={gameMode}
+            combatLog={gameMode === 'online' ? mpCombatLog : (gameState?.log ?? [])}
+            playerName={playerName}
+            chatMessages={chat.messages}
+            onSendChatMessage={chat.sendMessage}
+            players={gameState?.players ?? []}
+            currentPlayerId={currentPlayer?.id ?? ''}
+            isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
+            onEndTurn={handleEndTurn}
+          />
+        )} : undefined}
+        chatPanelProps={undefined}
       />
 
-      {/* Left sidebar: stats, weapons, spells, turn order */}
-      {!showInitiative && (
+      {/* LeftSidebar: stats, weapons, spells */}
+      {phase !== 'initiative' && (
         <LeftSidebar
           isSpectator={isSpectator}
           humanPlayer={humanPlayer}
           isPlayerTurn={isPlayerTurn}
           aiTurnActive={aiTurnActive}
           animBusy={animBusy}
-          players={players}
-          currentPlayerId={currentPlayer?.id ?? null}
           onChangeWeapon={handleChangeWeapon}
-          allSpells={allSpells}
-          onSpellClick={handleSpellClick}
-          areaSpellPending={areaSpellPending}
           allAbilities={allAbilities}
           onAbilityClick={handleAbilityClick}
           areaTalentPending={areaTalentPending}
+          allSpells={allSpells}
+          onSpellClick={handleSpellPanelClick}
+          areaSpellPending={areaSpellPending}
+          onUsePotion={handleUsePotion}
         />
       )}
 
-      {/* 3-D Canvas */}
-      <CanvasErrorBoundary>
-        <GameScene
-          cameraPos={cameraPos}
-          fov={FOV}
-          gridSize={GRID_SIZE}
-          cellSize={CELL_SIZE}
-          selectedCell={selectedCell}
-          moveCells={moveCells}
-          attackCells={attackCells}
-          areaTargetCells={[...areaTargetCells, ...areaTalentTargetCells]}
-          aoePreviewCells={[...aoePreviewCells, ...areaTalentPreviewCells]}
-          occupiedTeamCells={occupiedTeamCells}
-          onCellClick={handleCellClick}
-          onCellHover={handleCellHover}
-          showPlayers={!showInitiative}
-          visiblePlayers={visiblePlayers}
-          playerAnims={playerAnims}
-          dyingIds={dyingIds}
-          humanPlayer={humanPlayer}
-          currentPlayer={currentPlayer}
-          onPlayerMeshClick={handlePlayerMeshClick}
-          orbitControlsRef={orbitControlsRef}
-          spectators={gameMode === 'online' ? (mpState.serverState?.spectators ?? []) : []}
-        />
-      </CanvasErrorBoundary>
-
-      {/* Right sidebar: combat log, chat */}
-      {!showInitiative && (
-        <RightSidebar
-          gameMode={gameMode}
-          combatLog={gameMode === 'online' ? mpCombatLog : (gameState?.log ?? [])}
-          playerName={playerName}
-          chatMessages={chat.messages}
-          onSendChatMessage={chat.sendMessage}
-        />
-      )}
-
-      {/* HUD: Turn banner */}
+      {/* TurnBanner: Victory / Defeat / whose turn */}
       <TurnBanner
-        currentPlayer={currentPlayer} turnNumber={gameState?.turnNumber ?? 0}
-        isPlayerTurn={isPlayerTurn} isGameOver={isGameOver}
-        winner={gameState?.winner ?? null}
-        humanPlayerId={gameMode === 'online' ? mpState.playerId : null}
-        isSpectator={isSpectator}
-        winningTeam={mpState.serverState?.winningTeam ?? null}
-        myTeamId={humanPlayer?.teamId ?? null}
-      />
-
-      {/* HUD: Action bar */}
-      <ActionBar
-        isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
+        currentPlayer={currentPlayer}
+        turnNumber={gameState?.turnNumber ?? 0}
+        isPlayerTurn={isPlayerTurn}
         isGameOver={isGameOver}
-        onEndTurn={handleEndTurn}
-        onRestart={handleRestart}
-        onBackToMenu={handleBackToMenu}
-        selectedPlayerId={selectedPlayerId}
-        humanPlayer={humanPlayer}
+        winner={(gameState as any)?.winner ?? null}
+        humanPlayerId={stableHumanPlayerId}
+        isSpectator={isSpectator}
+        winningTeam={winningTeam}
+        myTeamId={myTeamId}
       />
-
-      {/* Ability activation toast */}
-      {abilityToast && (
-        <div
-          key={abilityToast.key}
-          style={{
-            position: 'absolute',
-            top: '15%',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: 'rgba(20,20,40,0.92)',
-            border: '2px solid rgba(220,180,40,0.7)',
-            borderRadius: 10,
-            padding: '10px 28px',
-            color: '#ffe88a',
-            fontSize: 18,
-            fontWeight: 700,
-            zIndex: 100,
-            pointerEvents: 'none',
-            textShadow: '0 0 8px rgba(220,180,40,0.6)',
-            animation: 'fadeInUp 0.3s ease-out',
-          }}
-        >
-          {abilityToast.msg}
-        </div>
-      )}
     </div>
   );
 }

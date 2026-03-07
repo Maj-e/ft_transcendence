@@ -10,6 +10,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { apiFetch } from "../../lib/api";
+import LandingCircles from "../Landing/LandingCircles";
+import TermsModal from "../../components/TermsModal";
 
 export default function SetPassword() {
   const navigate = useNavigate();
@@ -22,6 +24,8 @@ export default function SetPassword() {
   const [userLogin, setUserLogin] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [initializing, setInitializing] = useState(true);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
 
   // On mount: read user info from the session cookie via /session
   // (uses JwtAuthGuard only — no RegistrationCompleteGuard)
@@ -58,6 +62,7 @@ export default function SetPassword() {
     if (!/\d/.test(password)) return "Must contain at least one digit.";
     if (!/[\W_]/.test(password)) return "Must contain at least one special character.";
     if (password !== confirm) return "Passwords do not match.";
+    if (!acceptTerms) return "You must accept the Terms of Service and Privacy Policy.";
     return null;
   };
 
@@ -77,7 +82,7 @@ export default function SetPassword() {
       const res = await apiFetch("/api/users/complete-registration", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, password }),
+        body: JSON.stringify({ userId, password, acceptTerms: true }),
       });
 
       if (!res.ok) {
@@ -104,223 +109,155 @@ export default function SetPassword() {
   // ── Render ──
 
   return (
-    <div style={styles.overlay}>
-      <div style={styles.modal}>
-        <div style={styles.sectionHeader}>COMPLETE REGISTRATION</div>
+    <div className="fixed inset-0 bg-black flex items-center justify-center z-[1000] font-mono text-sm overflow-y-auto">
+      {/* Animated background circles — same as Landing */}
+      <div className="fixed inset-0 z-0 pointer-events-none">
+        <LandingCircles />
+      </div>
 
+      {/* Form card */}
+      <div className="relative z-10 w-full max-w-md mx-4 sm:mx-auto border-2 border-white/20 bg-black/80 backdrop-blur-sm p-6 sm:p-8">
+        {/* Header */}
+        <h1 className="text-white text-lg sm:text-xl font-bold tracking-widest uppercase mb-6 text-center drop-shadow-[0_0_6px_rgba(255,255,255,0.3)]">
+          Complete Registration
+        </h1>
+
+        {/* Loading state */}
         {initializing && (
-          <div style={{ padding: "16px", textAlign: "center", color: "#555" }}>
+          <div className="text-white/50 text-center py-6">
             Verifying session...
           </div>
         )}
 
+        {/* Account info table */}
         {!initializing && userLogin && (
-          <div style={styles.block}>
-            <div style={styles.blockTitle}>ACCOUNT</div>
-            <table style={styles.table}>
-              <tbody>
-                <tr>
-                  <td style={styles.key}>login</td>
-                  <td style={styles.val}>{userLogin}</td>
-                </tr>
-                <tr>
-                  <td style={styles.key}>userId</td>
-                  <td style={styles.val}>{userId}</td>
-                </tr>
-                <tr>
-                  <td style={styles.key}>status</td>
-                  <td style={styles.val}>
-                    {success ? (
-                      <span style={{ color: "#2a7" }}>&#10003; Registration complete</span>
-                    ) : (
-                      <span style={{ color: "#c80" }}>&#9679; Pending password</span>
-                    )}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="border border-white/15 mb-5">
+            <div className="bg-white/5 px-4 py-2 text-xs text-white/60 uppercase tracking-wider font-bold border-b border-white/10">
+              Account
+            </div>
+            <div className="px-4 py-3 space-y-2 text-xs">
+              <div className="flex justify-between">
+                <span className="text-white/50">login</span>
+                <span className="text-white">{userLogin}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/50">userId</span>
+                <span className="text-white break-all text-right ml-4">{userId}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-white/50">status</span>
+                <span>
+                  {success ? (
+                    <span className="text-emerald-400">&#10003; Registration complete</span>
+                  ) : (
+                    <span className="text-amber-400">&#9679; Pending password</span>
+                  )}
+                </span>
+              </div>
+            </div>
           </div>
         )}
 
+        {/* Password form */}
         {!success && (
-          <form onSubmit={handleSubmit}>
-            <div style={styles.block}>
-              <div style={styles.blockTitle}>SET PASSWORD</div>
-              <div style={{ padding: "8px 10px" }}>
-                <p style={styles.hint}>
-                  Your account was created via 42 OAuth2. Set a local password to
-                  enable Email/Password login.
-                </p>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Hint */}
+            <p className="text-white/50 text-xs leading-relaxed text-center">
+              Your account was created via 42 OAuth2. Set a local password to
+              enable Email/Password login.
+            </p>
 
-                <label style={styles.label}>
-                  Password
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    style={styles.input}
-                    placeholder="Min 8 chars, upper+lower+digit+special"
-                    autoFocus
-                  />
-                </label>
-
-                <label style={styles.label}>
-                  Confirm Password
-                  <input
-                    type="password"
-                    value={confirm}
-                    onChange={(e) => setConfirm(e.target.value)}
-                    style={styles.input}
-                    placeholder="Repeat password"
-                  />
-                </label>
-              </div>
+            {/* Password field */}
+            <div>
+              <label className="block text-white/70 text-xs uppercase tracking-wider mb-1.5">
+                Password
+              </label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full bg-transparent border-2 border-white/20 text-white font-mono text-sm px-4 py-3 placeholder-white/30 focus:border-white/60 focus:outline-none transition-colors"
+                placeholder="Min 8 chars, upper+lower+digit+special"
+                autoFocus
+              />
             </div>
 
+            {/* Confirm password field */}
+            <div>
+              <label className="block text-white/70 text-xs uppercase tracking-wider mb-1.5">
+                Confirm Password
+              </label>
+              <input
+                type="password"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                className="w-full bg-transparent border-2 border-white/20 text-white font-mono text-sm px-4 py-3 placeholder-white/30 focus:border-white/60 focus:outline-none transition-colors"
+                placeholder="Repeat password"
+              />
+            </div>
+
+            {/* Terms of Service checkbox */}
+            <div className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                id="acceptTerms"
+                checked={acceptTerms}
+                onChange={(e) => setAcceptTerms(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-white cursor-pointer shrink-0"
+              />
+              <label htmlFor="acceptTerms" className="text-white/60 text-xs leading-relaxed cursor-pointer">
+                I have read and accept the{" "}
+                <button
+                  type="button"
+                  onClick={() => setShowTerms(true)}
+                  className="text-white underline underline-offset-2 hover:text-white/80 transition-colors"
+                >
+                  Terms of Service and Privacy Policy
+                </button>
+              </label>
+            </div>
+
+            {/* Error message */}
             {error && (
-              <div style={styles.errorBox}>{error}</div>
+              <div className="border border-red-500/60 bg-red-500/10 text-red-400 text-xs px-4 py-2.5 font-mono">
+                {error}
+              </div>
             )}
 
+            {/* Submit button */}
             <button
               type="submit"
               disabled={loading}
-              style={{
-                ...styles.submitBtn,
-                opacity: loading ? 0.5 : 1,
-              }}
+              className="w-full border-2 border-white bg-black text-white uppercase font-mono font-bold text-sm tracking-wider px-6 py-3 cursor-pointer transition-all hover:bg-white hover:text-black hover:shadow-[0_0_15px_rgba(255,255,255,0.3)] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? "Saving..." : "Complete Registration"}
             </button>
           </form>
         )}
 
+        {/* Success message */}
         {success && (
-          <div style={styles.successBox}>
+          <div className="border border-emerald-500/60 bg-emerald-500/10 text-emerald-400 text-sm text-center px-4 py-3 font-mono mt-4">
             Redirecting to home...
           </div>
         )}
 
-        <div style={{ padding: "8px 10px", fontSize: "11px", color: "#888" }}>
-          <Link to="/" style={{ color: "#888" }}>&#8592; Back to home</Link>
+        {/* Divider */}
+        <div className="border-t border-white/10 my-6" />
+
+        {/* Back link */}
+        <div className="text-center">
+          <Link
+            to="/"
+            className="text-white/30 text-xs font-mono hover:text-white/60 transition-colors"
+          >
+            &#8592; Back to home
+          </Link>
         </div>
       </div>
+
+      {/* Terms modal */}
+      <TermsModal open={showTerms} onClose={() => setShowTerms(false)} />
     </div>
   );
 }
-
-// ── Inline styles (replicando estilo .m-* de UserInfo) ──
-
-const styles: Record<string, React.CSSProperties> = {
-  overlay: {
-    position: "fixed",
-    inset: 0,
-    background: "rgba(0,0,0,0.6)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 1000,
-    padding: "40px 16px",
-    fontFamily: "monospace",
-    fontSize: "13px",
-  },
-  modal: {
-    background: "#f0f0f0",
-    maxWidth: "500px",
-    width: "100%",
-    padding: "16px",
-    color: "#000",
-  },
-  sectionHeader: {
-    background: "#000",
-    color: "#fff",
-    padding: "6px 10px",
-    fontWeight: "bold",
-    fontSize: "13px",
-    marginBottom: "4px",
-  },
-  block: {
-    background: "#fff",
-    border: "1px solid #ccc",
-    marginBottom: "4px",
-  },
-  blockTitle: {
-    background: "#e0e0e0",
-    padding: "4px 10px",
-    fontWeight: "bold",
-    fontSize: "12px",
-    borderBottom: "1px solid #ccc",
-    textTransform: "uppercase" as const,
-  },
-  table: {
-    width: "100%",
-    borderCollapse: "collapse" as const,
-  },
-  key: {
-    width: "40%",
-    color: "#555",
-    padding: "3px 10px",
-    borderBottom: "1px solid #eee",
-    verticalAlign: "top",
-  },
-  val: {
-    color: "#000",
-    padding: "3px 10px",
-    borderBottom: "1px solid #eee",
-    wordBreak: "break-all" as const,
-  },
-  hint: {
-    margin: "0 0 10px",
-    color: "#555",
-    fontSize: "12px",
-    lineHeight: "1.4",
-  },
-  label: {
-    display: "block",
-    marginBottom: "8px",
-    fontSize: "12px",
-    color: "#555",
-  },
-  input: {
-    display: "block",
-    width: "100%",
-    marginTop: "3px",
-    padding: "6px 8px",
-    fontFamily: "monospace",
-    fontSize: "13px",
-    border: "1px solid #ccc",
-    background: "#fff",
-    boxSizing: "border-box" as const,
-  },
-  submitBtn: {
-    display: "block",
-    width: "100%",
-    padding: "8px",
-    fontFamily: "monospace",
-    fontSize: "13px",
-    fontWeight: "bold",
-    background: "#333",
-    color: "#fff",
-    border: "1px solid #555",
-    cursor: "pointer",
-    marginTop: "4px",
-    marginBottom: "4px",
-  },
-  errorBox: {
-    background: "#fee",
-    border: "1px solid #c66",
-    color: "#900",
-    padding: "6px 10px",
-    fontSize: "12px",
-    marginBottom: "4px",
-  },
-  successBox: {
-    background: "#efe",
-    border: "1px solid #6a6",
-    color: "#060",
-    padding: "8px 10px",
-    fontSize: "13px",
-    marginTop: "4px",
-    marginBottom: "4px",
-    textAlign: "center" as const,
-  },
-};
