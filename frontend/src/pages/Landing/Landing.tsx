@@ -59,8 +59,8 @@ export default function Landing() {
         <div className="absolute left-1/2 top-1/2 z-20" style={{ transform: 'translate(-48%, -50%)' }}>
           <LoginButton />
         </div>
-        {/* Dev mode button */}
-        <button
+          Dev mode button
+        {/* <button
           onClick={() => navigate("/home")}
           style={{
             position: "fixed",
@@ -76,7 +76,7 @@ export default function Landing() {
           }}
         >
           dev mode
-        </button>
+        </button> */}
       </motion.div>
       {/* Credits block, scrolls normally */}
       <div className="relative z-20 bg-black text-white py-24 w-full text-center overflow-x-hidden min-h-screen flex flex-col justify-center">
