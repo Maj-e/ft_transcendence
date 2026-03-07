@@ -233,12 +233,8 @@ export default function GameOverlays({
         </div>
       )}
 
-      {/* CombatLog overlay */}
-      {combatLogProps && (
-        <div className="absolute top-52 right-12 z-20">
-          {combatLogProps.render()}
-        </div>
-      )}
+      {/* CombatLog overlay — RightSidebar handles its own positioning */}
+      {combatLogProps && combatLogProps.render()}
 
       {/* ChatPanel overlay */}
       {chatPanelProps && (

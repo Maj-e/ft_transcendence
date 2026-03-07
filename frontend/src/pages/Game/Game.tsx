@@ -1857,29 +1857,33 @@ export default function Game() {
         onCloseActionPanel={() => setActionTarget(null)}
         humanPlayer={humanPlayer}
         abilityToast={abilityToast}
-        actionBarProps={phase !== 'initiative' ? { render: () => (
-          <ActionBar
-            isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
-            isGameOver={isGameOver}
-            onEndTurn={handleEndTurn}
-            onRestart={handleRestart}
-            onBackToMenu={handleBackToMenu}
-            selectedPlayerId={selectedPlayerId}
-            humanPlayer={humanPlayer}
-          />
-        )} : undefined}
-        bottomPanelProps={phase !== 'initiative' ? { render: () => (
-          <BottomPanel
-            humanPlayer={humanPlayer}
-            isPlayerTurn={isPlayerTurn}
-            onChangeWeapon={handleChangeWeapon}
-            allAbilities={allAbilities}
-            onAbilityClick={handleAbilityClick}
-            onMove={() => {}}
-            onAction={() => {}}
-            onEndTurn={handleEndTurn}
-          />
-        )} : undefined}
+        /* ── ActionBar commented out: End Turn moved to RightSidebar ── */
+        // actionBarProps={phase !== 'initiative' ? { render: () => (
+        //   <ActionBar
+        //     isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
+        //     isGameOver={isGameOver}
+        //     onEndTurn={handleEndTurn}
+        //     onRestart={handleRestart}
+        //     onBackToMenu={handleBackToMenu}
+        //     selectedPlayerId={selectedPlayerId}
+        //     humanPlayer={humanPlayer}
+        //   />
+        // )} : undefined}
+        actionBarProps={undefined}
+        /* ── BottomPanel commented out: duplicate weapons/stats/buttons removed ── */
+        // bottomPanelProps={phase !== 'initiative' ? { render: () => (
+        //   <BottomPanel
+        //     humanPlayer={humanPlayer}
+        //     isPlayerTurn={isPlayerTurn}
+        //     onChangeWeapon={handleChangeWeapon}
+        //     allAbilities={allAbilities}
+        //     onAbilityClick={handleAbilityClick}
+        //     onMove={() => {}}
+        //     onAction={() => {}}
+        //     onEndTurn={handleEndTurn}
+        //   />
+        // )} : undefined}
+        bottomPanelProps={undefined}
         combatLogProps={phase !== 'initiative' ? { render: () => (
           <RightSidebar
             gameMode={gameMode}
@@ -1889,6 +1893,8 @@ export default function Game() {
             onSendChatMessage={chat.sendMessage}
             players={gameState?.players ?? []}
             currentPlayerId={currentPlayer?.id ?? ''}
+            isPlayerTurn={isPlayerTurn && !aiTurnActive && !animBusy}
+            onEndTurn={handleEndTurn}
           />
         )} : undefined}
         chatPanelProps={undefined}
