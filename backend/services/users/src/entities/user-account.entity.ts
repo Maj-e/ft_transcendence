@@ -131,6 +131,14 @@ export class UserAccountEntity {
 
   // ─── Timestamps ───────────────────────────────────────────────────────
 
+  // ── Terms of Service acceptance ─────────────────────────────────────────
+  // Set when the user accepts the Terms & Privacy Policy during registration.
+
+  @Column({ type: "timestamptz", nullable: true })
+  acceptedTermsAt!: Date | null;
+
+  // ─── Timestamps ───────────────────────────────────────────────────────
+
   @CreateDateColumn({ type: "timestamptz" })
   createdAt!: Date;
 

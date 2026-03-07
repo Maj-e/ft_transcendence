@@ -11,6 +11,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { apiFetch } from "../../lib/api";
 import LandingCircles from "../Landing/LandingCircles";
+import TermsModal from "../../components/TermsModal";
 
 export default function SetPassword() {
   const navigate = useNavigate();
@@ -23,6 +24,8 @@ export default function SetPassword() {
   const [userLogin, setUserLogin] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [initializing, setInitializing] = useState(true);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
 
   // On mount: read user info from the session cookie via /session
   // (uses JwtAuthGuard only — no RegistrationCompleteGuard)
@@ -59,6 +62,7 @@ export default function SetPassword() {
     if (!/\d/.test(password)) return "Must contain at least one digit.";
     if (!/[\W_]/.test(password)) return "Must contain at least one special character.";
     if (password !== confirm) return "Passwords do not match.";
+    if (!acceptTerms) return "You must accept the Terms of Service and Privacy Policy.";
     return null;
   };
 
@@ -78,7 +82,7 @@ export default function SetPassword() {
       const res = await apiFetch("/api/users/complete-registration", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, password }),
+        body: JSON.stringify({ userId, password, acceptTerms: true }),
       });
 
       if (!res.ok) {
@@ -192,6 +196,27 @@ export default function SetPassword() {
               />
             </div>
 
+            {/* Terms of Service checkbox */}
+            <div className="flex items-start gap-3">
+              <input
+                type="checkbox"
+                id="acceptTerms"
+                checked={acceptTerms}
+                onChange={(e) => setAcceptTerms(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-white cursor-pointer shrink-0"
+              />
+              <label htmlFor="acceptTerms" className="text-white/60 text-xs leading-relaxed cursor-pointer">
+                I have read and accept the{" "}
+                <button
+                  type="button"
+                  onClick={() => setShowTerms(true)}
+                  className="text-white underline underline-offset-2 hover:text-white/80 transition-colors"
+                >
+                  Terms of Service and Privacy Policy
+                </button>
+              </label>
+            </div>
+
             {/* Error message */}
             {error && (
               <div className="border border-red-500/60 bg-red-500/10 text-red-400 text-xs px-4 py-2.5 font-mono">
@@ -230,6 +255,9 @@ export default function SetPassword() {
           </Link>
         </div>
       </div>
+
+      {/* Terms modal */}
+      <TermsModal open={showTerms} onClose={() => setShowTerms(false)} />
     </div>
   );
 }

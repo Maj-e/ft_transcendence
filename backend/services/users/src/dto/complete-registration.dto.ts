@@ -1,6 +1,6 @@
 // backend/services/users/src/dto/complete-registration.dto.ts
 
-import { IsString, IsUUID, MinLength, MaxLength, Matches } from "class-validator";
+import { IsString, IsUUID, MinLength, MaxLength, Matches, IsBoolean, Equals } from "class-validator";
 
 /**
  * DTO para completar el registro asignando una contraseña local.
@@ -19,4 +19,8 @@ export class CompleteRegistrationDto {
       "Password must contain at least one uppercase letter, one lowercase letter, one digit, and one special character",
   })
   password!: string;
+
+  @IsBoolean({ message: "You must accept the Terms of Service and Privacy Policy" })
+  @Equals(true, { message: "You must accept the Terms of Service and Privacy Policy" })
+  acceptTerms!: boolean;
 }
