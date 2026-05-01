@@ -1,0 +1,44 @@
+El contexto importa mucho aquí
+Tu proyecto actual tiene una limitación grande para monetizar: requiere cuenta de 42 Intra para autenticarse. 
+Eso te encierra en un nicho muy pequeño (estudiantes de 42). Veo que en tus ideas ya tienes "accesible para todo el mundo" — eso sería el primer paso obligatorio antes de cualquier modelo de negocio.
+
+Modelos de monetización, de más a menos realistas para este tipo de proyecto
+1. Cosmetics / tienda de ítems (tu idea "comprar items")
+	La más compatible con lo que tienes. Skins, efectos visuales, animaciones especiales para personajes. 
+	No rompe el balance del juego si lo haces bien. Es el modelo de League of Legends, Fortnite, etc. Funciona porque la gente paga por verse cool, no por ganar. Requiere que el juego primero enganche emocionalmente.
+2. Battle pass / pase de temporada
+	Variante del anterior. Pagas ~5-10€/mes y desbloqueas cosméticos progresivamente jugando. 
+	Crea hábito de juego diario. Muy compatible con tus ideas de "daily achievements", torneos y eventos.
+3. Cuenta premium / freemium
+	Free: juegas con limitaciones (menos clases, menos personajes, energía limitada). Premium: acceso total. 
+	El riesgo es que la versión free tiene que ser suficientemente buena para enganchar pero suficientemente limitante para motivar el pago. 
+	Difícil de calibrar.
+4. Energía / puntos con timer (tu idea del punto 16 del juego)
+	Ya lo tienes en mente. Tienes X partidas al día gratis, o compras más. Modelo muy usado en móvil. 
+P	uede ser agresivo si no se balancea bien — genera frustración.
+5. Publicidad
+	La más difícil de hacer rentable aquí. 
+	Los anuncios de video (5 seg) o banners solo dan dinero con mucho volumen 
+	— hablamos de decenas de miles de usuarios activos diarios para ingresos significativos. Para un juego de nicho/indie, 
+	la publicidad suele generar poco dinero y mucho rechazo de la comunidad. 
+	No la descartaría del todo pero la pondría al final de la lista.
+6. Venta de datos
+	Descártala. Legalmente complicadísimo (GDPR en Europa), reputacionalmente destructivo si se sabe, 
+	y el volumen que tendrías al principio no interesa a nadie. No vale la pena ni considerarla.
+7. Torneos de pago / entrada a eventos
+	Pagar para entrar a un torneo con premio. Funciona si ya tienes comunidad activa y competitiva. 
+	Es un modelo de largo plazo.
+
+Qué haría yo en tu lugar, en orden
+Antes de pensar en dinero, el proyecto necesita:
+
+Abrir el registro a todo el mundo (no solo 42)
+Pulir la experiencia core — el juego tiene que ser divertido sin conocer el lore de 42
+Conseguir los primeros 100-500 usuarios reales y ver si vuelven
+
+Solo después de eso tiene sentido hablar de monetización, porque el modelo que elijas depende mucho de qué tipo de jugadores 
+atraes y cómo juegan.
+El modelo más natural para lo que tienes sería cosmetics + battle pass, porque ya tienes un sistema de personalización de 
+personajes, clases visuales distintas, y una lógica de puntos. Es una base muy compatible.
+¿Quieres que profundice en alguno de estos modelos, o en qué cambios técnicos necesitarías para abrir el juego al público 
+general?

@@ -1,0 +1,209 @@
+18/02
+
+BASICO
+
+1.	Limpiar codigo, hacerlo entendible mejorable y escalable.
+2.	Accesible para todo el mundo, no solo los de 42 (pueden guardar una ventaja si quieren)
+3.	Anadir un devmode permitiendo tener puntos infinitos y cosas
+4.	Ganar dinero ?
+5.	organizar futuro
+6.	mejorar juego
+7.	plantar arboles
+8.	corregir frontend, tiene errores
+9.	keep it simple or make it big ?
+10.	tutorial
+11.	before improving in allsorts of ways, 
+		we might want to have a principal idea that can never change, our identity ?
+		something different from other games ? 
+		or something that we already have ?
+
+JUEGO
+
+1.	un menu
+		al inicio, para escoger todos los parametros
+		if you check zombie, different zombie modes appear
+2.	mode
+		free-for-all
+		modo team (solo 2 equipos)
+		modo team (varios equipos)
+		against a big boss ? ffa or teams ?
+		automatic mode (defense, offense)
+3.	tutorial
+		whole game
+		just game
+4.	
+5.	turns
+		time by turn
+		all at once (seperating movement and action)
+		one by team
+		one by one
+6.	
+7.	Add robots (ffa and team)
+		attacking randomly
+		robot team
+		difficulty ?
+8.	Zombies
+		they come back to life
+		as a mode
+		as power
+9.	a castle to defend ?
+		castel against castel ?
+		1 vs 1
+		many castels
+		tower defense
+		tower offense
+10.	a road to victory
+		improving exp and points
+		unlock persos ?
+		unlock stuff
+11. daily achievements
+		weekly
+		monthly
+12. look in chess.com for more option
+		fog war
+		in the dark like pokemon
+		first to flag
+		basic spells for all
+		atomic (explodes on death)
+		petrified (on death)
+		board divided in 2 but can send stuff to ally ?
+		...
+13.	positionning players
+		randomly
+		manually
+		positionning opponent ?
+14.	falling ground
+		randomly
+		after bomb attack or something
+15.	hungergames: meteo stuff happening every other turn
+		clockwise or zonewise, center protected
+		stuff go stronger with time / always the same
+		electric attack	
+		freeze
+		stuff falling
+		ground falling
+		dragon
+		power ups
+		poison
+		teleport
+		robots attack
+		...
+16.	energy points coming back every 5min or something, 
+		so that people don t always stay in the same game ?
+		obliges to do road to victory ?
+17.	
+18.	play with power cards ?
+19.	place traps
+		visible
+		invisible
+		before game
+		during game
+		random
+		by players
+20.	improve personaje
+		more attacts, more clothes, more powers
+		more levels
+		evolutions ?
+		being able to buy attack point and stuff but with a base ? or no base ?
+		more persos, bring them from other games like goku, dragons...
+		an improvement board / tree where you can buy stuff that can now stay in your shop !!!!!!!
+			then you pay for it with the temporary money 
+			infinitode
+				ressources
+				farming
+			buy persos, attacks, percentages, farming speed, ressources price, ...
+21.	when you want to create a certain kind of game, 
+		those already created are proposed to you at the same time (like lobby)
+22.	tournaments every now and then
+		announced before so people can prepare their stategy ?
+		events
+23.	coalitions/guilts ?
+		castle vs castle mandatory from time to time to avoid just farming ?
+24.	special power acquisition on certain casillas
+25.	labyrinth
+26.	special mission ? 
+		weekly ?
+27.	play with one of your perso against other people
+		play with all persos or 5 for example vs one other player
+		many persos agains many players
+		many one perso against many players
+		...
+28.	improve visuals
+		actions
+		decorations
+		persos
+		medieval stuff going on around
+		...
+		visual is so important !!!
+			make decisions
+				persos all the same style ? goku in playmobile or normal (reunion just for that)
+29.	one very simple version ?
+30.	control a place for many turns ?
+		who has it for the most turns
+		who has it at turn 50
+		who controls it first
+31.	defend a king like in chess ?
+		king is a stupid perso	
+			moving randomly
+			controled by player
+			by opponent
+32.	fortune wheel
+		before game
+		during game
+		out of game
+33.	fusions ?
+		super attacks
+		special attacks
+		combos ?
+34.	all players with same persos ? 
+		random
+		people choose
+		like a default mode ?
+			win percentage ?
+			win victories ?
+			something in between ?
+35.	different boards
+		round
+		triangle
+		random
+		rooms ?
+		3d ?
+		cubic ? 
+		earth ?
+		on a ballance, so people fall if too slopy
+		with difficulty
+			with traps everywhere
+			empty
+			...
+36.	tower level but with stuff falling
+37.	keep it simple
+38.	dices
+39.	
+40. cub3d con perso ?
+	con enemigos
+	laberinto con salida y trampas ?
+	pov on open board ?
+41.	persos
+		tank
+		santa claus
+		goku
+		pokemon 
+		cat
+		...
+		how to decide, what s the line / rule ?
+42.	to be played everyday ?
+		or just for fun ?
+		possible to do both ?
+43.	place where people can just walk around ?
+		like in ready player one ?
+		try to feel where VR is going and be a step ahead ?
+44. complete war
+		superbig
+		complete chaos
+		last one standing ?
+		teams ?
+		purpose ?
+45. sonidos
+
+
+

@@ -1,0 +1,255 @@
+💰 1. Modelos clásicos en juegos (los más viables)
+🎮 Free-to-play + microtransacciones (el estándar)
+
+Esto encaja MUY bien con tu proyecto.
+
+Qué podrías vender:
+
+Skins (personajes, armas, efectos visuales)
+Animaciones (ataques, muerte, spells)
+Tableros/mapas especiales
+Emotes / chat cosmetics
+Efectos (explosiones, partículas, etc.)
+
+👉 Ventaja:
+
+No rompes el juego (si evitas pay-to-win)
+Escala bien si hay comunidad
+
+👉 Riesgo:
+
+Necesitas volumen de jugadores
+
+💡 IMPORTANTE: evita vender poder directamente (stats), porque:
+
+Rompe el balance
+Mata el interés competitivo
+⭐ Cuenta premium / battle pass
+
+Muy buena opción si añades progresión.
+
+Ideas:
+
+XP boost (más rápido progreso)
+Recompensas exclusivas
+Misiones premium
+Acceso a modos/eventos especiales
+Slots extra de personajes
+
+👉 Esto encaja PERFECTO con:
+
+daily / weekly achievements (ya lo tienes pensado)
+“road to victory”
+🧠 Compra de items dentro del juego
+
+Esto puede funcionar, pero hay que hacerlo bien:
+
+Opciones:
+
+Consumibles (pociones, buffs temporales)
+Cartas / power-ups
+Recursos para crafting
+
+👉 Mejor enfoque:
+
+que se puedan conseguir jugando también
+pago = acelerar, no sustituir
+📢 2. Publicidad (lo que propones)
+❗ Ads tipo banners o 5 segundos
+
+Sí, pero con matices:
+
+Funciona bien si:
+
+es un juego móvil casual
+sesiones cortas
+
+En tu caso:
+
+❌ banners constantes → mala UX
+❌ ads antes de cada partida → frustrante
+
+👉 Mejor:
+
+ver anuncio = recompensa
+energía
+loot
+retry
+
+💡 Esto es MUCHO más efectivo:
+
+“ver anuncio → recompensa opcional”
+
+📊 3. Venta de datos (cuidado aquí)
+
+Voy a ser claro: esto es delicado legal y éticamente.
+
+Estás usando datos de 42 → ⚠️ muy sensible
+GDPR en Europa (donde estás) es muy estricto
+
+👉 Solo sería viable si:
+
+anonimizado total
+consentimiento explícito
+uso muy claro
+
+💡 Más realista:
+
+analytics internas (para mejorar el juego)
+NO vender datos al inicio
+🛍️ 4. Venta de productos (merch / digital)
+Digital
+packs de personajes
+expansiones
+mapas nuevos
+modos especiales
+Físico (más adelante)
+camisetas
+figuras
+arte
+
+👉 Esto solo tiene sentido si:
+
+ya tienes comunidad
+🏆 5. Competitivo / eventos
+
+Esto puede ser MUY interesante en tu caso.
+
+Ideas:
+
+torneos con entrada (€)
+premios pequeños
+rankings
+
+👉 Incluso:
+
+modo “skill-based” sin pay-to-win
+modo casual con caos (lo que propones)
+
+💡 Muy potente si lo combinas con:
+
+streaming
+comunidad
+🏗️ 6. Licencias / B2B (poco obvio pero interesante)
+
+Esto es más estratégico:
+
+usarlo como plataforma educativa gamificada
+venderlo a:
+escuelas
+bootcamps
+universidades
+
+👉 Porque ya tienes:
+
+progreso académico → progreso en juego
+
+💡 Esto podría ser más rentable que el propio juego.
+
+🌱 7. Ideas experimentales (las tuyas)
+
+Algunas de tus ideas tienen potencial monetizable indirecto:
+
+🔋 Energía cada X minutos
+
+→ típico modelo mobile
+→ permite:
+
+vender energía
+forzar retorno diario
+🎰 Fortune wheel
+
+→ monetizable:
+
+spins gratis diarios
+spins pagados
+🎴 Cartas / poderes
+
+→ perfecto para monetizar tipo:
+
+packs
+RNG
+🏰 Guilds / castillos
+
+→ monetización social:
+
+boosts de guild
+guerras
+⚠️ Lo más importante (antes de monetizar)
+
+Antes de pensar en dinero, necesitas esto:
+
+1. Identidad clara
+
+Tú mismo lo dices:
+
+“qué nos hace diferentes”
+
+Ahora mismo eres:
+
+RPG táctico
+elementos caóticos (muy buena idea)
+progreso real (42)
+
+👉 Decide:
+
+competitivo serio
+o caos divertido tipo party game
+
+No intentes ser todo a la vez al principio.
+
+2. Retención
+
+Sin esto → 0€
+
+Preguntas clave:
+
+¿la gente vuelve al día siguiente?
+¿hay motivo para jugar cada día?
+
+Tus ideas ayudan mucho:
+
+misiones diarias
+eventos
+progresión
+3. Comunidad
+
+Esto es clave en multiplayer:
+
+amigos
+guilds
+rivalidades
+💡 Mi recomendación realista
+
+Si tuviera que elegir un camino para vosotros:
+
+Fase 1 (MVP público)
+abrir a todo el mundo (muy importante)
+mantenerlo simple
+1–2 modos sólidos
+Fase 2
+añadir progresión (battle pass)
+cosméticos
+Fase 3
+eventos / torneos
+sistemas sociales (guilds)
+Fase 4
+monetización más agresiva (si hay base)
+🧠 Resumen claro
+
+✔️ Lo más viable:
+
+microtransacciones (cosméticos)
+battle pass
+recompensas por anuncios
+
+⚠️ Con cuidado:
+
+venta de datos
+pay-to-win
+
+💡 Muy interesante para tu caso:
+
+torneos
+sistema tipo energía
+progresión diaria

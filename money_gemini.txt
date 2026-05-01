@@ -1,0 +1,89 @@
+Project Evolution: From ft_transcendence to Global RPG
+Este documento detalla la estrategia de transformación de un núcleo técnico basado 
+	en microservicios hacia un videojuego Free-to-Play de escala global, 
+	eliminando la dependencia de plataformas externas y enfocándose en la monetización 
+	y retención de usuarios.
+
+🎯 Visión del Producto
+Convertir un RPG táctico por turnos en 3D en una plataforma competitiva accesible 
+	desde cualquier navegador, eliminando las barreras de entrada (sin descargas) y 
+	maximizando el valor de entretenimiento mediante mecánicas dinámicas.
+
+💰 Estrategia de Monetización (Revenue Streams)
+Para garantizar la sostenibilidad del proyecto, se proponen cuatro pilares de ingresos:
+
+1. Progresión y Pases (Battle Pass)
+	Tier Gratuito: Recompensas básicas por jugar.
+
+	Tier Premium: Acceso a misiones exclusivas, skins de personajes y efectos visuales 
+	de hechizos únicos.
+
+	Hard Currency: Introducción de una moneda virtual (ej. Mana Gems) para desvincular 
+	el gasto emocional del dinero real.
+
+2. Tienda de Cosméticos (No Pay-to-Win)
+	Skins & Attachments: Modelos 3D exclusivos para las 5 clases base.
+
+	Personalización de Base: Venta de activos decorativos para el modo "Castillo".
+
+	Venta de Emotes: Animaciones y mensajes rápidos para el chat en tiempo real.
+
+3. Publicidad Contextual e Integrada
+	Rewarded Ads: Los usuarios pueden optar por ver un anuncio breve a cambio de una 
+	"segunda oportunidad" en modos PvE o pequeñas bonificaciones de experiencia.
+
+	In-Game Branding: Espacios publicitarios dentro de la arena 3D (vallas, banderas) 
+	que no interrumpen el flujo del juego.
+
+4. Eventos y Tickets
+	Torneos de Élite: Acceso a ligas competitivas mediante un pequeño pago de 
+	inscripción con premios en moneda del juego o premios patrocinados.
+
+🛠 Roadmap de Desarrollo (Camino al Mercado)
+Fase 1: Desacoplamiento y Core Loop
+	[ ] Independencia de 42: Implementar un sistema de autenticación universal 
+	(Google, GitHub, Email/Password).
+
+	[ ] Tutorial dinámico: Guía interactiva para nuevos usuarios que explique el 
+	sistema de dados (d20) y ventajas de clase.
+
+	[ ] Balance de Clases: Ajustar stats de Fighter, Mage, Rogue, Ranger y Barbarian 
+	para un entorno competitivo abierto.
+
+Fase 2: Expansión de Modos de Juego (Viralidad)
+	Modo Hunger Games: Implementar eventos climáticos aleatorios 
+	(lluvia ácida, fuego, suelo que cae) por turnos.
+
+	Modo Niebla de Guerra: Implementar visibilidad limitada para aumentar la táctica.
+
+	IA Avanzada: Robots con diferentes niveles de dificultad para práctica y modo local.
+
+Fase 3: Infraestructura de Monetización
+	[ ] Integración de Pasarela de Pagos: Implementación de Stripe o PayPal para la 
+	compra de moneda virtual.
+
+	[ ] Sistema de Inventario Global: Base de datos centralizada para ítems comprados 
+	vinculados a la cuenta de usuario.
+
+📈 Factibilidad Técnica
+	El proyecto cuenta con una base de arquitectura envidiable para el escalado comercial:
+
+	Cero Fricción: Al usar Three.js, el juego se ejecuta en el navegador. 
+	Es "Instant-Play".
+
+	Escalabilidad: El backend en microservicios (NestJS + PostgreSQL por servicio) 
+	permite manejar picos de tráfico de forma independiente.
+
+	Seguridad: El sistema ya implementa JWT, CSRF y Rate Limiting, 
+	fundamentales para proteger transacciones económicas.
+
+🛡️ Principios de Diseño para el Público General
+	Simplicidad en la Entrada: "Click and Play".
+
+	Identidad Visual Fuerte: Mantener la estética medieval pero con pulido profesional 
+	en las animaciones de chanin.
+
+	Fair Play: Asegurar que las compras nunca den una ventaja injusta en el combate PvP.
+
+	Próximo hito: Definir la "Killer Feature" (ej. El suelo que cae o la integración 
+	con Twitch) para atraer a los primeros 1,000 usuarios beta.

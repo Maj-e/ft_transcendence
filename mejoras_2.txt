@@ -1,0 +1,24 @@
+servidor ?
+idea basica mvp ?
+legal ?
+escoger 1 modo para empezar ?
+escuchar publico ?
+incubadora ?
+diseñadores / mkt / artista ?
+usar 42 para public test
+
+olvidar el dinero, para portfolio ?
+luego escuchar feedback de mvp
+ir mejorando poco a poco
+solo pensar en el dinero al final
+
+limpiar todo
+	la logica tiene que estar en el back para single player
+	...
+quitar la parte de 42, tiene que ser para todos
+	como se crean los personajes ?
+		todo el mundo con 100 euros por ejemplo
+gestionar economia interna del juego de otra forma
+	exp
+	skills
+	...
